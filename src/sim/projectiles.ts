@@ -1,14 +1,16 @@
-import type { ProjectileAttack } from '../data/types';
+import type { Shot } from '../data/types';
 import { segmentHitsBox, segmentHitsCircle, type Box, type Vec2 } from './collision';
 import type { Team, Unit } from './unit';
 
 /** Shots appear at the weapon tip, this far in front of the shooter. */
 const MUZZLE = 1;
+/** Thickness of every shot against rocks and walls. */
+export const SHOT_CORE = 0.2;
 
 export interface Projectile {
   id: number;
   team: Team;
-  attack: ProjectileAttack;
+  shot: Shot;
   x: number;
   z: number;
   dir: Vec2;
@@ -16,25 +18,28 @@ export interface Projectile {
   left: number;
   /** Size of the shooter, for drawing it at weapon height. */
   scale: number;
+  /** Units a piercing shot already went through. */
+  hit: Set<number>;
 }
 
-type OnHit = (target: Unit, damage: number) => void;
+type OnHit = (target: Unit, shot: Shot, dir: Vec2) => void;
 
-/** Flies every bolt in a straight line until it hits something or runs out of range. */
+/** Flies every shot in a straight line until something stops it or it runs out of range. */
 export class Projectiles {
   live: Projectile[] = [];
   private nextId = 1;
 
-  fire(from: Unit, attack: ProjectileAttack, solids: readonly Box[], units: readonly Unit[], onHit: OnHit): void {
+  fire(from: Unit, shot: Shot, dir: Vec2, solids: readonly Box[], units: readonly Unit[], onHit: OnHit): void {
     const p: Projectile = {
       id: this.nextId++,
       team: from.team,
-      attack,
+      shot,
       x: from.x,
       z: from.z,
-      dir: from.attackDir,
-      left: attack.range,
+      dir,
+      left: shot.range,
       scale: from.def.scale,
+      hit: new Set(),
     };
     // Sweep from the shooter's centre to the weapon tip first, so a shot cannot
     // start inside or behind a rock the shooter is hugging.
@@ -42,27 +47,31 @@ export class Projectiles {
   }
 
   step(dt: number, solids: readonly Box[], units: readonly Unit[], onHit: OnHit): void {
-    this.live = this.live.filter((p) => advance(p, p.attack.speed * dt, solids, units, onHit));
+    this.live = this.live.filter((p) => advance(p, p.shot.speed * dt, solids, units, onHit));
   }
 }
 
-/** Moves one projectile. Returns false once it hit something or ran out of range. */
+/** Moves one projectile. Returns false once it is stopped or out of range. */
 function advance(p: Projectile, distance: number, solids: readonly Box[], units: readonly Unit[], onHit: OnHit): boolean {
+  const { shot } = p;
   const step = Math.min(distance, p.left);
   const to = { x: p.x + p.dir.x * step, z: p.z + p.dir.z * step };
-  let first = Infinity;
-  let target: Unit | undefined;
-  for (const s of solids) first = Math.min(first, segmentHitsBox(p, to, s, p.attack.radius) ?? Infinity);
-  for (const u of units) {
-    if (!u.alive || u.team === p.team) continue;
-    const t = segmentHitsCircle(p, to, u.body, p.attack.radius);
-    if (t !== null && t < first) {
-      first = t;
-      target = u;
-    }
+  let wall = Infinity;
+  for (const s of solids) wall = Math.min(wall, segmentHitsBox(p, to, s, SHOT_CORE) ?? Infinity);
+
+  const targets: { unit: Unit; t: number }[] = [];
+  for (const unit of units) {
+    if (!unit.alive || unit.team === p.team || p.hit.has(unit.id)) continue;
+    const t = segmentHitsCircle(p, to, unit.body, shot.radius);
+    if (t !== null && t < wall) targets.push({ unit, t });
   }
-  if (target) onHit(target, p.attack.damage);
-  if (first <= 1) return false;
+  targets.sort((a, b) => a.t - b.t);
+  for (const { unit } of targets) {
+    p.hit.add(unit.id);
+    onHit(unit, shot, p.dir);
+    if (!shot.pierce) return false;
+  }
+  if (wall <= 1) return false;
   p.x = to.x;
   p.z = to.z;
   p.left -= step;

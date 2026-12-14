@@ -1,8 +1,9 @@
-import type { UnitDef } from '../data/types';
+import type { StatusEffect, UnitDef } from '../data/types';
 import { resolveCollisions, type Box, type Circle, type Vec2 } from './collision';
 import { AttackState } from './combat';
 import type { BushPatch } from './map';
 import { dampAngle } from './movement';
+import { StatusSet } from './status';
 
 const TURN_RATE = 14;
 const ATTACK_TURN_RATE = 35;
@@ -36,7 +37,8 @@ export const IDLE: Intent = { move: { x: 0, z: 0 }, aim: null, reach: 0, attack:
 export interface UnitActions {
   attackStarted: boolean;
   attackLanded: boolean;
-  skillUsed: boolean;
+  skillStarted: boolean;
+  skillLanded: boolean;
 }
 
 /** State and rules of one character. No rendering in here. */
@@ -50,13 +52,19 @@ export class Unit {
   gait = 0;
   /** Direction of the current or last attack. Fixed once the attack starts. */
   attackDir: Vec2;
+  /** The same for the skill. */
+  skillDir: Vec2;
   readonly attack: AttackState;
+  readonly status = new StatusSet();
   skillCooldown = 0;
   /** The bush patch the unit stands in. Kept up to date by the World. */
   bush: BushPatch | undefined;
   deadTime = 0;
   private buffered: { aim: Vec2; left: number } | null = null;
-  private facingTime = 0;
+  /** Seconds until the skill goes off, or null when not casting. */
+  private casting: number | null = null;
+  /** Attack or skill direction to keep facing for a moment. */
+  private focus: { dir: Vec2; left: number } | null = null;
 
   constructor(
     readonly id: number,
@@ -69,7 +77,7 @@ export class Unit {
     this.z = spawn.z;
     this.hp = def.hp;
     this.facing = Math.atan2(facing.x, facing.z);
-    this.attackDir = facing;
+    this.attackDir = this.skillDir = facing;
     this.attack = new AttackState(def.basic);
   }
 
@@ -83,45 +91,77 @@ export class Unit {
     return { x: Math.sin(this.facing), z: Math.cos(this.facing) };
   }
 
+  addStatus(effect: StatusEffect): void {
+    this.status.add(effect);
+    if (!this.status.canAct) this.interrupt();
+  }
+
   step(intent: Intent, solids: readonly Box[], others: readonly Circle[], dt: number): UnitActions {
-    const actions: UnitActions = { attackStarted: false, attackLanded: false, skillUsed: false };
+    const actions: UnitActions = { attackStarted: false, attackLanded: false, skillStarted: false, skillLanded: false };
     if (!this.alive) {
       this.deadTime += dt;
       return actions;
     }
+    const { canAct, attackRate } = this.status;
     const aim = intent.aim ?? this.forward;
 
     this.skillCooldown = Math.max(0, this.skillCooldown - dt);
-    if (intent.skill && this.def.skill && this.skillCooldown === 0) {
-      this.skillCooldown = this.def.skill.cooldown;
-      this.faceAttack(aim);
-      actions.skillUsed = true;
+    if (canAct) {
+      this.stepSkill(intent.skill, aim, dt, actions);
+      this.stepAttack(intent.attack, aim, dt, actions);
     }
+    actions.attackLanded = this.attack.step(dt * attackRate);
 
-    if (intent.attack) this.buffered = { aim, left: ATTACK_BUFFER };
-    if (this.buffered) {
-      if (this.attack.tryStart()) {
-        this.faceAttack(this.buffered.aim);
-        this.buffered = null;
-        actions.attackStarted = true;
-      } else if ((this.buffered.left -= dt) <= 0) {
-        this.buffered = null;
-      }
-    }
-    actions.attackLanded = this.attack.step(dt);
-
-    this.facingTime = Math.max(0, this.facingTime - dt);
-    this.move(intent.move, intent.aim, solids, others, dt);
+    if (this.focus && (this.focus.left -= dt) <= 0) this.focus = null;
+    this.move(intent.move, canAct ? intent.aim : null, solids, others, dt);
     return actions;
   }
 
-  private faceAttack(dir: Vec2): void {
-    this.attackDir = dir;
-    this.facingTime = ATTACK_FACING_TIME;
+  private stepSkill(wanted: boolean, aim: Vec2, dt: number, actions: UnitActions): void {
+    const { skill } = this.def;
+    if (!skill) return;
+    if (wanted && this.skillCooldown === 0 && this.casting === null) {
+      this.skillCooldown = skill.cooldown;
+      this.casting = skill.windup;
+      this.skillDir = aim;
+      if (skill.aim.kind !== 'self') this.focus = { dir: aim, left: skill.windup + ATTACK_FACING_TIME };
+      actions.skillStarted = true;
+    } else if (this.casting !== null) {
+      this.casting -= dt;
+    }
+    if (this.casting !== null && this.casting <= 0) {
+      this.casting = null;
+      actions.skillLanded = true;
+    }
   }
 
-  private move(dir: Vec2, aim: Vec2 | null, solids: readonly Box[], others: readonly Circle[], dt: number): void {
+  private stepAttack(wanted: boolean, aim: Vec2, dt: number, actions: UnitActions): void {
+    if (wanted) this.buffered = { aim, left: ATTACK_BUFFER };
+    // Attacks asked for while casting wait until the skill is out.
+    if (!this.buffered || this.casting !== null) return;
+    if (this.attack.tryStart()) {
+      this.attackDir = this.buffered.aim;
+      this.focus = { dir: this.attackDir, left: ATTACK_FACING_TIME };
+      this.buffered = null;
+      actions.attackStarted = true;
+    } else if ((this.buffered.left -= dt) <= 0) {
+      this.buffered = null;
+    }
+  }
+
+  /** Drops whatever the unit was about to do. A skill that never went off is ready again. */
+  private interrupt(): void {
+    this.attack.interrupt();
+    this.buffered = null;
+    this.focus = null;
+    if (this.casting !== null) this.skillCooldown = 0;
+    this.casting = null;
+  }
+
+  private move(wanted: Vec2, aim: Vec2 | null, solids: readonly Box[], others: readonly Circle[], dt: number): void {
     const { speed, radius } = this.def;
+    const rate = this.status.moveRate;
+    const dir = { x: wanted.x * rate, z: wanted.z * rate };
     const amount = Math.hypot(dir.x, dir.z);
     const to = resolveCollisions(
       { x: this.x + dir.x * speed * dt, z: this.z + dir.z * speed * dt, r: radius },
@@ -131,17 +171,12 @@ export class Unit {
     this.x = to.x;
     this.z = to.z;
 
-    const attacking = this.facingTime > 0;
-    const face = attacking ? this.attackDir : amount > 0 ? dir : aim;
+    const { focus } = this;
+    const face = focus ? focus.dir : amount > 0 ? dir : aim;
     if (face) {
-      this.facing = dampAngle(
-        this.facing,
-        Math.atan2(face.x, face.z),
-        attacking ? ATTACK_TURN_RATE : TURN_RATE,
-        dt,
-      );
+      this.facing = dampAngle(this.facing, Math.atan2(face.x, face.z), focus ? ATTACK_TURN_RATE : TURN_RATE, dt);
     }
-    const backwards = attacking && dir.x * this.attackDir.x + dir.z * this.attackDir.z < -0.3 * amount;
+    const backwards = focus !== null && dir.x * focus.dir.x + dir.z * focus.dir.z < -0.3 * amount;
     this.gait = backwards ? -amount : amount;
   }
 }

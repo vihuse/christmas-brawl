@@ -1,0 +1,146 @@
+import * as THREE from 'three';
+import type { StatusKind } from '../data/types';
+import type { Vec2 } from '../sim/collision';
+import type { Unit } from '../sim/unit';
+import { ParticlePool } from './particles';
+
+const color = (hex: number) => new THREE.Color(hex);
+const GLOW_BLUE = color(0x1e9bff);
+const CORE = color(0xffffff);
+const SPARK = color(0x2fa8ff);
+const STAR = color(0xffc21a);
+const STAR_EDGE = color(0x6b3200);
+
+/** Colour of the small puffs a status gives off. Stun and shield have their own effects. */
+const PUFFS: Partial<Record<StatusKind, THREE.Color>> = {
+  root: color(0x6b4a24),
+  sleep: color(0x8a5cff),
+  poison: color(0x3f9b1f),
+  frenzy: color(0xff3b1f),
+  slow: color(0x3fb4e6),
+  heal: color(0x2fd05f),
+};
+const PUFF_EVERY = 0.15;
+
+/** A soft white disc. The Kenney glow has grey rings in it, which look dirty on the light sand. */
+function softDisc(): THREE.Texture {
+  const size = 64;
+  const data = new Uint8Array(size * size * 4).fill(255);
+  for (let i = 0; i < size * size; i++) {
+    const x = ((i % size) + 0.5) / size - 0.5;
+    const y = (Math.floor(i / size) + 0.5) / size - 0.5;
+    const edge = Math.max(0, 1 - Math.hypot(x, y) * 2);
+    data[i * 4 + 3] = 255 * edge * edge * (3 - 2 * edge);
+  }
+  const texture = new THREE.DataTexture(data, size, size);
+  texture.magFilter = THREE.LinearFilter;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+/** A chunky five-pointed star, 1 unit wide. */
+function starGeometry(): THREE.BufferGeometry {
+  const shape = new THREE.Shape();
+  for (let i = 0; i < 10; i++) {
+    const r = i % 2 ? 0.25 : 0.5;
+    const a = (i / 10) * Math.PI * 2 + Math.PI / 2;
+    shape[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r);
+  }
+  return new THREE.ShapeGeometry(shape);
+}
+
+/** All particle effects. Pooled: nothing is created during play. */
+export class Vfx {
+  readonly group = new THREE.Group();
+  private readonly glow: ParticlePool;
+  private readonly stars: ParticlePool;
+  private time = 0;
+  private puffTimer = 0;
+  private puffNow = false;
+
+  constructor() {
+    const flat = { transparent: true, depthWrite: false };
+    this.glow = new ParticlePool(
+      new THREE.PlaneGeometry(1, 1),
+      new THREE.MeshBasicMaterial({ ...flat, map: softDisc() }),
+      256,
+    );
+    this.stars = new ParticlePool(starGeometry(), new THREE.MeshBasicMaterial({ ...flat, depthTest: false }), 96);
+    this.group.add(this.glow.mesh, this.stars.mesh);
+  }
+
+  /** Call first in a frame, then add effects, then draw(). */
+  begin(dt: number): void {
+    this.time += dt;
+    this.puffTimer += dt;
+    this.puffNow = this.puffTimer >= PUFF_EVERY;
+    if (this.puffNow) this.puffTimer = 0;
+    this.glow.age(dt);
+    this.stars.age(dt);
+  }
+
+  draw(camera: THREE.Camera): void {
+    this.glow.draw(camera.quaternion);
+    this.stars.draw(camera.quaternion);
+  }
+
+  clear(): void {
+    this.glow.clear();
+    this.stars.clear();
+  }
+
+  /** One puff of a heavy shot's trail. */
+  trail(x: number, y: number, z: number): void {
+    const wobble = () => (Math.random() - 0.5) * 0.25;
+    this.glow.add({ x: x + wobble(), y: y + wobble(), z: z + wobble(), size: 2, color: GLOW_BLUE, life: 0.45 });
+  }
+
+  /** The light around a heavy shot itself. */
+  heavyGlow(x: number, y: number, z: number): void {
+    const pulse = 1 + Math.sin(this.time * 30) * 0.08;
+    this.glow.add({ x, y, z, size: 3.4 * pulse, color: GLOW_BLUE });
+    this.glow.add({ x, y, z, size: 1.7 * pulse, color: CORE });
+  }
+
+  impact(at: Vec2, y: number, heavy: boolean): void {
+    const count = heavy ? 16 : 5;
+    const speed = heavy ? 7 : 3.5;
+    for (let i = 0; i < count; i++) {
+      const a = (i / count) * Math.PI * 2 + Math.random() * 0.5;
+      const s = speed * (0.6 + Math.random() * 0.6);
+      this.glow.add({
+        x: at.x,
+        y,
+        z: at.z,
+        vx: Math.cos(a) * s,
+        vy: Math.random() * s * 0.5,
+        vz: Math.sin(a) * s,
+        size: heavy ? 1.2 : 0.7,
+        color: SPARK,
+        life: heavy ? 0.4 : 0.25,
+      });
+    }
+    if (heavy) this.glow.add({ x: at.x, y, z: at.z, size: 5, color: CORE, life: 0.18 });
+  }
+
+  /** What a unit's statuses look like this frame. The shield bubble is in UnitView. */
+  status(unit: Unit): void {
+    const height = 2.5 * unit.def.scale;
+    if (unit.status.has('stun')) {
+      for (let i = 0; i < 3; i++) {
+        const a = this.time * 5 + (i / 3) * Math.PI * 2;
+        const at = { x: unit.x + Math.cos(a) * 0.7, y: height, z: unit.z + Math.sin(a) * 0.7, spin: this.time * 3 };
+        // A darker, bigger star behind makes an outline that reads on the sand.
+        this.stars.add({ ...at, size: 0.78, color: STAR_EDGE });
+        this.stars.add({ ...at, size: 0.55, color: STAR });
+      }
+    }
+    if (!this.puffNow) return;
+    for (const kind of unit.status.kinds) {
+      const puff = PUFFS[kind];
+      if (!puff) continue;
+      const side = () => (Math.random() - 0.5) * 1.2;
+      this.glow.add({ x: unit.x + side(), y: 0.6, z: unit.z + side(), vy: 1.8, size: 0.8, color: puff, life: 0.7 });
+    }
+  }
+}

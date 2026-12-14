@@ -5,8 +5,10 @@
 - **M2 done** (`42652be`): arena, top-down camera, Archer moving with idle/run.
 - **M2.5 done** (`a941593`): ASCII maps, box collisions, only rocks and bushes.
 - **M3 done** (`3476310`): mouse aim, basic attacks, projectiles, HP, death, restart.
-- **M3.5 done**: touch controls, sim split from rendering, wider camera, sand look, indestructible walls.
-- **Next: M4.** Do not start it until the user says so.
+- **M3.5 done** (`c422195`): touch controls, sim split from rendering, wider camera, sand look, indestructible walls.
+- **M4 done**: status system, Heavy Arrow, Bulwark, camera that shows the whole range while aiming.
+- **Next: M5.** Do not start it until the user says so.
+- History and reasons per milestone: [docs/progress.md](docs/progress.md). Add an entry at each milestone.
 
 **The target is mobile, landscape.** Design for touch first; keyboard and mouse are
 for development. Long-term vision, not to build yet but not to design against
@@ -23,7 +25,7 @@ either: [docs/roadmap.md](docs/roadmap.md).
 - Maps are ASCII grids in `src/data/maps/`, one character per tile:
   `X` wall, `#` rock, `B` bush, `.` floor, `P` player spawn, `E` enemy spawn.
   `src/sim/map.ts` parses them and reports the row of any mistake. The border must be all `X`.
-- A tile is 2 x 2 units. `arena01` is 21 x 17 tiles, 4 bush patches, mirror symmetry on both axes.
+- A tile is 2 x 2 units. `arena01` is 23 x 20 tiles, 6 bush patches, mirror symmetry on both axes.
 - WALL: regular dark purple blocks, indestructible. ROCK: grey boulders with HP in
   `World.rocks`; nothing damages them yet. Both block movement, projectiles and swings.
 - `World.solids` merges walls and rocks into few boxes. Rebuild it when a rock breaks.
@@ -41,14 +43,16 @@ either: [docs/roadmap.md](docs/roadmap.md).
   release = fire, back to the centre = cancel. Rules are in `src/input/stick.ts`.
 - Mouse: left click attacks; hold E or the right button to see the skill's aim, release to use it.
 - Each skill has an `aim` shape (line, cone, circle, self) in its data, drawn by
-  `src/render/aimIndicator.ts`. Basic attacks derive theirs. Skills only start their
-  cooldown for now; the effects are M4.
+  `src/render/aimIndicator.ts`. Basic attacks derive theirs.
 - An attack keeps the direction it started with, and one asked for up to 0.25 s too early still happens.
 - The mouse aims on a plane at weapon height, so shots go to what is under the cursor.
 - URL options: `?champion=tank`, `?touch` (sticks on a computer), `?perf`, `?assets`.
 
 ### Camera and performance
-- All camera and quality values are in `src/render/config.ts`.
+- All camera, shake and quality values are in `src/render/config.ts`.
+- While aiming, the camera shifts so the whole range plus one tile is on screen (0.25 s in and
+  out). The maths is in `src/render/framing.ts`. Every range in `champions.ts` must fit on a
+  20:9 phone: the console warns and a test fails if not. The limit is about 15 units.
 - Phones: pixel ratio capped at 1.75 and a 1024 shadow map. Computers: 2 and 2048.
 - Walls, rocks and bushes are instanced, materials are Lambert. About 65 to 100 draw
   calls and 100k triangles.
@@ -65,6 +69,17 @@ either: [docs/roadmap.md](docs/roadmap.md).
 - Projectiles sweep their whole path each step, so they cannot skip through walls.
 - `src/render/animator.ts` splits clips into upper and lower body, so units attack
   while running. Attack clips turn the hips, so that turn is moved to the spine.
+
+### Statuses and skills
+- `src/sim/status.ts` holds the statuses of one unit. Values are data (`StatusEffect`); the
+  same kind twice keeps the longer time and the higher amount. Poison and heal tick every 0.5 s.
+- A skill is data: windup, aim shape and an effect. `src/sim/skills.ts` has one function per
+  effect kind (`shot`, `self`). Add a kind there for new sorts of skill.
+- Being stunned cancels a skill that has not gone off yet and gives it back.
+- `Shot.heavy` turns on the glow, the trail and the screen shake.
+- Effects are pooled particles in `src/render/vfx.ts`, drawn in two draw calls. They fade by
+  shrinking. Soft glows use a generated disc, because the Kenney glow looks dirty on sand.
+
 ### Animation choices
 - Crossbows are mounted turned 90 degrees (`rotY` in the manifest); without it the 2H
   clips aim sideways.
@@ -106,14 +121,15 @@ docs/assets-notes.md. If something doesn't exist in the packs, say so and
 propose the closest substitute.
 
 ## Gameplay MVP
-- Arena with Forest pack cover (blocks movement and projectiles) and 3–4 bush
+- Arena with Forest pack cover (blocks movement and projectiles) and 4–6 bush
   patches. Bushes: a unit inside is hidden from enemies (semi-transparent to the
   player) unless an enemy is within 2.5 units.
 - Camera: top-down ~55° tilt, framed for landscape phones (16:9 to 20:9), smooth
   follow, slight look-ahead toward the aim.
 - Controls, touch first: floating move stick (left), attack and skill sticks (right)
   with tap to auto-aim and drag to aim. For development: WASD/arrows, mouse aim,
-  left click = attack, right click or E = skill, R = restart.- Match: player vs 2 skeleton bots. Win/lose screen + restart.
+  left click = attack, right click or E = skill, R = restart.
+- Match: player vs 2 skeleton bots. Win/lose screen + restart.
 - Champion select screen before the match.
 
 ## Champions (data-driven: src/data/champions.ts)
@@ -153,8 +169,8 @@ kite/retreat under 30% HP (archer). They respect bushes, cover and statuses.
   pool projectiles and particles, share materials.
 
 ## Code structure
-src/ main.ts, game.ts · sim/ (rules: world, unit, combat, collision, map, targeting; later status, ai) ·
-render/ (three.js views, camera, config; later vfx) · input/ (touch, keyboard, controls) ·
+src/ main.ts, game.ts · sim/ (rules: world, unit, combat, collision, map, targeting, status, skills; later ai) ·
+render/ (three.js views, camera, framing, config, vfx) · input/ (touch, keyboard, controls) ·
 ui/ (HTML/CSS overlay) · assets/ · data/ · debug/
 
 ## Milestones (commit after each; show it in the Browser pane; wait for OK)
@@ -163,7 +179,7 @@ ui/ (HTML/CSS overlay) · assets/ · data/ · debug/
 - M2.5 ASCII maps, rocks and bushes only — DONE
 - M3 basic attacks, projectiles, collisions, HP, death — DONE
 - M3.5 mobile controls, sim/render split, camera, look, walls — DONE
-- M4 status system + both skills, aimed with the skill stick's indicators + VFX hooks
+- M4 status system + both skills, aimed with the skill stick's indicators + VFX hooks — DONE
 - M5 bots + bush hiding + match flow + select screen (touch-friendly)
 - M6 polish: toon shading, outlines, hit feedback + mobile perf + deploy the vs-bots version to Netlify
 - M7+ multiplayer, later, from docs/roadmap.md

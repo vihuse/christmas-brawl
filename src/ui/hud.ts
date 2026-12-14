@@ -4,6 +4,8 @@ import './hud.css';
 
 /** Height above the ground of a normal-size unit's bar. */
 const BAR_HEIGHT = 3;
+/** The player's bar stays at least this far below the screen's top, px. */
+const MIN_TOP = 26;
 
 interface Bar {
   el: HTMLElement;
@@ -29,7 +31,8 @@ export class Hud {
       const bar = this.bars.get(unit) ?? this.create(unit);
       this.point.set(unit.x, BAR_HEIGHT * unit.def.scale, unit.z).project(camera);
       const x = ((this.point.x + 1) / 2) * window.innerWidth;
-      const y = ((1 - this.point.y) / 2) * window.innerHeight;
+      let y = ((1 - this.point.y) / 2) * window.innerHeight;
+      if (unit.team === 'player') y = Math.max(y, MIN_TOP);
       bar.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translateY(-100%)`;
       bar.hp.style.transform = `scaleX(${unit.hp / unit.def.hp})`;
       bar.ammo.forEach((pip, i) => {

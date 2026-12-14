@@ -9,6 +9,51 @@ export type AimShape =
   /** Around the unit itself; the aim direction does not matter. */
   | { kind: 'self'; radius: number };
 
+/** How far from the unit a shape reaches. */
+export function aimReach(shape: AimShape): number {
+  switch (shape.kind) {
+    case 'line':
+      return shape.length;
+    case 'cone':
+      return shape.range;
+    case 'circle':
+      return shape.castRange + shape.radius;
+    case 'self':
+      return shape.radius;
+  }
+}
+
+/**
+ * What `amount` means for each status:
+ *   stun, root, sleep   not used
+ *   poison, heal        HP per second
+ *   shield              share of damage blocked, 0 to 1
+ *   slow                share of speed lost, 0 to 1
+ *   frenzy              share of move and attack speed gained
+ */
+export type StatusKind = 'stun' | 'root' | 'sleep' | 'poison' | 'shield' | 'frenzy' | 'slow' | 'heal';
+export interface StatusEffect {
+  kind: StatusKind;
+  /** Seconds. */
+  time: number;
+  amount?: number;
+}
+
+/** Anything that flies. Basic shots and skill shots share these rules. */
+export interface Shot {
+  damage: number;
+  /** How far it flies from the shooter's centre. */
+  range: number;
+  speed: number;
+  /** Size against units. Rocks and walls use a thinner core, so corners do not eat shots. */
+  radius: number;
+  /** Goes through units, hitting each one once. */
+  pierce?: boolean;
+  onHit?: StatusEffect;
+  /** Draws it big and glowing, and shakes the screen on a hit. */
+  heavy?: boolean;
+}
+
 interface AttackBase {
   damage: number;
   /** How far the attack reaches from the attacker's centre. */
@@ -23,10 +68,8 @@ interface AttackBase {
   /** Shots that recharge one by one. Without it only the cooldown limits attacks. */
   ammo?: { max: number; rechargeTime: number };
 }
-export interface ProjectileAttack extends AttackBase {
+export interface ProjectileAttack extends AttackBase, Shot {
   kind: 'projectile';
-  speed: number;
-  radius: number;
 }
 export interface MeleeAttack extends AttackBase {
   kind: 'melee';
@@ -35,10 +78,16 @@ export interface MeleeAttack extends AttackBase {
 }
 export type BasicAttack = ProjectileAttack | MeleeAttack;
 
+/** What a skill does when it goes off. src/sim/skills.ts has one function per kind. */
+export type SkillEffect = { kind: 'shot'; shot: Shot } | { kind: 'self'; status: StatusEffect };
+
 export interface SkillDef {
   name: string;
   cooldown: number;
+  /** Seconds between the release and the effect. */
+  windup: number;
   aim: AimShape;
+  effect: SkillEffect;
 }
 
 export interface UnitDef {

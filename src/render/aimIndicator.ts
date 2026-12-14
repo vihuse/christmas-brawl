@@ -1,9 +1,11 @@
 import * as THREE from 'three';
 import type { AimShape } from '../data/types';
 import { segmentHitsBox, type Box, type Vec2 } from '../sim/collision';
+import { SHOT_CORE } from '../sim/projectiles';
 
 /** What the player is about to do, shown on the ground until released. */
 export interface AimPreview {
+  slot: 'attack' | 'skill';
   shape: AimShape;
   dir: Vec2;
   /** 0 to 1 of the cast range. Only 'circle' uses it. */
@@ -79,5 +81,5 @@ export class AimIndicator {
 /** Share of the line before the first rock or wall, so it shows where a shot stops. */
 function openShare(from: Vec2, dir: Vec2, length: number, solids: readonly Box[]): number {
   const to = { x: from.x + dir.x * length, z: from.z + dir.z * length };
-  return Math.min(1, ...solids.map((s) => segmentHitsBox(from, to, s) ?? 1));
+  return Math.min(1, ...solids.map((s) => segmentHitsBox(from, to, s, SHOT_CORE) ?? 1));
 }

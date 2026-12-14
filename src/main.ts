@@ -32,7 +32,7 @@ sun.castShadow = true;
 sun.shadow.mapSize.setScalar(quality.shadowMapSize);
 sun.shadow.normalBias = 0.04;
 // Covers the whole arena, so the light does not have to follow the player.
-Object.assign(sun.shadow.camera, { left: -26, right: 26, top: 24, bottom: -24, near: 1, far: 70 });
+Object.assign(sun.shadow.camera, { left: -31, right: 31, top: 28, bottom: -28, near: 1, far: 70 });
 scene.add(sun);
 
 const status = document.createElement('div');

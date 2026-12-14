@@ -1,6 +1,9 @@
 import { CHARACTERS } from '../assets/manifest';
 import type { UnitDef } from './types';
 
+/** The game warns in the console if a range does not fit on a phone screen (src/render/framing.ts). */
+const HEAVY_ARROW_RANGE = 15;
+
 export const CHAMPIONS = {
   archer: {
     name: 'Archer',
@@ -21,7 +24,24 @@ export const CHAMPIONS = {
       animSpeed: 1,
       ammo: { max: 3, rechargeTime: 1.3 },
     },
-    skill: { name: 'Heavy Arrow', cooldown: 8, aim: { kind: 'line', length: 16, width: 1.4 } },
+    skill: {
+      name: 'Heavy Arrow',
+      cooldown: 8,
+      windup: 0.35,
+      aim: { kind: 'line', length: HEAVY_ARROW_RANGE, width: 1.4 },
+      effect: {
+        kind: 'shot',
+        shot: {
+          damage: 45,
+          range: HEAVY_ARROW_RANGE,
+          speed: 14,
+          radius: 0.6,
+          pierce: true,
+          heavy: true,
+          onHit: { kind: 'stun', time: 1.2 },
+        },
+      },
+    },
   },
   tank: {
     name: 'Tank',
@@ -40,7 +60,13 @@ export const CHAMPIONS = {
       animFrom: 0.16,
       animSpeed: 1.3,
     },
-    skill: { name: 'Bulwark', cooldown: 10, aim: { kind: 'self', radius: 1.7 } },
+    skill: {
+      name: 'Bulwark',
+      cooldown: 10,
+      windup: 0,
+      aim: { kind: 'self', radius: 1.7 },
+      effect: { kind: 'self', status: { kind: 'shield', time: 3, amount: 0.6 } },
+    },
   },
 } satisfies Record<string, UnitDef>;
 export type ChampionKey = keyof typeof CHAMPIONS;

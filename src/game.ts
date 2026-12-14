@@ -4,6 +4,7 @@ import { CHAMPIONS, type ChampionKey } from './data/champions';
 import { ENEMY_UNITS } from './data/enemies';
 import { arena01 } from './data/maps/arena01';
 import { Controls } from './input/controls';
+import { rangeProblems } from './render/framing';
 import { MatchView } from './render/matchView';
 import { parseMap } from './sim/map';
 import { World } from './sim/world';
@@ -33,6 +34,7 @@ export class Game {
     forceTouch: boolean,
     private readonly setStatus: (html: string) => void,
   ) {
+    for (const problem of rangeProblems(Object.values(CHAMPIONS))) console.warn(problem);
     this.world = this.newWorld();
     this.controls = new Controls(surface, overlay, CHAMPIONS[champion], forceTouch);
     this.view = new MatchView(lib, scene, this.world);

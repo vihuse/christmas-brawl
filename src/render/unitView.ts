@@ -5,11 +5,14 @@ import { damp } from '../sim/movement';
 import { CORPSE_TIME, type Unit } from '../sim/unit';
 import type { SimEvent } from '../sim/world';
 import { Animator } from './animator';
+import { ShieldBubble } from './shieldBubble';
 
 /** Ground speed at which the run clip plays at normal speed without foot sliding. */
 const RUN_CLIP_SPEED = 5.5;
 /** Longest attack pose, so arms return to running soon after the hit. */
 const ATTACK_POSE_TIME = 0.6;
+/** Stunned units barely breathe. */
+const STUNNED_IDLE_SPEED = 0.25;
 /** Bodies sink into the floor at the end of their time. */
 const SINK_TIME = 0.8;
 
@@ -23,6 +26,7 @@ const FADE_RATE = 12;
 export class UnitView {
   private readonly inst: CharacterInstance;
   private readonly animator: Animator;
+  private readonly bubble = new ShieldBubble();
   private readonly materials: { material: THREE.MeshLambertMaterial; color: THREE.Color }[] = [];
   /** 0 in the open, 1 fully blended into a bush. */
   private hidden = 0;
@@ -32,6 +36,7 @@ export class UnitView {
     this.animator = new Animator(lib, this.inst);
     this.root.scale.setScalar(unit.def.scale);
     this.ownMaterials();
+    this.root.add(this.bubble.mesh);
     this.update(0);
   }
 
@@ -43,6 +48,11 @@ export class UnitView {
     const { asset, basic } = this.unit.def;
     if (event.type === 'attack') {
       this.animator.act(COMBAT[asset.basic][0].clip, basic.animFrom, basic.animSpeed, ATTACK_POSE_TIME);
+    } else if (event.type === 'skill' && asset.skill === 'aim_shoot_2h') {
+      this.animator.act(COMBAT.aim_shoot_2h[0].clip, 0, 1, 1);
+    } else if (event.type === 'skillLanded' && asset.skill === 'aim_shoot_2h') {
+      const [, shoot] = COMBAT.aim_shoot_2h;
+      this.animator.act(shoot.clip, shoot.from, 1, ATTACK_POSE_TIME);
     } else if (event.type === 'hit' && !this.animator.busy) {
       this.animator.act(animName(asset, 'hit'), 0, 1.6);
     } else if (event.type === 'death') {
@@ -57,10 +67,13 @@ export class UnitView {
     this.root.position.set(unit.x, -sunk * scale, unit.z);
     this.root.rotation.y = unit.facing;
     if (unit.alive) {
-      if (unit.gait === 0) this.animator.loop(animName(asset, 'idle'));
-      else this.animator.loop(animName(asset, 'run'), (unit.gait * speed) / (RUN_CLIP_SPEED * scale));
+      const shielded = unit.status.has('shield');
+      const pose = shielded && asset.skill === 'block' ? COMBAT.block[0].clip : undefined;
+      if (unit.gait === 0) this.animator.loop(animName(asset, 'idle'), unit.status.canAct ? 1 : STUNNED_IDLE_SPEED, pose);
+      else this.animator.loop(animName(asset, 'run'), (unit.gait * speed) / (RUN_CLIP_SPEED * scale), pose);
     }
     this.animator.update(dt);
+    this.bubble.update(unit.alive ? unit.status.left('shield') : 0, dt);
     this.blend(unit.bush && unit.alive ? 1 : 0, dt);
   }
 

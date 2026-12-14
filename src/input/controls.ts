@@ -12,7 +12,7 @@ import { TouchControls, type Slot } from './touch';
 /** One frame of player input: the Intent for the sim, the rest only for the screen. */
 export interface InputFrame {
   intent: Intent;
-  /** Where the camera should lean. */
+  /** Where the camera should lean. Only the mouse uses it; on touch, aiming shifts the camera. */
   look: ScreenPoint;
   aiming: AimPreview | null;
 }
@@ -80,7 +80,7 @@ export class Controls {
     return {
       intent: { move: keys.move(), aim, reach, attack: keys.takeAttack(), skill: keys.takeSkill() },
       look: keys.cursor,
-      aiming: keys.skillHeld && shape ? { shape, dir: aim ?? player.forward, reach } : null,
+      aiming: keys.skillHeld && shape ? { slot: 'skill', shape, dir: aim ?? player.forward, reach } : null,
     };
   }
 
@@ -96,9 +96,9 @@ export class Controls {
     };
     const frame: InputFrame = { intent, look: CENTRE, aiming: null };
     if (aiming) {
-      frame.look = { x: aiming.value.x, y: -aiming.value.y };
-      const shape = this.shapes[aiming.slot];
-      if (shape) frame.aiming = { shape, dir: intent.aim!, reach: Math.hypot(aiming.value.x, aiming.value.y) };
+      const { slot, value } = aiming;
+      const shape = this.shapes[slot];
+      if (shape) frame.aiming = { slot, shape, dir: intent.aim!, reach: Math.hypot(value.x, value.y) };
     }
     // One release per step, because an Intent has a single aim. The other waits one frame.
     for (const slot of ['skill', 'attack'] as const) {

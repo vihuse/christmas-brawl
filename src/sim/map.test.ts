@@ -49,10 +49,10 @@ describe('arena01', () => {
     expect(rows.map((r) => [...r].reverse().join(''))).toEqual(rows);
     expect([...rows].reverse()).toEqual(rows);
   });
-  it('has 4 bush patches and free spawns', () => {
+  it('has 6 bush patches and free spawns', () => {
     const m = parseMap(arena01);
     const solids = mergeTiles([...m.walls, ...m.rocks]);
-    expect(m.bushes).toHaveLength(4);
+    expect(m.bushes).toHaveLength(6);
     for (const s of [m.playerSpawn, ...m.enemySpawns]) {
       expect(resolveCollisions({ ...s, r: 0.7 }, solids)).toEqual(s);
     }

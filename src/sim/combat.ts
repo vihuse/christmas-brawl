@@ -23,6 +23,11 @@ export class AttackState {
     return true;
   }
 
+  /** Cancels an attack that has not landed yet. */
+  interrupt(): void {
+    this.windup = 0;
+  }
+
   /** Returns true on the frame the attack lands or the shot leaves. */
   step(dt: number): boolean {
     this.cooldown = Math.max(0, this.cooldown - dt);

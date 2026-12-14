@@ -95,20 +95,23 @@ export class Animator {
     return this.actionLeft > 0;
   }
 
-  /** Looping whole-body clip: idle or run. */
-  loop(name: string, speed = 1): void {
+  /**
+   * Looping whole-body clip: idle or run.
+   * @param pose clip the upper body loops instead, such as blocking
+   */
+  loop(name: string, speed = 1, pose?: string): void {
     const legs = this.part(name, 'lower');
-    const arms = this.part(name, 'upper');
+    const arms = pose ? this.part(pose, 'action') : this.part(name, 'upper');
     if (name !== this.base) {
       this.base = name;
       this.lower.play(legs);
     }
     if (!this.busy) {
       this.upper.play(arms);
-      arms.time = legs.time; // arms and legs stay in step after an attack
+      if (!pose) arms.time = legs.time; // arms and legs stay in step after an attack
     }
     legs.setEffectiveTimeScale(speed);
-    arms.setEffectiveTimeScale(speed);
+    arms.setEffectiveTimeScale(pose ? 1 : speed);
   }
 
   /** One-shot upper-body clip: attack or hit. Restarts if it is already playing. */

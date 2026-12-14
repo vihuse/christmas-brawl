@@ -1,20 +1,37 @@
-// Every camera and quality value in one place.
+// Every camera, shake and quality value in one place.
 
 /** Framed for landscape phones, 16:9 to 20:9. */
 export const CAMERA = {
   fov: 38,
   tiltDeg: 55,
   /** Distance to the point it looks at. Bigger is more zoomed out. */
-  distance: 25.5,
+  distance: 22.5,
   followRate: 7,
-  /** How far the view shifts towards the aim at most, in world units. */
+  /** Mouse only: how far the view shifts towards the cursor at most, in world units. */
   lookAhead: { x: 2.2, z: 1.8 },
   /** The view centre stays this far from the near and far arena edges, so little outside shows. */
-  edgeNear: 8,
-  edgeFar: 10,
+  edgeNear: 7,
+  edgeFar: 9,
   /** Free space kept beside a unit standing at the arena's side edge. */
   sideMargin: 1,
 };
+
+/** While an attack or skill is being aimed, the camera shows its whole range. */
+export const AIM_CAMERA = {
+  /** Seconds to shift out, and to come back on release or cancel. */
+  shiftTime: 0.25,
+  /** The least it shifts towards the aim. It shifts further when the range needs it. */
+  lean: { attack: 1.2, skill: 2.4 },
+  /** Ground shown beyond the end of the range: one tile. */
+  margin: 2,
+  /** Space kept around the player. `top` covers the character's height. */
+  playerSpace: { top: 2.4, bottom: 1, side: 1 },
+  /** The screen that every range in champions.ts must fit on. */
+  checkAspect: 20 / 9,
+};
+
+/** Screen shake when a heavy shot hits. */
+export const SHAKE = { size: 0.28, time: 0.25 };
 
 export interface Quality {
   maxPixelRatio: number;
