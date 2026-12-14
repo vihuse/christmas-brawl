@@ -13,7 +13,8 @@
   `champions.ts` exists). Units slide along cover and face their movement
   direction. Collision maths is pure and unit-tested in `src/systems/movement.ts`.
 - **Camera:** perspective, 38° field of view, smooth follow, clamped near the
-  arena edges.
+  arena edges. The sideways limit depends on the window shape, so the player
+  stays in view in narrow windows.
 - **Frame step** is capped at 0.05 s, so below 20 fps the game slows down instead
   of skipping.
 - **Archer weapon:** `crossbow_2handed`, to match the 2H ranged clips.
@@ -49,6 +50,11 @@ Original game: NEVER use Supercell names, characters or art.
   models. No game engine, no physics library: circle-vs-circle and circle-vs-box
   collisions only.
 - `npm run dev` to play. No backend, no multiplayer (bots only for now).
+
+## Local tooling
+- Use native Windows Node and Git, not WSL. Do not run git or npm on this folder
+  from WSL.
+- Line endings are LF everywhere, set in `.gitattributes`.
 
 ## Assets (all CC0, in ./assets_raw → used files copied to ./public/assets)
 - KayKit Adventurers (characters + weapons)
