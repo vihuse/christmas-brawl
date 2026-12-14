@@ -31,6 +31,8 @@ import type { UnitDef } from './types';
  *   chargeHits    hits with basic attacks for a full charge. Every enemy hit counts
  *                 as one, so a swing that hits two counts twice. Shields do not matter,
  *                 and poison ticks do not count
+ *   specialHitCharge  how many basic hits each enemy hit by the special itself counts as:
+ *                 0.5 with chargeHits 4 and 3 enemies hit fills 1.5 of 4. 0 turns it off
  *   windup        seconds from the release to the effect
  *   aim           the shape drawn while aiming: line, cone, circle or self
  *   effect 'shot'    a projectile: damage, range, speed, radius as above, and
@@ -38,7 +40,7 @@ import type { UnitDef } from './types';
  *   effect 'self'    a list of statuses on the unit itself
  *
  * Statuses: time in seconds. amount is a share from 0 to 1 for shield (damage
- * blocked), slow (speed lost), haste (move speed gained) and frenzy (move and
+ * blocked, 1 = immune; stun and other statuses still work), slow (speed lost), haste (move speed gained) and frenzy (move and
  * attack speed gained), and HP per second for poison and heal.
  *
  * The champion cards are written from these numbers (src/ui/championCard.ts).
@@ -74,6 +76,7 @@ export const CHAMPIONS = {
       name: 'Stun Arrow',
       icon: 'arrow',
       chargeHits: 4,
+      specialHitCharge: 0.5,
       windup: 0.35,
       aim: { kind: 'line', length: HEAVY_ARROW_RANGE, width: 1.4 },
       effect: {
@@ -112,14 +115,13 @@ export const CHAMPIONS = {
       name: 'Shield',
       icon: 'shield',
       chargeHits: 3,
+      specialHitCharge: 0,
       windup: 0,
       aim: { kind: 'self', radius: 1.7 },
       effect: {
         kind: 'self',
-        statuses: [
-          { kind: 'shield', time: 3, amount: 0.45 },
-          { kind: 'haste', time: 1.5, amount: 0.3 },
-        ],
+        // Immune for a moment. To try instead: time 3, amount 0.7.
+        statuses: [{ kind: 'shield', time: 1.5, amount: 1 }],
       },
     },
   },

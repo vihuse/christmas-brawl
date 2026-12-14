@@ -87,6 +87,8 @@ export interface SkillDef {
   icon: 'arrow' | 'shield';
   /** Enemies to hit with basic attacks to charge it fully. Using it empties the charge. */
   chargeHits: number;
+  /** How many basic hits each enemy hit by the skill itself counts as. 0 for none. */
+  specialHitCharge: number;
   /** Seconds between the release and the effect. */
   windup: number;
   aim: AimShape;

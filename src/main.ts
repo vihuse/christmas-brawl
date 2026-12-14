@@ -14,6 +14,7 @@ import { QUALITY } from './render/config';
 import { SKY, SUN, SUN_DIRECTION } from './render/ground';
 import { takePortraits } from './render/portraits';
 import { QUALITY_CHOICES, QualitySetting, type QualityChoice } from './render/quality';
+import { OUTLINE_LAYER } from './render/toon';
 import { MobileShell } from './ui/mobileShell';
 import { PerfOverlay } from './ui/perf';
 import { storage } from './ui/storage';
@@ -30,6 +31,7 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 app.appendChild(renderer.domElement);
 
+let camera: THREE.PerspectiveCamera | undefined;
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xa98f6b);
 scene.add(new THREE.HemisphereLight(SKY.color, SKY.ground, SKY.intensity));
@@ -44,7 +46,9 @@ Object.assign(sun.shadow.camera, { left: -24, right: 24, top: 24, bottom: -24, n
 scene.add(sun);
 
 function applyQuality(): void {
-  const { maxPixelRatio, shadowMapSize } = QUALITY[device][quality.level];
+  const { maxPixelRatio, shadowMapSize, outlines } = QUALITY[device][quality.level];
+  if (outlines) camera?.layers.enable(OUTLINE_LAYER);
+  else camera?.layers.disable(OUTLINE_LAYER);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, maxPixelRatio));
   renderer.setSize(window.innerWidth, window.innerHeight);
   if (sun.shadow.mapSize.x === shadowMapSize) return;
@@ -84,6 +88,7 @@ async function start() {
     shell = new MobileShell(overlay, () => game.menu(), () => game.rematch());
     view = game;
   }
+  camera = view.camera;
   const perf = new PerfOverlay(overlay, renderer, quality, params.has('perf'));
 
   const resize = () => {
@@ -100,7 +105,7 @@ async function start() {
   const timer = new THREE.Timer();
   renderer.setAnimationLoop((t) => {
     timer.update(t);
-    if (shell?.blocking) return;
+    if (shell?.blocking) return perf.pause();
     perf.begin();
     // Below 10 fps, and after coming back to the tab, the game slows down instead of jumping.
     view.update(Math.min(timer.getDelta(), 0.1));

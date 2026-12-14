@@ -1,0 +1,17 @@
+.damage {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 1; /* over the HP bars, under the menus */
+  color: #fff;
+  font-size: 22px;
+  font-weight: 900;
+  line-height: 1;
+  white-space: nowrap;
+  -webkit-text-stroke: 5px #241f30;
+  paint-order: stroke fill;
+  will-change: transform, opacity;
+}
+.damage[hidden] { display: none; }
+.damage.own { color: #ff5a48; }
+.damage.blocked { color: #9fd0ff; }

@@ -72,6 +72,11 @@ export class PerfOverlay {
     this.setOpen(open || storage.get('perf') === 'open');
   }
 
+  /** Call instead of the others while nothing is drawn. */
+  pause(): void {
+    this.last = -Infinity;
+  }
+
   /** Call before the frame's work. */
   begin(): void {
     this.started = performance.now();

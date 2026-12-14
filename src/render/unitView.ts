@@ -7,7 +7,7 @@ import type { SimEvent } from '../sim/world';
 import { Animator } from './animator';
 import { SmoothPose, type Pose } from './pose';
 import { ShieldBubble } from './shieldBubble';
-import { unitMaterial } from './unitMaterial';
+import { dressUnit, plainLook } from './unitMaterial';
 
 /** Ground speed at which the run clip plays at normal speed without foot sliding. */
 const RUN_CLIP_SPEED = 5.5;
@@ -18,6 +18,8 @@ const STUNNED_IDLE_SPEED = 0.25;
 /** Bodies sink into the floor at the end of their time. */
 const SINK_TIME = 0.8;
 const HIDE_RATE = 12;
+/** Seconds a unit is white after a hit, fading out. */
+const FLASH_TIME = 0.14;
 
 /** Team ring on the ground. The player's own unit also gets a filled disc. */
 const RING = new THREE.RingGeometry(0.8, 0.98, 36).rotateX(-Math.PI / 2);
@@ -39,8 +41,7 @@ export class UnitView {
   private readonly animator: Animator;
   private readonly bubble = new ShieldBubble();
   private readonly smooth: SmoothPose;
-  /** 0 in the open, 1 in a bush. Shared with the materials. */
-  private readonly hidden = { value: 0 };
+  private readonly look = plainLook();
   private readonly ring = new THREE.Group();
   /** Where the unit is on screen. The sim's position is up to one step ahead. Always the same object. */
   readonly pose: Pose;
@@ -52,7 +53,7 @@ export class UnitView {
     this.smooth = new SmoothPose(unit);
     this.pose = this.smooth.at(1);
     this.root.scale.setScalar(unit.def.scale);
-    this.ownMaterials();
+    dressUnit(this.root, this.look);
     this.buildRing(teamColor, own);
     this.root.add(this.bubble.mesh, this.ring);
     this.update(0, 1, true);
@@ -64,6 +65,7 @@ export class UnitView {
 
   onEvent(event: SimEvent): void {
     const { asset, basic } = this.unit.def;
+    if (event.type === 'hit' && event.amount > 0) this.look.uFlash.value = 1;
     if (event.type === 'attack') {
       this.animator.act(COMBAT[asset.basic][0].clip, basic.animFrom, basic.animSpeed, ATTACK_POSE_TIME);
     } else if (event.type === 'skill' && asset.skill === 'aim_shoot_2h') {
@@ -104,7 +106,9 @@ export class UnitView {
     }
     this.animator.update(dt);
     this.bubble.update(unit.alive ? unit.status.left('shield') : 0, dt);
-    this.hidden.value += ((unit.bush && unit.alive ? 1 : 0) - this.hidden.value) * damp(HIDE_RATE, dt);
+    const { uHidden, uFlash } = this.look;
+    uHidden.value += ((unit.bush && unit.alive ? 1 : 0) - uHidden.value) * damp(HIDE_RATE, dt);
+    uFlash.value = Math.max(0, uFlash.value - dt / FLASH_TIME);
   }
 
   /**
@@ -117,14 +121,6 @@ export class UnitView {
     this.root.removeFromParent();
     this.root.traverse((o) => {
       if ((o as THREE.SkinnedMesh).isSkinnedMesh) (o as THREE.SkinnedMesh).skeleton.dispose();
-    });
-  }
-
-  private ownMaterials(): void {
-    this.root.traverse((o) => {
-      const mesh = o as THREE.Mesh;
-      if (!mesh.isMesh) return;
-      mesh.material = unitMaterial(mesh.material as THREE.MeshStandardMaterial, this.hidden);
     });
   }
 

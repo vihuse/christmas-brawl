@@ -10,9 +10,9 @@
 - **M5 done** (`e7e3f97`): numbered teams, fixed sim step, bots, three modes, menus, bush hiding.
 - **M5.5 done** (`478b76d`): super charge, healing outside combat, skill icon, calmer bots, balance pass.
 - **Balance passes 1 (`2eb2c97`), 2 (`76ec2e2`) and 3 done**; the user goes on tuning with `npm run balance`.
-- **M6 part 1 done**: performance, quality setting, fps line.
-- **Next: M6 part 2**, toon shading, outlines and hit feedback. Do not start it until the user
-  has reported the frame rate of their phone (OnePlus Nord 2, full battery) and says so.
+- **M6 part 1 done** (`1cc2244`): performance, quality setting, fps line.
+- **M6 part 2 done**: cartoon look, hit feedback, new touch layout, fullscreen, Netlify.
+- **Waiting for the user**: phone frame rate with the new look, and what comes next.
 - History and reasons per milestone: [docs/progress.md](docs/progress.md). Add an entry at each milestone.
 
 **The target is mobile, landscape.** Design for touch first; keyboard and mouse are
@@ -49,8 +49,8 @@ either: [docs/roadmap.md](docs/roadmap.md).
   pale colours disappear on the sand.
 
 ### Controls
-- Touch: floating move stick on the left half; attack stick takes any touch on the right
-  half except on the skill stick. Tap = auto-aim at the nearest visible enemy, drag and
+- Touch: floating move stick on the left half; attack stick in the corner takes any touch on
+  the right half except on the skill stick, a smaller button up and to its left. Tap = auto-aim at the nearest visible enemy, drag and
   release = fire, back to the centre = cancel. Rules are in `src/input/stick.ts`.
 - Mouse: left click attacks; hold E or the right button to see the skill's aim, release to use it.
 - Each skill has an `aim` shape (line, cone, circle, self) in its data, drawn by
@@ -59,19 +59,25 @@ either: [docs/roadmap.md](docs/roadmap.md).
 - The mouse aims on a plane at weapon height, so shots go to what is under the cursor.
 - R restarts, Esc goes to the menu.
 - `src/ui/skillIcon.ts` shows the super charge on computers and phones. On touch it lies
-  exactly under the skill stick, so keep the sizes in `skillIcon.css` and `touch.css` equal.
+  exactly under the skill stick: both use the `--special` sizes set in `touch.css`.
 - URL options: `?mode=duel|teams2v2|ffa` and `?champion=tank` skip the menu, `?touch` (sticks on a computer), `?perf` (fps panel open), `?assets`.
 
+- `src/ui/mobileShell.ts` asks for fullscreen on a phone held sideways, and the match waits.
+  `public/manifest.webmanifest` does the same for "Add to Home screen" (needs https).
+
 ### Camera and performance
+- On touch the player stays at or above the centre of the screen and away from the side edges
+  (`CAMERA.touch`), because thumbs cover the lower corners.
 - All camera, shake and quality values are in `src/render/config.ts`.
 - While aiming, the camera shifts so the whole range plus one tile is on screen (0.25 s in and
   out). The maths is in `src/render/framing.ts`. Every range in `champions.ts` must fit on a
   20:9 phone: the console warns and a test fails if not. The limit is about 15 units.
-- Quality is low or high (`QUALITY` in `config.ts`): pixel ratio and shadow map size, the two
-  things that can change without new shaders. Auto is high; a phone goes to low after 3 s of
+- Quality is low or high (`QUALITY` in `config.ts`): pixel ratio, shadow map size and outlines,
+  which can all change without new shaders. Auto is high; a phone goes to low after 3 s of
   play below 50 fps, until the page reloads (`src/render/quality.ts`).
-- `src/ui/perf.ts` is the fps line of every build: top left in a match, bottom left in menus.
-  A tap opens all numbers, the quality button and "Copy stats". Keep it clear of the sticks.
+- `src/ui/perf.ts` is the fps line of every build: top left in a match, top right
+  elsewhere. A tap opens all numbers, the quality button and "Copy stats". They close in menus.
+  Keep it clear of the sticks.
 - Only units cast live shadows. `src/render/ground.ts` paints the shadows of walls, rocks and
   bushes on the ground once. A rock that breaks will need its shadow painted away.
 - `src/assets/mergeCharacter.ts` makes one mesh of a character and its weapons. They must
@@ -79,8 +85,11 @@ either: [docs/roadmap.md](docs/roadmap.md).
 - Nothing that runs every frame or sim step should create objects without need: reuse them, as
   `SmoothPose`, `ParticlePool` and `PathFinder` do. `src/sim/collision.ts` matters most.
 - After an aimed skill shot the shift holds until the shot is gone, 1 s at most (`aimHold.ts`).
-- Walls, rocks and bushes are instanced, materials are Lambert. About 14 to 20 draw
-  calls and 70k to 90k triangles in a free-for-all.
+- `src/render/toon.ts` has the cartoon look of units and rocks: light in steps and outlines. An
+  outline is a bigger copy drawn inside out, on `OUTLINE_LAYER`, which the quality setting
+  switches. `dressUnit` in `unitMaterial.ts` puts it on a character, also for the portraits.
+- Walls, rocks and bushes are instanced. Walls, bushes and ground are Lambert. About 17 to 22
+  draw calls and 90k to 110k triangles in a free-for-all on high.
 - All shaders compile while loading. Do not toggle a material's `transparent` during play:
   it compiles a new shader and stutters.
 - Do not dispose unit materials between matches: that drops the shader and stutters too.
@@ -91,7 +100,7 @@ either: [docs/roadmap.md](docs/roadmap.md).
 - Stats are data in `src/data/champions.ts`; its top comment explains each one. The user
   tunes balance by hand: do not change those values unasked.
 - `npm run balance` plays 200 Archer against Tank bot duels; `npm run balance tank.hp=290`
-  also tries that one change. Target: Archer wins 40 to 55%, typical duel 15 to 25 s.
+  also tries that one change, `a=1+b=2` tries two at once. Target: Archer wins 40 to 55%, typical duel 15 to 25 s.
 - Healing: after 4 s without attacking and without taking damage, 8% of max HP per second
   (`src/data/rules.ts`). Using a basic attack or the special resets it, hit or miss; dealing
   damage does not.
@@ -100,6 +109,10 @@ either: [docs/roadmap.md](docs/roadmap.md).
   each other team its own warm colour. Enemy shots are red.
 - Modes are lists of team sizes in `src/data/modes.ts`. The last team standing wins;
   `World.places` has the order.
+- Every damage gives a `hit` event with the amount after shields, 0 if all was blocked; a
+  `death` follows the last one.
+- A heavy hit stops the picture for `HIT_STOP` in `game.ts`. The sim only gets no time, so
+  taps are kept and its rules do not know about it.
 - Attacks have a windup, then land. Units face the aim while attacking or standing,
   and their running direction otherwise.
 - Projectiles sweep their whole path each step, so they cannot skip through walls.
@@ -122,8 +135,9 @@ either: [docs/roadmap.md](docs/roadmap.md).
   is `by` in the `death` event.
 - Super charge, no cooldowns: `Unit.superCharge` goes from 0 to 1 per hit.
   `skill.chargeHits` is a full charge. Every enemy a basic attack hits counts as one, shield
-  or not; damage over time ticks do not count. Using the skill empties it,
-  death resets it, and neither damage taken nor the skill itself charges it.
+  or not; damage over time ticks do not count. Every enemy the skill itself hits counts as
+  `skill.specialHitCharge` (Archer 0.5, Tank 0). Using the skill empties it, death resets it,
+  and damage taken does not charge it.
 - A skill is data: charge, windup, aim shape and an effect. `src/sim/skills.ts` has one function per
   effect kind (`shot`, `self`). Add a kind there for new sorts of skill.
 - Being stunned cancels a skill that has not gone off yet and gives the charge back.
@@ -158,6 +172,8 @@ Original game: NEVER use Supercell names, characters or art.
   models. No game engine, no physics library: circle-vs-circle and circle-vs-box
   collisions only.
 - `npm run dev` to play, `npm run dev:phone` to also open it from a phone on the same Wi-Fi. No backend, no multiplayer (bots only for now).
+- Deploy: `npm run build`, then upload `dist` to Netlify (`npx netlify-cli deploy --prod --no-build --dir dist`,
+  after `netlify login` and `netlify link`). The build uses relative links, so any address works.
 
 ## Local tooling
 - Use native Windows Node and Git, not WSL. Do not run git or npm on this folder
@@ -196,8 +212,8 @@ Stats and skills are data (hp, speed, radius, model, tint, scale, basic, skill)
    Special "Stun Arrow" (Heavy Arrow in some code): big slow glowing bolt, pierces, high damage,
    STUN 1.2 s, charged by 4 basic hits. Anims: 2H ranged shoot / aim → shoot.
 2. TANK: Knight, scale 1.25, shield (left hand) + 1H sword, high HP, faster than the Archer.
-   Basic: short melee arc, 3 ammo like the Archer. Special "Shield" (Bulwark in some code): shield bubble 3 s, −45% damage
-   taken, +30% move speed for the first 1.5 s, charged by 3 basic hits. Anims: 1H melee / block loop.
+   Basic: short melee arc, 3 ammo like the Archer. Special "Shield" (Bulwark in some code): immune to damage for 1.5 s,
+   not to statuses, charged by 3 basic hits. Anims: 1H melee / block loop.
 
 Planned (don't build yet, keep the systems ready): Support (root), Healer
 (heal), Phantom (summons skeleton minions), Mage (sleep), Knight (frenzy aura),
@@ -239,7 +255,7 @@ ui/ (HTML/CSS overlay) · assets/ · data/ · debug/
 - M5 bots + bush hiding + numbered teams + fixed step + modes and screens — DONE
 - M5.5 super charge, healing, skill icon, calmer bots, balance — DONE
 - M6 part 1: mobile performance, quality setting, fps line — DONE
-- M6 part 2: toon shading, outlines, hit feedback + deploy the vs-bots version to Netlify
+- M6 part 2: toon shading, outlines, hit feedback + the vs-bots version on Netlify — DONE
 - M7+ multiplayer, later, from docs/roadmap.md
 ## Working rules
 - Keep it simple and readable. No new libraries without asking.

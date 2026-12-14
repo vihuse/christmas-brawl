@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { getClip, instantiateCharacter, type AssetLibrary } from '../assets/loader';
 import { animName } from '../assets/manifest';
 import { CHAMPIONS, type ChampionKey } from '../data/champions';
+import { OUTLINE_LAYER } from './toon';
+import { dressUnit, plainLook } from './unitMaterial';
 
 const WIDTH = 360;
 const HEIGHT = 400;
@@ -21,11 +23,13 @@ export function takePortraits(renderer: THREE.WebGLRenderer, lib: AssetLibrary):
   const camera = new THREE.PerspectiveCamera(26, WIDTH / HEIGHT, 0.1, 50);
   camera.position.set(0.6, 2.2, 6.4);
   camera.lookAt(0, 1.12, 0);
+  camera.layers.enable(OUTLINE_LAYER);
 
   renderer.setPixelRatio(1);
   renderer.setSize(WIDTH, HEIGHT, false);
   const shots = Object.entries(CHAMPIONS).map(([key, { asset }]) => {
     const { root, mixer } = instantiateCharacter(lib, asset);
+    dressUnit(root, plainLook());
     mixer.clipAction(getClip(lib, animName(asset, 'idle'))).play();
     mixer.update(0.3);
     scene.add(root);

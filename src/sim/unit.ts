@@ -60,7 +60,7 @@ export class Unit {
   skillDir: Vec2;
   readonly attack: AttackState;
   readonly status = new StatusSet();
-  /** 0 to 1. Basic attacks that hit fill it; the skill needs all of it. */
+  /** 0 to 1. Hits fill it; the skill needs all of it. */
   superCharge = 0;
   /** Seconds since it last attacked or took damage. */
   private calmFor = 0;
@@ -122,11 +122,14 @@ export class Unit {
     this.calmFor = 0;
   }
 
-  /** A basic attack of this unit hit an enemy. Call it once per enemy. */
-  charge(): void {
+  /**
+   * An attack of this unit hit an enemy. Call it once per enemy.
+   * @param hits how many basic hits it counts as
+   */
+  charge(hits = 1): void {
     const { skill } = this.def;
     if (!skill || !this.alive) return;
-    const charge = this.superCharge + 1 / skill.chargeHits;
+    const charge = this.superCharge + hits / skill.chargeHits;
     // Rounding must not leave it a hair short of full.
     this.superCharge = charge > 1 - 1e-6 ? 1 : charge;
   }

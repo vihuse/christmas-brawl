@@ -65,7 +65,8 @@ describe('World', () => {
   });
   it('needs a full charge for the skill, and empties it', () => {
     const { run, player } = duel('archer', ['.']);
-    const uses = () => run(1, { aim: UP, skill: true }).filter((e) => e.type === 'skill').length;
+    // Away from the enemy, because a hit would start the next charge.
+    const uses = () => run(1, { aim: { x: 0, z: 1 }, skill: true }).filter((e) => e.type === 'skill').length;
     player.superCharge = 0.99;
     expect(uses()).toBe(0);
     player.superCharge = 1;
@@ -127,6 +128,15 @@ describe('skills', () => {
     world.damage(player, 50);
     expect(player.def.hp - player.hp).toBeCloseTo(taken + 50);
   });
+  it('a full shield blocks all damage but not a stun', () => {
+    const { world, run, player } = duel('tank', ['.']);
+    world.applyStatus(player, { kind: 'shield', time: 1.5, amount: 1 });
+    world.damage(player, 1000);
+    world.applyStatus(player, { kind: 'stun', time: 1 });
+    expect(player.hp).toBe(player.def.hp);
+    expect(player.status.canAct).toBe(false);
+    expect(run(0.5, { aim: UP, attack: true }).filter((e) => e.type === 'attack')).toEqual([]);
+  });
   it('shows the same range that the Heavy Arrow flies', () => {
     const { aim, effect } = CHAMPIONS.archer.skill;
     expect(aim.length).toBe(effect.shot.range);
@@ -171,15 +181,22 @@ describe('super charge', () => {
     for (const e of enemies) expect(e.hp).toBeLessThan(e.def.hp);
     expect(player.superCharge).toBeCloseTo(2 / 3);
   });
-  it('does not charge from damage taken or from the skill', () => {
-    const { world, run, player, enemy } = duel('archer', ['.']);
+  it('does not charge from damage taken', () => {
+    const { world, player, enemy } = duel('archer', ['.']);
     world.damage(player, 50, enemy);
     expect([player.superCharge, enemy.superCharge]).toEqual([0, 0]);
-    player.superCharge = 1;
-    run(DT, { aim: UP, skill: true });
-    run(1.5, {});
-    expect(enemy.hp).toBeLessThan(enemy.def.hp);
-    expect(player.superCharge).toBe(0);
+  });
+  it('charges from each enemy the special hits, at the rate of the champion', () => {
+    for (const rate of [0, 0.5]) {
+      const { run, player, enemy } = duel('archer', ['2', '2', '.']);
+      const skill = { ...CHAMPIONS.archer.skill, chargeHits: 4, specialHitCharge: rate };
+      Object.assign(player, { def: { ...player.def, skill } });
+      player.superCharge = 1;
+      run(DT, { aim: UP, skill: true });
+      run(1.5, {});
+      expect(enemy.hp).toBeLessThan(enemy.def.hp);
+      expect(player.superCharge).toBeCloseTo((3 * rate) / 4);
+    }
   });
   it('gives damage over time to the unit that caused it', () => {
     const { world, run, player, enemy } = duel('archer', ['.']);

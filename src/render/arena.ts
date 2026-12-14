@@ -7,6 +7,7 @@ import type { Vec2 } from '../sim/collision';
 import { TILE, type ArenaMap } from '../sim/map';
 import { BushView } from './bushes';
 import { buildGround } from './ground';
+import { hullOf, OUTLINE_LAYER, outlineMaterial, TOON_STEPS } from './toon';
 
 const WALL_COLOR = 0x4a4860;
 const ROCK_COLOR = 0x8c8f99;
@@ -15,6 +16,8 @@ const ROCK_COLOR = 0x8c8f99;
 const ROCK_FILL = 1.14;
 const BUSH_FILL = 1.25;
 const ROCK_HEIGHT = 1.6;
+/** Line around a rock, in world units. */
+const ROCK_OUTLINE = 0.045;
 const WALL_HEIGHT = 1.25;
 /** Slightly above the waist of a normal-size character (about 0.65). */
 const BUSH_HEIGHT = 0.85;
@@ -78,10 +81,18 @@ function instanced(geometry: THREE.BufferGeometry, material: THREE.Material, til
 
 function buildRocks(lib: AssetLibrary, tiles: readonly Vec2[]): THREE.InstancedMesh[] {
   const keys: ForestKey[] = ['rockA', 'rockB'];
-  const stone = new THREE.MeshLambertMaterial({ color: ROCK_COLOR });
+  const stone = new THREE.MeshToonMaterial({ color: ROCK_COLOR, gradientMap: TOON_STEPS });
   return keys.map((key, k) =>
     instanced(tileGeometry(lib, key, ROCK_HEIGHT, ROCK_FILL), stone, tiles.filter((t) => tileHash(t) % 2 === k)),
   );
+}
+
+/** A dark line around things that stand in many places, in one more draw call. */
+function outlined(mesh: THREE.InstancedMesh, width: number): THREE.InstancedMesh {
+  const outline = new THREE.InstancedMesh(hullOf(mesh.geometry), outlineMaterial(width), mesh.count);
+  outline.instanceMatrix = mesh.instanceMatrix;
+  outline.layers.set(OUTLINE_LAYER);
+  return outline;
 }
 
 /** Cut dark stone blocks: regular on purpose, so they read as unbreakable. */
@@ -103,12 +114,13 @@ export class ArenaView {
   private readonly bushes: BushView;
 
   constructor(lib: AssetLibrary, map: ArenaMap) {
-    const blocks = [buildWalls(map.walls), ...buildRocks(lib, map.rocks)];
+    const rocks = buildRocks(lib, map.rocks);
+    const blocks = [buildWalls(map.walls), ...rocks];
     const geometry = tileGeometry(lib, 'bush', BUSH_HEIGHT, BUSH_FILL);
     const tiles = map.bushes.flatMap((b) => b.tiles);
     this.bushes = new BushView((material) => instanced(geometry, material, tiles));
     const shadows = [...blocks, this.bushes.mesh].map((places) => ({ geometry: places.geometry, places }));
-    this.group.add(buildGround(map.halfWidth, map.halfDepth, shadows), ...blocks, this.bushes.group);
+    this.group.add(buildGround(map.halfWidth, map.halfDepth, shadows), ...blocks, ...rocks.map((r) => outlined(r, ROCK_OUTLINE)), this.bushes.group);
   }
 
   /** @param hider where the player's unit is, if it is in a bush */

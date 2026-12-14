@@ -9,6 +9,7 @@ import { AimHold, type SkillShot } from './aimHold';
 import { AimIndicator, type AimPreview } from './aimIndicator';
 import { ArenaView } from './arena';
 import { TopDownCamera, type ScreenPoint } from './camera';
+import { HIT_STOP, IMPACT_RANGE } from './config';
 import { ProjectileViews, weaponHeight } from './projectileViews';
 import { teamColor } from './teamColors';
 import { UnitView } from './unitView';
@@ -20,6 +21,16 @@ export interface ShownUnit {
   /** Smoothed position on the ground. */
   at: Vec2;
   color: number;
+  own: boolean;
+}
+
+/** Damage that the player can see. */
+export interface ShownHit {
+  /** Where the unit was, on the ground. */
+  at: Vec2;
+  scale: number;
+  /** 0 if a shield blocked all of it. */
+  amount: number;
   own: boolean;
 }
 
@@ -38,6 +49,10 @@ export class MatchView {
   private readonly bars: ShownUnit[] = [];
   /** The units on screen that get an HP bar. The same array every frame. */
   readonly shown: ShownUnit[] = [];
+  /** Damage numbers to show for this frame's events. The same array every frame. */
+  readonly hits: ShownHit[] = [];
+  /** Seconds that the picture should stand still from now on, for a heavy hit. */
+  hitStop = 0;
   private me!: Unit;
   /** The unit the camera follows: the player's, or a team mate after its death. */
   private followed!: UnitView;
@@ -60,6 +75,11 @@ export class MatchView {
 
   get camera(): THREE.PerspectiveCamera {
     return this.view.camera;
+  }
+
+  /** Whether the sticks are on screen. */
+  set touch(on: boolean) {
+    this.view.touch = on;
   }
 
   /** Switches to a new match on the same map. */
@@ -93,6 +113,8 @@ export class MatchView {
   update(events: readonly SimEvent[], look: ScreenPoint, aiming: AimPreview | null, dt: number, alpha: number): void {
     const { world, vfx, me } = this;
     vfx.begin(dt);
+    this.hits.length = 0;
+    this.hitStop = 0;
     for (const e of events) this.onEvent(e);
     this.shown.length = 0;
     for (let i = this.units.length - 1; i >= 0; i--) {
@@ -149,9 +171,19 @@ export class MatchView {
     const view = this.units.find((v) => v.unit.id === e.unit);
     if (!view) return;
     view.onEvent(e);
+    const { unit, pose } = view;
+    const { scale } = unit.def;
+    const own = unit === this.me;
     if (e.type === 'shotHit') {
-      this.vfx.impact(view.pose, weaponHeight(view.unit.def.scale), e.heavy);
-      if (e.heavy) this.view.shake();
+      this.vfx.impact(pose, weaponHeight(scale), e.heavy);
+      const { x, z } = this.followed.pose;
+      if (!e.heavy || Math.hypot(pose.x - x, pose.z - z) > IMPACT_RANGE) return;
+      this.view.shake();
+      this.hitStop = HIT_STOP;
+    } else if (e.type === 'hit' && canSee(this.team, unit, this.world.units)) {
+      this.hits.push({ at: { x: pose.x, z: pose.z }, scale, amount: e.amount, own });
+    } else if (e.type === 'death') {
+      this.vfx.death(pose, scale, teamColor(unit.team, this.team));
     }
   }
 }

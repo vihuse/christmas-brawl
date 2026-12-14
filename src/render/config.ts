@@ -14,6 +14,14 @@ export const CAMERA = {
   edgeFar: 9,
   /** Free space kept beside a unit standing at the arena's side edge. */
   sideMargin: 1,
+  /** Touch only: thumbs and buttons cover the lower corners, so the player stays out of them. */
+  touch: {
+    /** The player is this far above the centre of the screen, in world units. */
+    above: 1.8,
+    /** As `edgeNear` above, but so small that the player never gets below the centre. */
+    edgeNear: 2.8,
+    sideMargin: 4,
+  },
 };
 
 /** While an attack or skill is being aimed, the camera shows its whole range. */
@@ -32,20 +40,26 @@ export const AIM_CAMERA = {
 
 /** Screen shake when a heavy shot hits. */
 export const SHAKE = { size: 0.28, time: 0.25 };
+/** The picture stands still for this many seconds when a heavy shot hits, so it feels heavy. */
+export const HIT_STOP = 0.05;
+/** Hits further from the player than this do neither, in world units. */
+export const IMPACT_RANGE = 16;
 
 export interface Quality {
   maxPixelRatio: number;
   shadowMapSize: number;
+  /** Dark lines around units and rocks. They draw the units once more. */
+  outlines: boolean;
 }
-/** Only these two can change during play without compiling new shaders, which stutters. */
+/** Only these can change during play without compiling new shaders, which stutters. */
 export const QUALITY: Record<'phone' | 'desktop', Record<'low' | 'high', Quality>> = {
   phone: {
-    high: { maxPixelRatio: 1.75, shadowMapSize: 1024 },
-    low: { maxPixelRatio: 1.25, shadowMapSize: 512 },
+    high: { maxPixelRatio: 1.75, shadowMapSize: 1024, outlines: true },
+    low: { maxPixelRatio: 1.25, shadowMapSize: 512, outlines: false },
   },
   desktop: {
-    high: { maxPixelRatio: 2, shadowMapSize: 2048 },
-    low: { maxPixelRatio: 1, shadowMapSize: 512 },
+    high: { maxPixelRatio: 2, shadowMapSize: 2048, outlines: true },
+    low: { maxPixelRatio: 1, shadowMapSize: 512, outlines: false },
   },
 };
 

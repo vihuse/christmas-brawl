@@ -47,4 +47,8 @@ describe('championCard', () => {
       'blocks 60% damage for 3 s, +35% speed for 2 s, 3 hits to charge',
     );
   });
+  it('calls a full shield immune', () => {
+    const { special } = championCard(fighter([{ kind: 'shield', time: 1.5, amount: 1 }]));
+    expect(special).toBe('immune to damage for 1.5 s, 3 hits to charge');
+  });
 });

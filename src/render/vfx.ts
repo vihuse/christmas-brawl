@@ -10,6 +10,7 @@ const GLOW = { friend: color(0x1e9bff), enemy: color(0xff3a1c) };
 export type Side = keyof typeof GLOW;
 const CORE = color(0xffffff);
 const SPARK = color(0x2fa8ff);
+const DUST = color(0xf3ecff);
 const STAR = color(0xffc21a);
 const STAR_EDGE = color(0x6b3200);
 
@@ -144,6 +145,28 @@ export class Vfx {
       });
     }
     if (heavy) this.glow.add({ x: at.x, y, z: at.z, size: 5, color: CORE, life: 0.18 });
+  }
+
+  /** A cloud of dust with sparks in the team's colour. */
+  death(at: Vec2, scale: number, team: number): void {
+    const spark = new THREE.Color(team);
+    for (let i = 0; i < 22; i++) {
+      const dust = i < 12;
+      const a = (i / (dust ? 12 : 10)) * Math.PI * 2 + Math.random() * 0.4;
+      const s = (dust ? 2.2 : 5) * (0.7 + Math.random() * 0.6) * scale;
+      this.glow.add({
+        x: at.x + Math.cos(a) * 0.3,
+        y: 0.5 + Math.random() * scale,
+        z: at.z + Math.sin(a) * 0.3,
+        vx: Math.cos(a) * s,
+        vy: 0.8 + Math.random() * (dust ? 1 : 3),
+        vz: Math.sin(a) * s,
+        size: (dust ? 2.6 : 0.8) * scale,
+        color: dust ? DUST : spark,
+        life: dust ? 0.7 : 0.5,
+      });
+    }
+    this.glow.add({ x: at.x, y: scale, z: at.z, size: 4 * scale, color: CORE, life: 0.16 });
   }
 
   /** What a unit's statuses look like this frame. The shield bubble is in UnitView. */

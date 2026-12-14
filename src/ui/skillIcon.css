@@ -12,11 +12,12 @@
 }
 /* The same place and size as .stick.skill in touch.css. */
 body.touch .skill-icon {
-  right: calc(168px + env(safe-area-inset-right));
-  bottom: calc(104px + env(safe-area-inset-bottom));
-  width: 84px;
-  height: 84px;
+  right: var(--special-right);
+  bottom: var(--special-bottom);
+  width: var(--special);
+  height: var(--special);
 }
+body.touch .skill-icon:not(.ready) { opacity: 0.6; }
 .skill-icon[hidden] { display: none; }
 
 /* The charge, as a ring around the edge. */

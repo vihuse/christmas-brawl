@@ -22,6 +22,8 @@ const { clamp } = THREE.MathUtils;
 
 export class TopDownCamera {
   readonly camera = new THREE.PerspectiveCamera(CAMERA.fov, 1, 1, 120);
+  /** Keeps the player clear of the sticks. */
+  touch = false;
   /** Follows the player. */
   private readonly base: Vec2 = { x: 0, z: 0 };
   /** Added on top while aiming. */
@@ -38,15 +40,18 @@ export class TopDownCamera {
 
   /** @param look cursor position; stays at the centre on touch screens */
   follow(player: Vec2, look: ScreenPoint, aim: CameraAim | null, dt: number): void {
-    const { base, shift } = this;
+    const { base, shift, touch } = this;
     const { aspect } = this.camera;
+    const sideMargin = touch ? CAMERA.touch.sideMargin : CAMERA.sideMargin;
+    const edgeNear = touch ? CAMERA.touch.edgeNear : CAMERA.edgeNear;
+    const above = touch ? CAMERA.touch.above : 0;
     // Narrow windows see less sideways, so there the view has to travel further.
-    const maxX = Math.max(0, this.halfWidth + CAMERA.sideMargin - halfWidthAt(CAMERA.edgeNear, aspect));
+    const maxX = Math.max(0, this.halfWidth + sideMargin - halfWidthAt(edgeNear, aspect));
     const x = clamp(player.x + look.x * CAMERA.lookAhead.x, -maxX, maxX);
     const z = clamp(
-      player.z - look.y * CAMERA.lookAhead.z,
+      player.z + above - look.y * CAMERA.lookAhead.z,
       -Math.max(0, this.halfDepth - CAMERA.edgeFar),
-      Math.max(0, this.halfDepth - CAMERA.edgeNear),
+      Math.max(0, this.halfDepth - edgeNear),
     );
     const t = damp(CAMERA.followRate, dt);
     base.x += (x - base.x) * t;

@@ -2,7 +2,11 @@
 //   npm run balance                        the values in src/data/champions.ts
 //   npm run balance tank.hp=240            the same, plus a row with that one change
 //   npm run balance tank.hp=240 tank.speed=5 duels=1000
-// Every change is tried on its own, and champions.ts is not touched.
+//   npm run balance archer.skill.specialHitCharge=0
+//   npm run balance tank.hp=240+tank.speed=5      both changes in one row
+// Statuses count from 0, so a shield of 70% for 3 s is
+//   npm run balance tank.skill.effect.statuses.0.amount=0.7+tank.skill.effect.statuses.0.time=3
+// Every row starts from champions.ts, which is not touched.
 import { CHAMPIONS } from '../src/data/champions';
 import { arena01 } from '../src/data/maps/arena01';
 import { MODES } from '../src/data/modes';
@@ -70,26 +74,32 @@ function row(name: string, duels: number): void {
 
 export function balance(args: readonly string[]): void {
   let duels = 200;
-  const changes: { name: string; path: string; value: number }[] = [];
+  const rows: { name: string; changes: { path: string; value: number }[] }[] = [];
   for (const arg of args) {
-    const [path, text] = arg.split('=');
-    const value = Number(text);
-    if (!text || !Number.isFinite(value)) throw new Error(`"${arg}" should look like tank.hp=240`);
-    if (path === 'duels') duels = value;
+    const changes = arg.split('+').map((part) => {
+      const [path, text] = part.split('=');
+      const value = Number(text);
+      if (!text || !Number.isFinite(value)) throw new Error(`"${part}" should look like tank.hp=240`);
+      return { path, value };
+    });
+    if (changes[0].path === 'duels') duels = changes[0].value;
     else {
-      field(path);
-      changes.push({ name: arg, path, value });
+      changes.forEach(({ path }) => field(path));
+      rows.push({ name: arg.replaceAll('skill.effect.statuses.', 'status.'), changes });
     }
   }
   console.log(`${duels} bot duels per row. Target: Archer wins ${TARGET.wins.join(' to ')}%, typical duel ${TARGET.seconds.join(' to ')} s.\n`);
   console.log(`| ${'Values'.padEnd(34)} | Archer wins | Typical duel | 8 out of 10 | On target |`);
   console.log(`|${'-'.repeat(36)}|${'-'.repeat(13)}|${'-'.repeat(14)}|${'-'.repeat(13)}|${'-'.repeat(11)}|`);
   row('champions.ts', duels);
-  for (const { name, path, value } of changes) {
-    const { owner, key } = field(path);
-    const old = owner[key];
-    owner[key] = value;
+  for (const { name, changes } of rows) {
+    const undo = changes.map(({ path, value }) => {
+      const { owner, key } = field(path);
+      const old = owner[key];
+      owner[key] = value;
+      return () => (owner[key] = old);
+    });
     row(name, duels);
-    owner[key] = old;
+    undo.reverse().forEach((back) => back());
   }
 }

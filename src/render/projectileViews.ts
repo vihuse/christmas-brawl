@@ -19,6 +19,9 @@ const LOOKS = Object.keys(COLORS) as Look[];
 /** Height of the crossbow in the shooting pose, for a unit of the given scale. */
 export const weaponHeight = (scale: number) => 0.98 * scale;
 
+/** Turn around y that points a bolt, modelled along +z, where it flies. */
+export const flightAngle = (dir: Vec2) => Math.atan2(dir.x, dir.z);
+
 interface View {
   projectile: Projectile;
   smooth: SmoothPose;
@@ -94,13 +97,13 @@ export class ProjectileViews {
     const mesh = this.pools[look].pop() ?? this.create(look);
     const view: View = { projectile: p, smooth: new SmoothPose({ ...from, facing: 0 }), mesh, look, side, trailed: from };
     mesh.visible = true;
-    mesh.rotation.y = Math.atan2(p.dir.x, p.dir.z);
+    mesh.rotation.y = flightAngle(p.dir);
     this.active.set(p.id, view);
     return view;
   }
 
   private create(look: Look): THREE.Object3D {
-    const mesh = this.lib.weapons.get(look === 'enemy' ? 'skeletonArrow' : 'crossbowBolt')!.clone();
+    const mesh = this.lib.weapons.get('crossbowBolt')!.clone();
     mesh.scale.setScalar(look === 'heavy' ? HEAVY_SCALE : BOLT_SCALE);
     mesh.traverse((o) => {
       if (!(o as THREE.Mesh).isMesh) return;

@@ -34,10 +34,11 @@ export type SimEvent =
   /** A skill started; `skillLanded` follows after its windup. */
   | { type: 'skill'; unit: number }
   | { type: 'skillLanded'; unit: number }
+  /** `amount` is after shields, so 0 if all of it was blocked. A death follows if it was the last hit. */
   | { type: 'hit'; unit: number; amount: number }
   /** `by` is the unit that gets the credit, if a unit did it. */
   | { type: 'death'; unit: number; by?: number }
-  /** A shot touched a unit. A hit or death follows. */
+  /** A shot touched a unit. A hit follows. */
   | { type: 'shotHit'; unit: number; heavy: boolean; dir: Vec2 }
   | { type: 'status'; unit: number; kind: StatusKind };
 
@@ -133,9 +134,8 @@ export class World implements SkillApi {
       target.enterCombat();
       target.reveal();
     }
-    if (target.alive) {
-      this.events.push({ type: 'hit', unit: target.id, amount: taken });
-    } else {
+    this.events.push({ type: 'hit', unit: target.id, amount: taken });
+    if (!target.alive) {
       target.die();
       this.events.push({ type: 'death', unit: target.id, by: from?.id });
     }
@@ -174,8 +174,7 @@ export class World implements SkillApi {
     const from = this.units.find((u) => u.id === owner);
     this.events.push({ type: 'shotHit', unit: target.id, heavy: shot.heavy ?? false, dir });
     this.damage(target, shot.damage, from);
-    // Only basic attacks charge the skill, not the skill itself.
-    if (shot === from?.def.basic) from?.charge();
+    if (from) from.charge(shot === from.def.basic ? 1 : (from.def.skill?.specialHitCharge ?? 0));
     if (shot.onHit) this.applyStatus(target, shot.onHit, from);
   };
 }

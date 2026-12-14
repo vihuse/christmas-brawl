@@ -2,10 +2,61 @@
 
 One entry per milestone, newest first. How things work now is in `CLAUDE.md`.
 
-## M6 part 1: performance first (2026-12-14)
+## M6 part 2: cartoon look, hit feedback, public build (2026-12-14)
 
-**Stopped here on purpose**: toon shading, outlines and hit feedback wait for the frame rate
-of a real phone (OnePlus Nord 2, full battery).
+**Phone result of part 1** (OnePlus Nord 2, full battery, 90 Hz screen): 89 fps, at least 87,
+slowest frame 16.9 ms, JS 2.6 ms, 20 draw calls, 83k triangles, quality high.
+
+Fixes first:
+- Enemy bolts flew sideways: the skeletons' arrow model points down its y axis, the crossbow
+  bolt along z. Every bolt now uses the crossbow bolt, and a test checks model and turn.
+- Touch: the attack stick is in the corner, the special a smaller button up and to its left.
+  Both are smaller, follow the screen height and fade while idle. The camera keeps the player
+  above the centre of the screen and away from the side edges.
+- A phone in a browser asks "Tap to play fullscreen" first. The web app manifest makes
+  "Add to Home screen" open the game fullscreen and in landscape.
+- The special charges itself a little (`specialHitCharge`): Archer 0.5 basic hits per enemy,
+  Tank 0. In a duel this changes nothing: half a hit still leaves 4 basic hits to land.
+- The Tank's special is immunity for 1.5 s, without the speed. Statuses still work on it.
+- The big numbers of the fps line close in the menus.
+
+Balance, 1000 duels per row. Only the first row is in the game:
+
+| Change | Archer wins | Typical duel |
+|---|---|---|
+| none | 26% | 14 s |
+| Archer special does not charge itself | 26% | 14 s |
+| Tank shield 70% for 3 s | 34% | 14 s |
+| Archer HP 160 (suggested) | 41% | 15 s |
+| Archer reload 1.0 s | 43% | 13 s |
+| Archer reload 0.95 s | 52% | 13 s |
+| Tank HP 265 | 43% | 12 s |
+| Tank damage 26 | 41% | 15 s |
+
+Archer HP counts in steps: 130, 140 and 150 all die to 5 hits of 30, 160 needs a sixth.
+
+Look and feedback:
+- Units and rocks have light in three steps and a dark outline, a bigger copy drawn inside out.
+- Hits flash white, show the damage ("Blocked" if a shield took it all), and a Stun Arrow
+  stops the picture for 50 ms. A death leaves a cloud of dust.
+- Low quality has no outlines.
+
+The same free-for-all as in part 1, on the same computer at phone size. The camera is a bit
+different now, so the counts are close but not exactly comparable:
+
+| | Part 1 | Now, high | Now, low |
+|---|---|---|---|
+| Draw calls, average / most | 14 / 19 | 17 / 22 | 14 / 18 |
+| Triangles, average / most | 73k / 88k | 91k / 107k | 71k / 80k |
+| JS per frame, middle / slowest 5% | 0.3 / 0.5 ms | 0.3 / 0.5 ms | 0.2 / 0.4 ms |
+| Waiting for the GPU, middle | 0.8 ms | 0.6 to 1.0 ms | 0.4 ms |
+
+**Still to measure: the frame rate on the phone.** Targets are 60 on low and about 90 on high.
+
+Deployed to Netlify from `dist`. The first upload was anonymous and has to be claimed within
+an hour, or it disappears.
+
+## M6 part 1: performance first (2026-12-14, `1cc2244`)
 
 Feedback round before it:
 - Archer reload 1.1 s. The Tank has ammo too: 3 swings, 0.35 s apart, 0.8 s reload each.

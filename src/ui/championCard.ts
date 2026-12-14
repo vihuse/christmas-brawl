@@ -11,7 +11,7 @@ const STATUS_TEXT: Record<StatusKind, (status: StatusEffect) => string> = {
   sleep: ({ time }) => `puts to sleep ${time} s`,
   poison: ({ amount }) => `poison ${amount} dmg/s`,
   heal: ({ amount }) => `heals ${amount} HP/s`,
-  shield: ({ amount }) => `blocks ${percent(amount)} damage`,
+  shield: ({ amount }) => (amount === 1 ? 'immune to damage' : `blocks ${percent(amount)} damage`),
   slow: ({ amount }) => `-${percent(amount)} speed`,
   haste: ({ amount }) => `+${percent(amount)} speed`,
   frenzy: ({ amount }) => `+${percent(amount)} speed and attack speed`,
@@ -19,10 +19,10 @@ const STATUS_TEXT: Record<StatusKind, (status: StatusEffect) => string> = {
 /** These already say how long they last. */
 const TIMED: readonly StatusKind[] = ['stun', 'root', 'sleep'];
 
-/** If all statuses last equally long, they share one time at the end. */
+/** If several statuses last equally long, they share one time at the end. */
 function statusTexts(statuses: readonly StatusEffect[]): string[] {
   const open = statuses.filter((s) => !TIMED.includes(s.kind));
-  const shared = open.length > 0 && open.every((s) => s.time === open[0].time);
+  const shared = open.length > 1 && open.every((s) => s.time === open[0].time);
   const texts = statuses.map((s) => STATUS_TEXT[s.kind](s) + (shared || !open.includes(s) ? '' : ` for ${s.time} s`));
   return shared ? [...texts, `${open[0].time} s`] : texts;
 }

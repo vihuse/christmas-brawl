@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { hullOf, OUTLINE_LAYER, outlineMaterial, TOON_STEPS } from './toon';
 
 /** In a bush a friend keeps this share of its colour... */
 const COLOR_LEFT = 0.7;
@@ -6,22 +7,48 @@ const COLOR_LEFT = 0.7;
 const EDGE_COLOR = 'vec3(0.80, 1.0, 0.78)';
 const EDGE_STRENGTH = 0.6;
 
-/**
- * Lambert copy of a model's material. Much cheaper on phones than the original.
- * @param uHidden 0 in the open, 1 in a bush; one uniform for the whole unit
- */
-export function unitMaterial(source: THREE.MeshStandardMaterial, uHidden: { value: number }): THREE.MeshLambertMaterial {
-  const material = new THREE.MeshLambertMaterial({ map: source.map, color: source.color, side: source.side });
+/** Line around a unit, in units of its model. */
+const OUTLINE_WIDTH = 0.035;
+
+/** What changes on a unit's look during play. Shared by all its materials. */
+export interface UnitLook {
+  /** 0 in the open, 1 in a bush. */
+  uHidden: { value: number };
+  /** 1 right after a hit, when the unit is all white. */
+  uFlash: { value: number };
+}
+export const plainLook = (): UnitLook => ({ uHidden: { value: 0 }, uFlash: { value: 0 } });
+
+/** Gives a character from the loader the cartoon look: flat light and an outline. */
+export function dressUnit(root: THREE.Object3D, look: UnitLook): void {
+  const bodies: THREE.SkinnedMesh[] = [];
+  root.traverse((o) => {
+    if ((o as THREE.SkinnedMesh).isSkinnedMesh) bodies.push(o as THREE.SkinnedMesh);
+  });
+  for (const body of bodies) {
+    body.material = unitMaterial(body.material as THREE.MeshStandardMaterial, look);
+    const outline = new THREE.SkinnedMesh(hullOf(body.geometry), outlineMaterial(OUTLINE_WIDTH, look.uHidden));
+    outline.bind(body.skeleton, body.bindMatrix);
+    outline.boundingSphere = body.boundingSphere;
+    outline.layers.set(OUTLINE_LAYER);
+    body.parent!.add(outline);
+  }
+}
+
+/** Toon copy of a model's material. Much cheaper on phones than the original. */
+function unitMaterial(source: THREE.MeshStandardMaterial, look: UnitLook): THREE.MeshToonMaterial {
+  const material = new THREE.MeshToonMaterial({ map: source.map, color: source.color, side: source.side, gradientMap: TOON_STEPS });
   material.onBeforeCompile = (shader) => {
-    shader.uniforms.uHidden = uHidden;
+    Object.assign(shader.uniforms, look);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uHidden;')
+      .replace('#include <common>', '#include <common>\nuniform float uHidden;\nuniform float uFlash;')
       .replace(
         '#include <opaque_fragment>',
         `float grey = dot(outgoingLight, vec3(0.30, 0.59, 0.11));
         float rim = pow(1.0 - abs(dot(normalize(normal), normalize(vViewPosition))), 4.0);
         outgoingLight = mix(outgoingLight, mix(vec3(grey), outgoingLight, ${COLOR_LEFT.toFixed(2)}), uHidden);
         outgoingLight = mix(outgoingLight, ${EDGE_COLOR}, uHidden * rim * ${EDGE_STRENGTH.toFixed(2)});
+        outgoingLight = mix(outgoingLight, vec3(1.0), uFlash);
         #include <opaque_fragment>`,
       );
   };

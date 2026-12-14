@@ -1,7 +1,18 @@
 .touch-controls { display: none; }
 body.touch .touch-controls:not([hidden]) { display: block; }
 
-/* Sizes are the visible circles; all are above the 64 px minimum for thumbs. */
+/*
+ * Sizes follow the height of the screen, but stay at 64 px or more for thumbs. The
+ * special sits up and to the left of the attack stick, where the thumb can roll to it.
+ */
+body {
+  --attack: clamp(84px, 28vh, 108px);
+  --attack-right: calc(18px + env(safe-area-inset-right));
+  --attack-bottom: calc(14px + env(safe-area-inset-bottom));
+  --special: clamp(64px, 19vh, 72px);
+  --special-right: calc(var(--attack-right) + var(--attack) * 0.94);
+  --special-bottom: calc(var(--attack-bottom) + var(--attack) * 0.72);
+}
 .stick {
   position: absolute;
   box-sizing: border-box;
@@ -10,7 +21,8 @@ body.touch .touch-controls:not([hidden]) { display: block; }
   border-radius: 50%;
   border: 3px solid #ffffff99;
   background: #2b254044;
-  opacity: 0.6;
+  opacity: 0.4;
+  transition: opacity 0.15s;
 }
 .stick.active { opacity: 0.9; }
 .stick .knob {
@@ -20,24 +32,24 @@ body.touch .touch-controls:not([hidden]) { display: block; }
   background: #ffffffaa;
 }
 .stick.move {
-  width: 124px;
-  height: 124px;
-  left: calc(36px + env(safe-area-inset-left));
-  bottom: calc(28px + env(safe-area-inset-bottom));
+  width: calc(var(--attack) * 1.1);
+  height: calc(var(--attack) * 1.1);
+  left: calc(30px + env(safe-area-inset-left));
+  bottom: calc(20px + env(safe-area-inset-bottom));
 }
-.stick.move:not(.active) { opacity: 0.35; }
+.stick.move:not(.active) { opacity: 0.3; }
 .stick.attack {
-  width: 124px;
-  height: 124px;
-  right: calc(32px + env(safe-area-inset-right));
-  bottom: calc(28px + env(safe-area-inset-bottom));
+  width: var(--attack);
+  height: var(--attack);
+  right: var(--attack-right);
+  bottom: var(--attack-bottom);
 }
 .stick.attack .knob { background: #ff6a55dd; }
 .stick.skill {
-  width: 84px;
-  height: 84px;
-  right: calc(168px + env(safe-area-inset-right));
-  bottom: calc(104px + env(safe-area-inset-bottom));
+  width: var(--special);
+  height: var(--special);
+  right: var(--special-right);
+  bottom: var(--special-bottom);
 }
 /* The skill icon (ui/skillIcon.ts) lies under this stick and shows the charge. */
 .stick.skill { border-color: transparent; background: none; opacity: 1; }

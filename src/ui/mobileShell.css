@@ -53,6 +53,43 @@ body:not(.playing) .mobile-shell :is(.leave, .restart) { display: none; }
   font-size: 18px;
   font-weight: 700;
 }
+/* Covers everything, so the first tap anywhere sensible makes the game fill the screen. */
+.mobile-shell .go-full {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(8px, 4vh, 20px);
+  background: #241f38f2;
+  color: #fff;
+  font-size: 18px;
+  text-align: center;
+  pointer-events: auto;
+}
+.mobile-shell .go-full[hidden] { display: none; }
+.mobile-shell .go-full p { margin: 0; }
+.mobile-shell .go-full p:empty { display: none; }
+.mobile-shell .go-full .yes {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  width: min(80%, 480px);
+  min-height: clamp(96px, 40vh, 150px);
+  border-radius: 28px;
+  background: #ffd23f;
+  color: #2b2540;
+  font-size: clamp(22px, 8vh, 30px);
+}
+.mobile-shell .go-full .yes i { font-size: 1.6em; font-style: normal; }
+.mobile-shell .go-full .no {
+  min-height: 48px;
+  padding: 0 28px;
+  border-radius: 24px;
+  background: #5a5185;
+}
 .mobile-shell .phone {
   width: 54px;
   height: 96px;

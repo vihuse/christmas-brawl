@@ -145,7 +145,6 @@ describe('Bot', () => {
     me.superCharge = 1;
     run(BOT.reaction + 0.1);
     expect(me.status.has('shield')).toBe(true);
-    expect(me.status.has('haste')).toBe(true);
   });
   it('raises the shield against a far target only after taking damage', () => {
     const far = ['XXXXX', 'X.2.X', ...Array(8).fill('X...X'), 'X.1.X', 'XXXXX'];

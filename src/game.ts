@@ -12,6 +12,7 @@ import { parseMap } from './sim/map';
 import { Match } from './sim/match';
 import type { Intent, Unit } from './sim/unit';
 import type { SimEvent } from './sim/world';
+import { DamageNumbers } from './ui/damageNumbers';
 import { Hud } from './ui/hud';
 import { Screens, type Portraits } from './ui/screens';
 import { SkillIcon } from './ui/skillIcon';
@@ -38,6 +39,7 @@ export class Game {
   private readonly controls: Controls;
   private readonly view: MatchView;
   private readonly hud: Hud;
+  private readonly numbers: DamageNumbers;
   private readonly skillIcon: SkillIcon;
   private readonly screens: Screens;
   private phase: Phase = 'menu';
@@ -46,6 +48,8 @@ export class Game {
   private me: Unit;
   private clock = new FixedClock();
   private endedFor = 0;
+  /** Seconds left of a hit stop. Only the picture waits: taps are kept for the next step. */
+  private frozen = 0;
   private status?: string;
   /** Reused every frame, so that playing makes little garbage. */
   private readonly events: SimEvent[] = [];
@@ -74,6 +78,7 @@ export class Game {
     this.controls = new Controls(surface, overlay, forceTouch);
     this.view = new MatchView(lib, scene, this.match.world, this.me.id);
     this.hud = new Hud(overlay);
+    this.numbers = new DamageNumbers(overlay);
     this.skillIcon = new SkillIcon(overlay);
     this.screens = new Screens(overlay, portraits);
     window.addEventListener('keydown', (e) => {
@@ -88,6 +93,7 @@ export class Game {
   }
 
   menu(): void {
+    this.numbers.clear();
     this.setPhase('menu');
     this.controls.play(null);
     this.screens.modes((mode) => this.pickChampion(mode));
@@ -103,13 +109,17 @@ export class Game {
     this.me = this.findMe();
     this.clock = new FixedClock();
     this.endedFor = 0;
+    this.frozen = 0;
+    this.numbers.clear();
     this.view.show(this.match.world, this.me.id);
     this.screens.hide();
     this.controls.play(this.me.def);
     this.setPhase('playing');
   }
 
-  update(dt: number): void {
+  update(frameTime: number): void {
+    const dt = this.frozen > 0 ? 0 : frameTime;
+    this.frozen -= frameTime;
     this.events.length = 0;
     let alpha = 1;
     if (this.phase !== 'menu') {
@@ -117,7 +127,10 @@ export class Game {
       this.followMatch(dt);
     }
     const { look, aiming } = this.controls.frame(this.me, this.aimPoint);
+    this.view.touch = this.controls.isTouch;
     this.view.update(this.events, look, aiming, dt, alpha);
+    if (this.view.hitStop) this.frozen = this.view.hitStop;
+    this.numbers.update(this.view.hits, this.camera, dt);
     this.hud.update(this.phase === 'menu' ? NO_UNITS : this.view.shown, this.camera);
     this.skillIcon.update(this.phase === 'playing' && this.me.alive ? this.me : null);
     this.updateStatus();
@@ -150,6 +163,7 @@ export class Game {
   private setPhase(phase: Phase): void {
     this.phase = phase;
     document.body.classList.toggle('playing', phase === 'playing');
+    document.body.classList.toggle('in-menu', phase === 'menu');
   }
 
   private newMatch(): Match {
