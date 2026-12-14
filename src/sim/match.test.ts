@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { BOT } from '../data/bots';
 import { CHAMPIONS, type ChampionKey } from '../data/champions';
 import { arena01 } from '../data/maps/arena01';
 import { MODES, type ModeDef } from '../data/modes';
@@ -139,10 +140,18 @@ describe('Bot', () => {
     expect(run(1.5).some((i) => i.skill)).toBe(true);
     expect(enemy.status.has('stun')).toBe(true);
   });
-  it('raises the shield only after taking damage', () => {
-    const { world, run, me } = setup('tank', OPEN);
+  it('uses Bulwark to close in on a near target', () => {
+    const { run, me } = setup('tank', OPEN);
     me.superCharge = 1;
-    expect(run(1).some((i) => i.skill)).toBe(false);
+    run(BOT.reaction + 0.1);
+    expect(me.status.has('shield')).toBe(true);
+    expect(me.status.has('haste')).toBe(true);
+  });
+  it('raises the shield against a far target only after taking damage', () => {
+    const far = ['XXXXX', 'X.2.X', ...Array(8).fill('X...X'), 'X.1.X', 'XXXXX'];
+    const { world, run, me } = setup('tank', far);
+    me.superCharge = 1;
+    expect(run(0.6).some((i) => i.skill)).toBe(false);
     world.damage(me, 10);
     run(0.1);
     expect(me.status.has('shield')).toBe(true);

@@ -108,7 +108,7 @@ export class Bot {
     if (skill && me.skillReady) {
       const { effect } = skill;
       if (effect.kind === 'self') {
-        intent.skill = this.hurtLeft > 0;
+        intent.skill = this.hurtLeft > 0 || (basic.kind === 'melee' && distance <= BOT.closeGap);
       } else if (canShoot && distance <= aimReach(skill.aim) * BOT.skillRange) {
         return { ...IDLE, skill: true, aim: this.aimAt(me, target, distance, effect.shot.speed, skill.windup) };
       }

@@ -4,7 +4,7 @@ import { resolveCollisions, type Box, type Circle, type Vec2 } from './collision
 import { AttackState } from './combat';
 import type { BushPatch } from './map';
 import { dampAngle } from './movement';
-import { StatusSet } from './status';
+import { StatusSet, type StatusSource } from './status';
 
 const TURN_RATE = 14;
 const ATTACK_TURN_RATE = 35;
@@ -133,8 +133,8 @@ export class Unit {
     this.superCharge = 0;
   }
 
-  addStatus(effect: StatusEffect): void {
-    this.status.add(effect);
+  addStatus(effect: StatusEffect, source?: StatusSource): void {
+    this.status.add(effect, source);
     if (!this.status.canAct) this.interrupt();
   }
 

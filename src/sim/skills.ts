@@ -12,7 +12,7 @@ export interface SkillApi {
 
 const EFFECTS: { [K in SkillEffect['kind']]: (effect: Extract<SkillEffect, { kind: K }>, unit: Unit, api: SkillApi) => void } = {
   shot: (effect, unit, api) => api.fire(unit, effect.shot, unit.skillDir),
-  self: (effect, unit, api) => api.applyStatus(unit, effect.status),
+  self: (effect, unit, api) => effect.statuses.forEach((s) => api.applyStatus(unit, s)),
 };
 
 export function castSkill(unit: Unit, api: SkillApi): void {

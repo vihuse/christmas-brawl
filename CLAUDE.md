@@ -8,7 +8,8 @@
 - **M3.5 done** (`c422195`): touch controls, sim split from rendering, wider camera, sand look, indestructible walls.
 - **M4 done** (`056f5db`): status system, Heavy Arrow, Bulwark, camera that shows the whole range while aiming.
 - **M5 done** (`e7e3f97`): numbered teams, fixed sim step, bots, three modes, menus, bush hiding.
-- **M5.5 done**: super charge, healing outside combat, skill icon, calmer bots, balance pass.
+- **M5.5 done** (`478b76d`): super charge, healing outside combat, skill icon, calmer bots, balance pass.
+- **Balance pass 1 done**; the user goes on tuning with `npm run balance`.
 - **Next: M6.** Do not start it until the user says so. First the phone performance check
   in `docs/roadmap.md`, on a full battery.
 - History and reasons per milestone: [docs/progress.md](docs/progress.md). Add an entry at each milestone.
@@ -78,6 +79,9 @@ either: [docs/roadmap.md](docs/roadmap.md).
 ### Combat
 - Stats are data in `src/data/champions.ts`; its top comment explains each one. The user
   tunes balance by hand: do not change those values unasked.
+- `npm run balance` plays 200 Archer against Tank bot duels; `npm run balance tank.hp=290`
+  also tries that one change. Target: Archer wins 40 to 55%, typical duel 15 to 25 s.
+  `chargeDamage` is damage times hits, so change it together with the basic damage.
 - Healing: after 4 s without taking or dealing damage, 8% of max HP per second
   (`src/data/rules.ts`). Pass the attacker to `World.damage`, or dealing damage will not count.
 - "Duos" is reserved for 2v2v2v2. The 2 v 2 mode is `teams2v2`; `?mode=duos` is an old alias.
@@ -94,7 +98,7 @@ either: [docs/roadmap.md](docs/roadmap.md).
 ### Bots
 - `src/sim/bot.ts` returns an Intent per step from what its team can see. No other access.
 - They play champions, not skeletons. Shot skills: when a target is in range and in the
-  clear. Self skills: after taking damage. Skill level is data in `src/data/bots.ts`.
+  clear. Self skills: after taking damage, and melee bots also to close in within 8 units. Skill level is data in `src/data/bots.ts`.
 - `src/sim/steering.ts` keeps movement calm: send every bot direction through `Steering.move`.
   Tests limit how often it may swing left and right.
 - `src/sim/path.ts` finds the way around rocks. A test checks that bot matches always end.
@@ -102,6 +106,9 @@ either: [docs/roadmap.md](docs/roadmap.md).
 ### Statuses and skills
 - `src/sim/status.ts` holds the statuses of one unit. Values are data (`StatusEffect`); the
   same kind twice keeps the longer time and the higher amount. Poison and heal tick every 0.5 s.
+- `haste` speeds up running only, `frenzy` running and attacks.
+- Give `applyStatus` a source for anything that deals damage over time. The source counts as
+  fighting, gets the charge if a basic attack caused it, and is `by` in the `death` event.
 - Super charge, no cooldowns: `Unit.superCharge` goes from 0 to 1 with the damage basic
   attacks really deal (`skill.chargeDamage` is a full charge). Using the skill empties it,
   death resets it, and neither damage taken nor the skill itself charges it.
@@ -173,7 +180,7 @@ Stats and skills are data (hp, speed, radius, model, tint, scale, basic, skill)
    STUN 1.2 s, charged by 4 basic hits. Anims: 2H ranged shoot / aim → shoot.
 2. TANK: Knight, scale 1.25, shield (left hand) + 1H sword, high HP, faster than the Archer.
    Basic: short melee arc. Skill "Bulwark": shield bubble 3 s, −60% damage
-   taken, charged by 3 basic hits. Anims: 1H melee / block loop.
+   taken, +35% move speed, charged by 3 basic hits. Anims: 1H melee / block loop.
 
 Planned (don't build yet, keep the systems ready): Support (root), Healer
 (heal), Phantom (summons skeleton minions), Mage (sleep), Knight (frenzy aura),
@@ -182,7 +189,7 @@ spellcast_charge, 2h_spin, dualwield_stab, throw.
 
 ## Status effect system (src/sim/status.ts)
 Generic, unit-tested: stun, root (can't move, can attack), sleep (broken by
-damage), poison (DoT), shield (damage reduction), frenzy (attack + move speed),
+damage), poison (DoT), shield (damage reduction), frenzy (attack + move speed), haste (move speed),
 slow, heal. Each status has a visual hook.
 
 ## Bots

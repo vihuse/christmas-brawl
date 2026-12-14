@@ -1,24 +1,37 @@
 // Status effects on one unit. Generic: no champion or skill is named here.
 import type { StatusEffect, StatusKind } from '../data/types';
+import type { Unit } from './unit';
 
 /** Poison and heal act in steps of this many seconds, not every frame. */
 export const TICK = 0.5;
 
+/** Who caused a status. Damage over time counts as theirs. */
+export interface StatusSource {
+  unit: Unit;
+  /** It came from a basic attack, so its damage charges the skill. */
+  basic: boolean;
+}
+
 interface Active {
   left: number;
   amount: number;
+  source?: StatusSource;
   sinceTick: number;
 }
 
 export class StatusSet {
   private readonly active = new Map<StatusKind, Active>();
 
-  /** A second effect of the same kind never shortens or weakens the first. */
-  add({ kind, time, amount = 0 }: StatusEffect): void {
+  /**
+   * A second effect of the same kind never shortens or weakens the first.
+   * The one who caused the stronger effect keeps the credit; the newer one if they are equal.
+   */
+  add({ kind, time, amount = 0 }: StatusEffect, source?: StatusSource): void {
     const old = this.active.get(kind);
     this.active.set(kind, {
       left: Math.max(time, old?.left ?? 0),
       amount: Math.max(amount, old?.amount ?? 0),
+      source: old && old.amount > amount ? old.source : source,
       sinceTick: old?.sinceTick ?? 0,
     });
   }
@@ -42,7 +55,7 @@ export class StatusSet {
   }
   /** Multiplies running speed. */
   get moveRate(): number {
-    return this.canMove ? this.attackRate * (1 - this.amount('slow')) : 0;
+    return this.canMove ? this.attackRate * (1 + this.amount('haste')) * (1 - this.amount('slow')) : 0;
   }
   /** Multiplies how fast attacks wind up, cool down and recharge. */
   get attackRate(): number {
@@ -62,9 +75,9 @@ export class StatusSet {
     this.active.clear();
   }
 
-  /** Advances the timers. Returns the HP that poison takes and heal gives in this step. */
-  step(dt: number): { damage: number; healing: number } {
-    const result = { damage: 0, healing: 0 };
+  /** Advances the timers. Returns the HP that poison takes and heal gives in this step, and who poisoned it. */
+  step(dt: number): { damage: number; healing: number; source?: StatusSource } {
+    const result = { damage: 0, healing: 0, source: this.active.get('poison')?.source };
     for (const [kind, s] of this.active) {
       const ticking = kind === 'poison' || kind === 'heal';
       // Only count time the effect was really active, so the total is exact.

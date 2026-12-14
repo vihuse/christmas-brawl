@@ -55,6 +55,11 @@ describe('StatusSet', () => {
     expect(s.attackRate).toBeCloseTo(1.4);
     expect(s.moveRate).toBeCloseTo(0.7);
   });
+  it('haste speeds up running but not attacking', () => {
+    const s = new StatusSet();
+    s.add({ kind: 'haste', time: 3, amount: 0.35 });
+    expect([s.moveRate, s.attackRate]).toEqual([1.35, 1]);
+  });
   it('a weaker second effect does not shorten or weaken the first', () => {
     const s = new StatusSet();
     s.add({ kind: 'slow', time: 3, amount: 0.5 });

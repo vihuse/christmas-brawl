@@ -16,6 +16,8 @@ export const BOT = {
   skillRange: 0.8,
   /** A shield goes up if the bot lost HP this recently. */
   hurtTime: 0.5,
+  /** Melee bots also use a skill on themselves to close in on a target within this distance. */
+  closeGap: 8,
   /** Seconds between changes of direction while shooting. */
   strafeTime: [0.5, 1.3],
   /** Seconds it stays with a new direction, and the least if a rock is in the way. */

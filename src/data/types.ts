@@ -30,8 +30,9 @@ export function aimReach(shape: AimShape): number {
  *   shield              share of damage blocked, 0 to 1
  *   slow                share of speed lost, 0 to 1
  *   frenzy              share of move and attack speed gained
+ *   haste               share of move speed gained, attacks stay the same
  */
-export type StatusKind = 'stun' | 'root' | 'sleep' | 'poison' | 'shield' | 'frenzy' | 'slow' | 'heal';
+export type StatusKind = 'stun' | 'root' | 'sleep' | 'poison' | 'shield' | 'frenzy' | 'haste' | 'slow' | 'heal';
 export interface StatusEffect {
   kind: StatusKind;
   /** Seconds. */
@@ -79,7 +80,7 @@ export interface MeleeAttack extends AttackBase {
 export type BasicAttack = ProjectileAttack | MeleeAttack;
 
 /** What a skill does when it goes off. src/sim/skills.ts has one function per kind. */
-export type SkillEffect = { kind: 'shot'; shot: Shot } | { kind: 'self'; status: StatusEffect };
+export type SkillEffect = { kind: 'shot'; shot: Shot } | { kind: 'self'; statuses: readonly StatusEffect[] };
 
 export interface SkillDef {
   name: string;

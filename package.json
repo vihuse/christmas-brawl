@@ -9,6 +9,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
+    "balance": "node scripts/balance.mjs",
     "inspect-assets": "node --experimental-strip-types scripts/inspect-assets.ts assets_raw > docs/assets.md"
   },
   "dependencies": {

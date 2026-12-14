@@ -30,7 +30,7 @@ describe('World', () => {
     run(0.5, { aim: UP, attack: true });
     expect(enemy.hp).toBeLessThan(enemy.def.hp);
     const events = run(25, { aim: UP, attack: true });
-    expect(events.filter((e) => e.type === 'death')).toEqual([{ type: 'death', unit: enemy.id }]);
+    expect(events.filter((e) => e.type === 'death')).toEqual([{ type: 'death', unit: enemy.id, by: player.id }]);
     expect(world.units).toEqual([player]);
     expect(world.resultFor(1)).toBe('won');
     expect(world.resultFor(2)).toBe('lost');
@@ -168,6 +168,35 @@ describe('super charge', () => {
     run(1.5, {});
     expect(enemy.hp).toBeLessThan(enemy.def.hp);
     expect(player.superCharge).toBe(0);
+  });
+  it('gives damage over time to the unit that caused it', () => {
+    const { world, run, player, enemy } = duel('archer', ['.']);
+    const poison = { kind: 'poison', time: 2, amount: 20 } as const;
+    world.damage(player, 50);
+    run(REGEN.delay + 0.5, {});
+    expect(player.regenerating).toBe(true);
+
+    world.applyStatus(enemy, poison, { unit: player, basic: true });
+    run(0.6, {});
+    expect(player.regenerating).toBe(false);
+    expect(player.superCharge).toBeCloseTo(10 / player.def.skill!.chargeDamage);
+    expect(enemy.superCharge).toBe(0);
+
+    // From a skill it is still the player's damage, but it does not charge.
+    enemy.status.clear();
+    player.superCharge = 0;
+    world.applyStatus(enemy, { ...poison, amount: 1000 }, { unit: player, basic: false });
+    expect(run(1, {})).toContainEqual({ type: 'death', unit: enemy.id, by: player.id });
+    expect(player.superCharge).toBe(0);
+  });
+  it('charges from the poison of a basic shot', () => {
+    const { world, run, player, enemy } = duel('archer', ['.']);
+    const shot = { ...CHAMPIONS.archer.basic, damage: 0, onHit: { kind: 'poison', time: 1, amount: 20 } } as const;
+    Object.assign(player, { def: { ...player.def, basic: shot } });
+    world.fire(player, shot, UP);
+    run(2, {});
+    expect(enemy.def.hp - enemy.hp).toBeCloseTo(20);
+    expect(player.superCharge).toBeCloseTo(20 / player.def.skill!.chargeDamage);
   });
   it('is lost on death', () => {
     const { world, player } = duel('archer', ['.']);

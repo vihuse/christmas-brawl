@@ -19,6 +19,7 @@ const PUFFS: Partial<Record<StatusKind, THREE.Color>> = {
   sleep: color(0x8a5cff),
   poison: color(0x3f9b1f),
   frenzy: color(0xff3b1f),
+  haste: color(0xff9d1f),
   slow: color(0x3fb4e6),
   heal: color(0x2fd05f),
 };

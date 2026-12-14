@@ -2,7 +2,33 @@
 
 One entry per milestone, newest first. How things work now is in `CLAUDE.md`.
 
-## M5.5: super charge, healing and calmer bots (2026-12-14)
+## Balance pass 1 (2026-12-14)
+
+The M5.5 playtest felt too fast, with a Tank that was too strong.
+- Archer: speed 5, 22 damage, a shot back every 1 s, bolt speed 18.
+- Tank: speed 5.3, 260 HP, 30 damage, one swing per 0.8 s.
+- Both skills still need 4 and 3 hits, so a full charge is now 88 and 90 damage.
+- Bulwark also gives 35% more move speed for its 3 s. A self skill now has a list of
+  statuses. The new status `haste` speeds up running only; `frenzy` speeds up attacks too.
+- The Tank bot also uses Bulwark to close in on a target within 8 units.
+- Damage over time knows who caused it: that unit counts as fighting, gets the charge if
+  a basic attack caused it, and is named in the `death` event (`by`).
+- `npm run balance` plays 200 bot duels. `npm run balance tank.hp=290` also tries that one
+  change, without touching `champions.ts`.
+
+Result with these values: the Archer wins 61%, typical duel 12 s. The target is 40 to 55%
+and 15 to 25 s. Tried with 1000 duels per row, not applied:
+
+| Change | Archer wins | Typical duel |
+|---|---|---|
+| none | 61% | 12 s |
+| Tank HP 290 | 49% | 13 s |
+| Archer recharge 1.1 s | 46% | 13 s |
+| Tank HP 330 and Archer HP 160 | 43% | 15 s |
+
+No single change reached both targets. The first hit lands after about 5 s.
+
+## M5.5: super charge, healing and calmer bots (2026-12-14, `478b76d`)
 
 From the M5 playtest:
 - Bots no longer shake at rocks. They used to change direction up to 31 times per second.

@@ -8,6 +8,7 @@ import { bushAt, mergeTiles, type ArenaMap } from './map';
 import { PathFinder } from './path';
 import { Projectiles, type Projectile } from './projectiles';
 import { castSkill, type SkillApi } from './skills';
+import type { StatusSource } from './status';
 import { CORPSE_TIME, IDLE, Unit, type Intent, type Team } from './unit';
 
 /**
@@ -35,7 +36,8 @@ export type SimEvent =
   | { type: 'skill'; unit: number }
   | { type: 'skillLanded'; unit: number }
   | { type: 'hit'; unit: number; amount: number }
-  | { type: 'death'; unit: number }
+  /** `by` is the unit that gets the credit, if a unit did it. */
+  | { type: 'death'; unit: number; by?: number }
   /** A shot touched a unit. A hit or death follows. */
   | { type: 'shotHit'; unit: number; heavy: boolean; dir: Vec2 }
   | { type: 'status'; unit: number; kind: StatusKind };
@@ -112,9 +114,10 @@ export class World implements SkillApi {
     this.shots.fire(from, shot, dir, this.solids, this.units, this.onShotHit);
   }
 
-  applyStatus(target: Unit, status: StatusEffect): void {
+  /** @param source who caused it, so that damage over time counts as theirs */
+  applyStatus(target: Unit, status: StatusEffect, source?: StatusSource): void {
     if (!target.alive) return;
-    target.addStatus(status);
+    target.addStatus(status, source);
     this.events.push({ type: 'status', unit: target.id, kind: status.kind });
   }
 
@@ -135,7 +138,7 @@ export class World implements SkillApi {
       this.events.push({ type: 'hit', unit: target.id, amount: taken });
     } else {
       target.die();
-      this.events.push({ type: 'death', unit: target.id });
+      this.events.push({ type: 'death', unit: target.id, by: from?.id });
     }
     return taken;
   }
@@ -150,9 +153,12 @@ export class World implements SkillApi {
   }
 
   private stepStatus(unit: Unit, dt: number): void {
-    const { damage, healing } = unit.status.step(dt);
+    const { damage, healing, source } = unit.status.step(dt);
     if (healing > 0) unit.hp = Math.min(unit.def.hp, unit.hp + healing);
-    if (damage > 0) this.damage(unit, damage);
+    if (damage > 0) {
+      const taken = this.damage(unit, damage, source?.unit);
+      if (source?.basic) source.unit.charge(taken);
+    }
   }
 
   private strike(attacker: Unit): void {
@@ -173,7 +179,8 @@ export class World implements SkillApi {
     this.events.push({ type: 'shotHit', unit: target.id, heavy: shot.heavy ?? false, dir });
     const taken = this.damage(target, shot.damage, from);
     // Only basic attacks charge the skill, not the skill itself.
-    if (from && shot === from.def.basic) from.charge(taken);
-    if (shot.onHit) this.applyStatus(target, shot.onHit);
+    const basic = shot === from?.def.basic;
+    if (basic) from?.charge(taken);
+    if (shot.onHit) this.applyStatus(target, shot.onHit, from && { unit: from, basic });
   };
 }

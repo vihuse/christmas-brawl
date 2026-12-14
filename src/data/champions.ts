@@ -33,11 +33,13 @@ import type { UnitDef } from './types';
  *   aim           the shape drawn while aiming: line, cone, circle or self
  *   effect 'shot'    a projectile: damage, range, speed, radius as above, and
  *                    pierce (goes through units), onHit (a status), heavy (glow and shake)
- *   effect 'self'    a status on the unit itself
+ *   effect 'self'    a list of statuses on the unit itself
  *
  * Statuses: time in seconds. amount is a share from 0 to 1 for shield (damage
- * blocked), slow (speed lost) and frenzy (speed gained), and HP per second for
- * poison and heal.
+ * blocked), slow (speed lost), haste (move speed gained) and frenzy (move and
+ * attack speed gained), and HP per second for poison and heal.
+ *
+ * After a change, `npm run balance` plays 200 bot duels and shows who wins.
  *
  * Healing outside combat is the same for everyone: src/data/rules.ts.
  */
@@ -51,26 +53,26 @@ export const CHAMPIONS = {
     about: 'Shoots from far away. Keep your distance.',
     asset: CHARACTERS.archer,
     hp: 140,
-    speed: 5.6,
+    speed: 5,
     radius: 0.5,
     scale: 1,
     basic: {
       kind: 'projectile',
-      damage: 20,
+      damage: 22,
       range: 11,
-      speed: 22,
+      speed: 18,
       radius: 0.2,
       windup: 0.1,
       cooldown: 0.35,
       animFrom: 0.22,
       animSpeed: 1,
-      ammo: { max: 3, rechargeTime: 1.3 },
+      ammo: { max: 3, rechargeTime: 1 },
     },
     skill: {
       name: 'Heavy Arrow',
       about: 'Goes through enemies and stuns them.',
       icon: 'arrow',
-      chargeDamage: 80, // 4 hits
+      chargeDamage: 88, // 4 hits
       windup: 0.35,
       aim: { kind: 'line', length: HEAVY_ARROW_RANGE, width: 1.4 },
       effect: {
@@ -91,28 +93,34 @@ export const CHAMPIONS = {
     name: 'Tank',
     about: 'Tough, with a wide sword swing. Get close.',
     asset: CHARACTERS.tank,
-    hp: 308,
-    speed: 6.2,
+    hp: 260,
+    speed: 5.3,
     radius: 0.65,
     scale: 1.25,
     basic: {
       kind: 'melee',
-      damage: 34,
+      damage: 30,
       range: 2.6,
       arc: 120,
       windup: 0.18,
-      cooldown: 0.75,
+      cooldown: 0.8,
       animFrom: 0.16,
       animSpeed: 1.3,
     },
     skill: {
       name: 'Bulwark',
-      about: 'A shield that blocks most damage for 3\u00a0s.',
+      about: 'Blocks most damage and runs faster for 3\u00a0s.',
       icon: 'shield',
-      chargeDamage: 102, // 3 hits
+      chargeDamage: 90, // 3 hits
       windup: 0,
       aim: { kind: 'self', radius: 1.7 },
-      effect: { kind: 'self', status: { kind: 'shield', time: 3, amount: 0.6 } },
+      effect: {
+        kind: 'self',
+        statuses: [
+          { kind: 'shield', time: 3, amount: 0.6 },
+          { kind: 'haste', time: 3, amount: 0.35 },
+        ],
+      },
     },
   },
 } satisfies Record<string, UnitDef>;
