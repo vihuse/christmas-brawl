@@ -19,14 +19,12 @@ const STATUS_TEXT: Record<StatusKind, (status: StatusEffect) => string> = {
 /** These already say how long they last. */
 const TIMED: readonly StatusKind[] = ['stun', 'root', 'sleep'];
 
-/** Statuses that last equally long share one time at the end. */
+/** If all statuses last equally long, they share one time at the end. */
 function statusTexts(statuses: readonly StatusEffect[]): string[] {
-  return statuses.flatMap((status, i) => {
-    const text = STATUS_TEXT[status.kind](status);
-    const next = statuses[i + 1];
-    const sharesTime = next && next.time === status.time && !TIMED.includes(next.kind);
-    return TIMED.includes(status.kind) || sharesTime ? [text] : [text, `${status.time} s`];
-  });
+  const open = statuses.filter((s) => !TIMED.includes(s.kind));
+  const shared = open.length > 0 && open.every((s) => s.time === open[0].time);
+  const texts = statuses.map((s) => STATUS_TEXT[s.kind](s) + (shared || !open.includes(s) ? '' : ` for ${s.time} s`));
+  return shared ? [...texts, `${open[0].time} s`] : texts;
 }
 
 function specialText({ icon, effect, chargeHits }: SkillDef): string {
@@ -41,8 +39,8 @@ function specialText({ icon, effect, chargeHits }: SkillDef): string {
   return [...parts, `${chargeHits} hits to charge`].join(', ');
 }
 
-function attackRate({ ammo, cooldown }: BasicAttack): string {
-  return ammo ? `${ammo.max} shots, ${decimal(ammo.rechargeTime)} s reload` : `1 hit / ${decimal(cooldown)} s`;
+function attackRate({ kind, ammo, cooldown }: BasicAttack): string {
+  return ammo ? `${ammo.max} ${kind === 'melee' ? 'swings' : 'shots'}, ${decimal(ammo.rechargeTime)} s reload` : `1 hit / ${decimal(cooldown)} s`;
 }
 
 export interface ChampionCard {

@@ -56,7 +56,8 @@ Personalities by role. Today they all rush straight in, which makes matches shor
 ## Checks still to do
 - **Phone performance, before M6 adds toon shading and outlines.** A first test on a
   OnePlus Nord 2 at 10% battery showed some lag in 2v2, probably from the battery saver.
-  Test again with a full battery and `?perf`.
+  Test again with a full battery, with the fps line open, and send the "Copy stats" text.
+  M6 part 1 made drawing cheaper since then.
 
 ## What this means for today's code
 - `src/sim` takes Intents and a time step and updates the state. It never touches

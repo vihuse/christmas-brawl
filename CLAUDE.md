@@ -9,9 +9,10 @@
 - **M4 done** (`056f5db`): status system, Heavy Arrow, Bulwark, camera that shows the whole range while aiming.
 - **M5 done** (`e7e3f97`): numbered teams, fixed sim step, bots, three modes, menus, bush hiding.
 - **M5.5 done** (`478b76d`): super charge, healing outside combat, skill icon, calmer bots, balance pass.
-- **Balance passes 1 (`2eb2c97`) and 2 done**; the user goes on tuning with `npm run balance`.
-- **Next: M6.** Do not start it until the user says so. First the phone performance check
-  in `docs/roadmap.md`, on a full battery.
+- **Balance passes 1 (`2eb2c97`), 2 (`76ec2e2`) and 3 done**; the user goes on tuning with `npm run balance`.
+- **M6 part 1 done**: performance, quality setting, fps line.
+- **Next: M6 part 2**, toon shading, outlines and hit feedback. Do not start it until the user
+  has reported the frame rate of their phone (OnePlus Nord 2, full battery) and says so.
 - History and reasons per milestone: [docs/progress.md](docs/progress.md). Add an entry at each milestone.
 
 **The target is mobile, landscape.** Design for touch first; keyboard and mouse are
@@ -39,8 +40,8 @@ either: [docs/roadmap.md](docs/roadmap.md).
 - `World.solids` merges walls and rocks into few boxes. Rebuild it when a rock breaks.
 - BUSH: walkable, green, waist-high. Fades about 2 tiles around the player's unit and
   squashes once on entering; no other movement, because sway hid projectiles.
-  `src/render/bushes.ts` draws them in two passes (depth, then colour), so overlaps do not
-  add up. Units in them stay opaque, with a soft pale edge (`unitMaterial.ts`).
+  `src/render/bushes.ts` draws them in two passes (depth, then colour) while faded, so
+  overlaps do not add up. Units in them stay opaque, with a soft pale edge (`unitMaterial.ts`).
 - `canSee` in `src/sim/targeting.ts` is the only visibility rule: a bush hides a unit from
   other teams unless one of them is within 2.5 units or it attacked or took damage in the last second (`Unit.reveal`).
   Drawing, auto-aim and bots all use it. A team shares what it sees.
@@ -59,17 +60,27 @@ either: [docs/roadmap.md](docs/roadmap.md).
 - R restarts, Esc goes to the menu.
 - `src/ui/skillIcon.ts` shows the super charge on computers and phones. On touch it lies
   exactly under the skill stick, so keep the sizes in `skillIcon.css` and `touch.css` equal.
-- URL options: `?mode=duel|teams2v2|ffa` and `?champion=tank` skip the menu, `?touch` (sticks on a computer), `?perf`, `?assets`.
+- URL options: `?mode=duel|teams2v2|ffa` and `?champion=tank` skip the menu, `?touch` (sticks on a computer), `?perf` (fps panel open), `?assets`.
 
 ### Camera and performance
 - All camera, shake and quality values are in `src/render/config.ts`.
 - While aiming, the camera shifts so the whole range plus one tile is on screen (0.25 s in and
   out). The maths is in `src/render/framing.ts`. Every range in `champions.ts` must fit on a
   20:9 phone: the console warns and a test fails if not. The limit is about 15 units.
-- Phones: pixel ratio capped at 1.75 and a 1024 shadow map. Computers: 2 and 2048.
+- Quality is low or high (`QUALITY` in `config.ts`): pixel ratio and shadow map size, the two
+  things that can change without new shaders. Auto is high; a phone goes to low after 3 s of
+  play below 50 fps, until the page reloads (`src/render/quality.ts`).
+- `src/ui/perf.ts` is the fps line of every build: top left in a match, bottom left in menus.
+  A tap opens all numbers, the quality button and "Copy stats". Keep it clear of the sticks.
+- Only units cast live shadows. `src/render/ground.ts` paints the shadows of walls, rocks and
+  bushes on the ground once. A rock that breaks will need its shadow painted away.
+- `src/assets/mergeCharacter.ts` makes one mesh of a character and its weapons. They must
+  share one texture.
+- Nothing that runs every frame or sim step should create objects without need: reuse them, as
+  `SmoothPose`, `ParticlePool` and `PathFinder` do. `src/sim/collision.ts` matters most.
 - After an aimed skill shot the shift holds until the shot is gone, 1 s at most (`aimHold.ts`).
-- Walls, rocks and bushes are instanced, materials are Lambert. About 60 to 100 draw
-  calls and 110k to 145k triangles.
+- Walls, rocks and bushes are instanced, materials are Lambert. About 14 to 20 draw
+  calls and 70k to 90k triangles in a free-for-all.
 - All shaders compile while loading. Do not toggle a material's `transparent` during play:
   it compiles a new shader and stutters.
 - Do not dispose unit materials between matches: that drops the shader and stutters too.
@@ -81,8 +92,9 @@ either: [docs/roadmap.md](docs/roadmap.md).
   tunes balance by hand: do not change those values unasked.
 - `npm run balance` plays 200 Archer against Tank bot duels; `npm run balance tank.hp=290`
   also tries that one change. Target: Archer wins 40 to 55%, typical duel 15 to 25 s.
-- Healing: after 4 s without taking or dealing damage, 8% of max HP per second
-  (`src/data/rules.ts`). Pass the attacker to `World.damage`, or dealing damage will not count.
+- Healing: after 4 s without attacking and without taking damage, 8% of max HP per second
+  (`src/data/rules.ts`). Using a basic attack or the special resets it, hit or miss; dealing
+  damage does not.
 - "Duos" is reserved for 2v2v2v2. The 2 v 2 mode is `teams2v2`; `?mode=duos` is an old alias.
 - Teams are numbers. `teamColors.ts` gives colours as the viewer sees them: own team blue,
   each other team its own warm colour. Enemy shots are red.
@@ -106,8 +118,8 @@ either: [docs/roadmap.md](docs/roadmap.md).
 - `src/sim/status.ts` holds the statuses of one unit. Values are data (`StatusEffect`); the
   same kind twice keeps the longer time and the higher amount. Poison and heal tick every 0.5 s.
 - `haste` speeds up running only, `frenzy` running and attacks.
-- Give `applyStatus` a source for anything that deals damage over time. The source counts as
-  fighting and is `by` in the `death` event.
+- Give `applyStatus` a source for anything that deals damage over time. The source
+  is `by` in the `death` event.
 - Super charge, no cooldowns: `Unit.superCharge` goes from 0 to 1 per hit.
   `skill.chargeHits` is a full charge. Every enemy a basic attack hits counts as one, shield
   or not; damage over time ticks do not count. Using the skill empties it,
@@ -184,8 +196,8 @@ Stats and skills are data (hp, speed, radius, model, tint, scale, basic, skill)
    Special "Stun Arrow" (Heavy Arrow in some code): big slow glowing bolt, pierces, high damage,
    STUN 1.2 s, charged by 4 basic hits. Anims: 2H ranged shoot / aim → shoot.
 2. TANK: Knight, scale 1.25, shield (left hand) + 1H sword, high HP, faster than the Archer.
-   Basic: short melee arc. Special "Shield" (Bulwark in some code): shield bubble 3 s, −60% damage
-   taken, +35% move speed, charged by 3 basic hits. Anims: 1H melee / block loop.
+   Basic: short melee arc, 3 ammo like the Archer. Special "Shield" (Bulwark in some code): shield bubble 3 s, −45% damage
+   taken, +30% move speed for the first 1.5 s, charged by 3 basic hits. Anims: 1H melee / block loop.
 
 Planned (don't build yet, keep the systems ready): Support (root), Healer
 (heal), Phantom (summons skeleton minions), Mage (sleep), Knight (frenzy aura),
@@ -226,7 +238,8 @@ ui/ (HTML/CSS overlay) · assets/ · data/ · debug/
 - M4 status system + both skills, aimed with the skill stick's indicators + VFX hooks — DONE
 - M5 bots + bush hiding + numbered teams + fixed step + modes and screens — DONE
 - M5.5 super charge, healing, skill icon, calmer bots, balance — DONE
-- M6 polish: toon shading, outlines, hit feedback + mobile perf + deploy the vs-bots version to Netlify
+- M6 part 1: mobile performance, quality setting, fps line — DONE
+- M6 part 2: toon shading, outlines, hit feedback + deploy the vs-bots version to Netlify
 - M7+ multiplayer, later, from docs/roadmap.md
 ## Working rules
 - Keep it simple and readable. No new libraries without asking.

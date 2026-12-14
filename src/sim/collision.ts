@@ -1,4 +1,5 @@
 // Pure 2D collision maths on the ground plane. No three.js, so it is unit-testable.
+// Runs thousands of times per second: nothing here may create objects without need.
 
 export interface Vec2 {
   x: number;
@@ -20,6 +21,7 @@ export function pushOutOfCircle(body: Circle, o: Circle): Vec2 {
   const dx = body.x - o.x;
   const dz = body.z - o.z;
   const min = body.r + o.r;
+  if (Math.abs(dx) >= min || Math.abs(dz) >= min) return body;
   const dist = Math.hypot(dx, dz);
   if (dist >= min) return body;
   if (dist < 1e-6) return { x: o.x + min, z: o.z };
@@ -34,6 +36,7 @@ export function pushOutOfBox(body: Circle, b: Box): Vec2 {
   const nearZ = clamp(dz, -b.hz, b.hz);
   const ox = dx - nearX;
   const oz = dz - nearZ;
+  if (Math.abs(ox) >= body.r || Math.abs(oz) >= body.r) return body;
   const dist = Math.hypot(ox, oz);
   if (dist >= body.r) return body;
   if (dist > 1e-6) {
@@ -52,13 +55,21 @@ export function resolveCollisions(body: Circle, boxes: readonly Box[], circles: 
   // A few passes settle the case of touching several obstacles at once.
   // Boxes go last: a crowd must never push a unit into a wall.
   for (let pass = 0; pass < 4; pass++) {
-    for (const c of circles) Object.assign(p, pick(pushOutOfCircle(p, c)));
-    for (const b of boxes) Object.assign(p, pick(pushOutOfBox(p, b)));
+    let touched = false;
+    for (const c of circles) touched = moveTo(p, pushOutOfCircle(p, c)) || touched;
+    for (const b of boxes) touched = moveTo(p, pushOutOfBox(p, b)) || touched;
+    if (!touched) break;
   }
-  return pick(p);
+  return { x: p.x, z: p.z };
 }
 
-const pick = ({ x, z }: Vec2): Vec2 => ({ x, z });
+/** @returns whether that is another place */
+function moveTo(p: Vec2, to: Vec2): boolean {
+  if (to === p) return false;
+  p.x = to.x;
+  p.z = to.z;
+  return true;
+}
 
 /**
  * First contact of the segment a-b with a box, as a 0 to 1 fraction, or null.
@@ -68,11 +79,10 @@ const pick = ({ x, z }: Vec2): Vec2 => ({ x, z });
 export function segmentHitsBox(a: Vec2, b: Vec2, box: Box, pad = 0): number | null {
   let enter = 0;
   let exit = 1;
-  const axes = [
-    [a.x - box.x, b.x - a.x, box.hx + pad],
-    [a.z - box.z, b.z - a.z, box.hz + pad],
-  ];
-  for (const [start, delta, half] of axes) {
+  for (let axis = 0; axis < 2; axis++) {
+    const start = axis ? a.z - box.z : a.x - box.x;
+    const delta = axis ? b.z - a.z : b.x - a.x;
+    const half = (axis ? box.hz : box.hx) + pad;
     if (Math.abs(delta) < 1e-9) {
       if (Math.abs(start) > half) return null;
       continue;
@@ -88,6 +98,8 @@ export function segmentHitsBox(a: Vec2, b: Vec2, box: Box, pad = 0): number | nu
 
 /** Whether a circle of this radius can move from a to b without touching the box. */
 export function sweepMissesBox(a: Vec2, b: Vec2, box: Box, r: number): boolean {
+  // Most boxes are far away, so this answers nearly every call.
+  if (segmentHitsBox(a, b, box, r) === null) return true;
   if (segmentHitsBox(a, b, box) !== null) return false;
   const toBox = (p: Vec2) => Math.hypot(Math.max(0, Math.abs(p.x - box.x) - box.hx), Math.max(0, Math.abs(p.z - box.z) - box.hz));
   if (toBox(a) < r || toBox(b) < r) return false;

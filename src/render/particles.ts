@@ -24,7 +24,9 @@ interface Particle extends Required<ParticleOptions> {
  */
 export class ParticlePool {
   readonly mesh: THREE.InstancedMesh;
-  private live: Particle[] = [];
+  /** The first `count` are alive, oldest first. The others wait to be used again. */
+  private readonly particles: Particle[] = [];
+  private count = 0;
   private readonly matrix = new THREE.Matrix4();
   private readonly position = new THREE.Vector3();
   private readonly turn = new THREE.Quaternion();
@@ -39,36 +41,60 @@ export class ParticlePool {
   }
 
   add(options: ParticleOptions): void {
-    if (this.live.length >= this.max) return;
-    const life = options.life ?? 1e-6;
-    this.live.push({ vx: 0, vy: 0, vz: 0, spin: 0, ...options, life, left: life });
+    if (this.count >= this.max) return;
+    const { x, y, z, size, color, life = 1e-6, vx = 0, vy = 0, vz = 0, spin = 0 } = options;
+    const p = this.particles[this.count];
+    if (!p) this.particles.push({ x, y, z, size, color, life, vx, vy, vz, spin, left: life });
+    else {
+      p.x = x;
+      p.y = y;
+      p.z = z;
+      p.size = size;
+      p.color = color;
+      p.life = p.left = life;
+      p.vx = vx;
+      p.vy = vy;
+      p.vz = vz;
+      p.spin = spin;
+    }
+    this.count++;
   }
 
   age(dt: number): void {
-    this.live = this.live.filter((p) => {
+    const { particles } = this;
+    let alive = 0;
+    for (let i = 0; i < this.count; i++) {
+      const p = particles[i];
       p.left -= dt;
+      if (p.left <= 0) continue;
       p.x += p.vx * dt;
       p.y += p.vy * dt;
       p.z += p.vz * dt;
-      return p.left > 0;
-    });
+      // Swapping keeps the order and the dead ones, which are used again.
+      particles[i] = particles[alive];
+      particles[alive++] = p;
+    }
+    this.count = alive;
   }
 
   draw(facing: THREE.Quaternion): void {
-    this.live.forEach((p, i) => {
+    this.mesh.visible = this.count > 0;
+    if (!this.count) return;
+    for (let i = 0; i < this.count; i++) {
+      const p = this.particles[i];
       this.turn.setFromAxisAngle(Z_AXIS, p.spin).premultiply(facing);
       this.position.set(p.x, p.y, p.z);
       this.scale.setScalar(p.size * (p.left / p.life));
       this.mesh.setMatrixAt(i, this.matrix.compose(this.position, this.turn, this.scale));
       this.mesh.setColorAt(i, p.color);
-    });
-    this.mesh.count = this.live.length;
+    }
+    this.mesh.count = this.count;
     this.mesh.instanceMatrix.needsUpdate = true;
     this.mesh.instanceColor!.needsUpdate = true;
   }
 
   clear(): void {
-    this.live = [];
+    this.count = 0;
   }
 }
 

@@ -24,6 +24,15 @@ const RING = new THREE.RingGeometry(0.8, 0.98, 36).rotateX(-Math.PI / 2);
 const DISC = new THREE.CircleGeometry(0.8, 36).rotateX(-Math.PI / 2);
 const RING_HEIGHT = 0.04;
 
+/** Units of one colour share their ring's material. */
+const ringMaterials = new Map<string, THREE.Material>();
+function ringMaterial(color: number, opacity: number): THREE.Material {
+  const key = `${color} ${opacity}`;
+  const material = ringMaterials.get(key) ?? new THREE.MeshBasicMaterial({ color, opacity, transparent: true, depthWrite: false });
+  ringMaterials.set(key, material);
+  return material;
+}
+
 /** Draws one unit. Only reads the unit, never changes it. */
 export class UnitView {
   private readonly inst: CharacterInstance;
@@ -33,8 +42,8 @@ export class UnitView {
   /** 0 in the open, 1 in a bush. Shared with the materials. */
   private readonly hidden = { value: 0 };
   private readonly ring = new THREE.Group();
-  /** Where the unit is on screen. The sim's position is up to one step ahead. */
-  pose: Pose;
+  /** Where the unit is on screen. The sim's position is up to one step ahead. Always the same object. */
+  readonly pose: Pose;
 
   /** @param own whether this is the player's unit */
   constructor(lib: AssetLibrary, readonly unit: Unit, teamColor: number, own: boolean) {
@@ -81,7 +90,7 @@ export class UnitView {
   update(dt: number, alpha: number, seen: boolean): void {
     const { unit } = this;
     const { asset, speed, scale } = unit.def;
-    this.pose = this.smooth.at(alpha);
+    this.smooth.at(alpha);
     const sunk = Math.max(0, unit.deadTime - (CORPSE_TIME - SINK_TIME)) / SINK_TIME;
     this.root.position.set(this.pose.x, -sunk * scale, this.pose.z);
     this.root.rotation.y = this.pose.facing;
@@ -112,25 +121,16 @@ export class UnitView {
   }
 
   private ownMaterials(): void {
-    const copies = new Map<THREE.Material, THREE.Material>();
     this.root.traverse((o) => {
       const mesh = o as THREE.Mesh;
       if (!mesh.isMesh) return;
-      const source = mesh.material as THREE.MeshStandardMaterial;
-      const copy = copies.get(source) ?? unitMaterial(source, this.hidden);
-      copies.set(source, copy);
-      mesh.material = copy;
+      mesh.material = unitMaterial(mesh.material as THREE.MeshStandardMaterial, this.hidden);
     });
   }
 
   private buildRing(color: number, own: boolean): void {
-    const flat = { color, transparent: true, depthWrite: false };
-    const add = (geometry: THREE.BufferGeometry, opacity: number) => {
-      const material = new THREE.MeshBasicMaterial({ ...flat, opacity });
-      this.ring.add(new THREE.Mesh(geometry, material));
-    };
-    add(RING, 0.95);
-    if (own) add(DISC, 0.35);
+    this.ring.add(new THREE.Mesh(RING, ringMaterial(color, 0.95)));
+    if (own) this.ring.add(new THREE.Mesh(DISC, ringMaterial(color, 0.35)));
     this.ring.position.y = RING_HEIGHT;
   }
 }

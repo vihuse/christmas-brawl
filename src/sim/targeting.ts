@@ -12,7 +12,10 @@ const AUTO_AIM_RANGE = 18;
  */
 export function canSee(team: Team, target: Unit, units: readonly Unit[]): boolean {
   if (target.team === team || !target.bush || !target.alive || target.revealed > 0) return true;
-  return units.some((u) => u.team === team && u.alive && Math.hypot(target.x - u.x, target.z - u.z) <= REVEAL_DISTANCE);
+  for (const u of units) {
+    if (u.team === team && u.alive && Math.hypot(target.x - u.x, target.z - u.z) <= REVEAL_DISTANCE) return true;
+  }
+  return false;
 }
 
 export interface AutoAimTarget {

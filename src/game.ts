@@ -6,11 +6,11 @@ import { MODES, type ModeKey } from './data/modes';
 import { Controls } from './input/controls';
 import type { ScreenPoint } from './render/camera';
 import { rangeProblems } from './render/framing';
-import { MatchView } from './render/matchView';
+import { MatchView, type ShownUnit } from './render/matchView';
 import { FixedClock } from './sim/clock';
 import { parseMap } from './sim/map';
 import { Match } from './sim/match';
-import type { Unit } from './sim/unit';
+import type { Intent, Unit } from './sim/unit';
 import type { SimEvent } from './sim/world';
 import { Hud } from './ui/hud';
 import { Screens, type Portraits } from './ui/screens';
@@ -22,6 +22,7 @@ const KEYS =
 const TEAM = 1;
 /** Time to see the last unit fall before the result covers it. */
 const RESULT_DELAY = 1.3;
+const NO_UNITS: readonly ShownUnit[] = [];
 const PLACES = ['1st', '2nd', '3rd', '4th'];
 
 /** Behind the menus nothing moves; during a match and its result the sim runs. */
@@ -46,6 +47,17 @@ export class Game {
   private clock = new FixedClock();
   private endedFor = 0;
   private status?: string;
+  /** Reused every frame, so that playing makes little garbage. */
+  private readonly events: SimEvent[] = [];
+  private readonly intents = new Map<number, Intent>();
+  private readonly aimPoint = (cursor: ScreenPoint) => this.view.aimPoint(cursor);
+  private readonly step = () => {
+    const { match, me } = this;
+    this.intents.clear();
+    this.intents.set(me.id, this.controls.intent(match.world, me, this.aimPoint));
+    for (const event of match.step(this.intents)) this.events.push(event);
+    this.view.step();
+  };
 
   constructor(
     lib: AssetLibrary,
@@ -98,21 +110,15 @@ export class Game {
   }
 
   update(dt: number): void {
-    const { world } = this.match;
-    const aimPoint = (cursor: ScreenPoint) => this.view.aimPoint(cursor);
-    const events: SimEvent[] = [];
+    this.events.length = 0;
     let alpha = 1;
     if (this.phase !== 'menu') {
-      alpha = this.clock.advance(dt, () => {
-        const intent = this.controls.intent(world, this.me, aimPoint);
-        events.push(...this.match.step(new Map([[this.me.id, intent]])));
-        this.view.step();
-      });
+      alpha = this.clock.advance(dt, this.step);
       this.followMatch(dt);
     }
-    const { look, aiming } = this.controls.frame(this.me, aimPoint);
-    this.view.update(events, look, aiming, dt, alpha);
-    this.hud.update(this.phase === 'menu' ? [] : this.view.shown, this.camera);
+    const { look, aiming } = this.controls.frame(this.me, this.aimPoint);
+    this.view.update(this.events, look, aiming, dt, alpha);
+    this.hud.update(this.phase === 'menu' ? NO_UNITS : this.view.shown, this.camera);
     this.skillIcon.update(this.phase === 'playing' && this.me.alive ? this.me : null);
     this.updateStatus();
   }

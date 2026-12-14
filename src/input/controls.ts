@@ -17,6 +17,7 @@ export interface InputFrame {
 }
 
 const CENTRE: ScreenPoint = { x: 0, y: 0 };
+const NOTHING: InputFrame = { look: CENTRE, aiming: null };
 
 /** Screen directions map straight to the ground: right is +x, down is +z. */
 function toDirection(v: StickVector): Vec2 {
@@ -66,16 +67,16 @@ export class Controls {
   /** @param aimPoint world point under a cursor */
   frame(player: Unit, aimPoint: AimPoint): InputFrame {
     const { shapes } = this;
-    if (!shapes) return { look: CENTRE, aiming: null };
+    if (!shapes) return NOTHING;
     if (!this.touchMode) {
-      const { aim, reach } = this.mouseAim(player, aimPoint);
       const shape = shapes.skill;
-      const aiming = this.keys.skillHeld && shape ? { slot: 'skill' as const, shape, dir: aim ?? player.forward, reach } : null;
-      return { look: this.keys.cursor, aiming };
+      if (!this.keys.skillHeld || !shape) return { look: this.keys.cursor, aiming: null };
+      const { aim, reach } = this.mouseAim(player, aimPoint);
+      return { look: this.keys.cursor, aiming: { slot: 'skill', shape, dir: aim ?? player.forward, reach } };
     }
     const stick = this.touch.aiming;
     const shape = stick && shapes[stick.slot];
-    if (!stick || !shape) return { look: CENTRE, aiming: null };
+    if (!stick || !shape) return NOTHING;
     const { slot, value } = stick;
     return { look: CENTRE, aiming: { slot, shape, dir: toDirection(value), reach: Math.hypot(value.x, value.y) } };
   }

@@ -48,33 +48,33 @@ function rotationSampler(track: THREE.KeyframeTrack): (t: number) => THREE.Quate
 
 /** Fades between actions, keeping the weights at 1 in total so no bind pose shows. */
 class Layer {
-  private readonly weights = new Map<THREE.AnimationAction, number>();
+  private readonly fades: { action: THREE.AnimationAction; weight: number }[] = [];
   private current?: THREE.AnimationAction;
 
   play(action: THREE.AnimationAction): void {
     if (action === this.current) return;
-    if (!this.weights.has(action)) this.weights.set(action, this.current ? 0 : 1);
+    if (!this.fades.some((f) => f.action === action)) this.fades.push({ action, weight: this.current ? 0 : 1 });
     this.current = action;
     action.play();
   }
 
   update(dt: number): void {
     let total = 0;
-    for (const [action, weight] of this.weights) {
-      const next = THREE.MathUtils.clamp(weight + (action === this.current ? dt : -dt) / FADE, 0, 1);
-      if (next === 0 && action !== this.current) {
-        action.stop();
-        this.weights.delete(action);
-        continue;
+    for (let i = this.fades.length - 1; i >= 0; i--) {
+      const fade = this.fades[i];
+      const isCurrent = fade.action === this.current;
+      fade.weight = THREE.MathUtils.clamp(fade.weight + (isCurrent ? dt : -dt) / FADE, 0, 1);
+      if (fade.weight === 0 && !isCurrent) {
+        fade.action.stop();
+        this.fades.splice(i, 1);
       }
-      this.weights.set(action, next);
-      total += next;
+      total += fade.weight;
     }
-    for (const [action, weight] of this.weights) action.setEffectiveWeight(total > 0 ? weight / total : 1);
+    for (const { action, weight } of this.fades) action.setEffectiveWeight(total > 0 ? weight / total : 1);
   }
 
   clear(): void {
-    this.weights.clear();
+    this.fades.length = 0;
     this.current = undefined;
   }
 }

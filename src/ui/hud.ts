@@ -12,6 +12,11 @@ interface Bar {
   el: HTMLElement;
   hp: HTMLElement;
   ammo: HTMLElement[];
+  /** What the bar shows now. The page is only touched when it changes. */
+  x: number;
+  y: number;
+  health: number;
+  charge: number;
 }
 
 /** HP bar in the team colour over every unit in sight, plus ammo pips for the player. */
@@ -22,11 +27,6 @@ export class Hud {
   constructor(private readonly parent: HTMLElement) {}
 
   update(shown: readonly ShownUnit[], camera: THREE.Camera): void {
-    for (const [unit, bar] of this.bars) {
-      if (shown.some((s) => s.unit === unit)) continue;
-      bar.el.remove();
-      this.bars.delete(unit);
-    }
     for (const view of shown) {
       const { unit, at, own } = view;
       const bar = this.bars.get(unit) ?? this.create(view);
@@ -34,13 +34,36 @@ export class Hud {
       const x = ((this.point.x + 1) / 2) * window.innerWidth;
       let y = ((1 - this.point.y) / 2) * window.innerHeight;
       if (own) y = Math.max(y, MIN_TOP);
-      bar.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translateY(-100%)`;
-      bar.hp.style.transform = `scaleX(${unit.hp / unit.def.hp})`;
-      bar.ammo.forEach((pip, i) => {
-        const fill = i < unit.attack.ammo ? 1 : i === unit.attack.ammo ? unit.attack.recharge : 0;
-        pip.style.transform = `scaleX(${fill})`;
-        pip.style.opacity = fill === 1 ? '1' : '0.45';
-      });
+      if (!(Math.abs(x - bar.x) < 0.05 && Math.abs(y - bar.y) < 0.05)) {
+        bar.x = x;
+        bar.y = y;
+        bar.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translateY(-100%)`;
+      }
+      if (unit.hp !== bar.health) {
+        bar.health = unit.hp;
+        bar.hp.style.transform = `scaleX(${unit.hp / unit.def.hp})`;
+      }
+      this.showAmmo(bar, unit);
+    }
+    if (this.bars.size > shown.length) this.removeHidden(shown);
+  }
+
+  private showAmmo(bar: Bar, { attack }: Unit): void {
+    const charge = attack.ammo + attack.recharge;
+    if (!bar.ammo.length || charge === bar.charge) return;
+    bar.charge = charge;
+    bar.ammo.forEach((pip, i) => {
+      const fill = Math.min(1, Math.max(0, charge - i));
+      pip.style.transform = `scaleX(${fill})`;
+      pip.style.opacity = fill === 1 ? '1' : '0.45';
+    });
+  }
+
+  private removeHidden(shown: readonly ShownUnit[]): void {
+    for (const [unit, bar] of this.bars) {
+      if (shown.some((s) => s.unit === unit)) continue;
+      bar.el.remove();
+      this.bars.delete(unit);
     }
   }
 
@@ -54,6 +77,10 @@ export class Hud {
       (pips ? `<div class="ammo">${'<div><div></div></div>'.repeat(pips)}</div>` : '');
     this.parent.append(el);
     const bar: Bar = {
+      x: NaN,
+      y: NaN,
+      health: NaN,
+      charge: NaN,
       el,
       hp: el.querySelector<HTMLElement>('.hp > div')!,
       ammo: [...el.querySelectorAll<HTMLElement>('.ammo > div > div')],

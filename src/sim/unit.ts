@@ -62,7 +62,7 @@ export class Unit {
   readonly status = new StatusSet();
   /** 0 to 1. Basic attacks that hit fill it; the skill needs all of it. */
   superCharge = 0;
-  /** Seconds since it last took or dealt damage. */
+  /** Seconds since it last attacked or took damage. */
   private calmFor = 0;
   /** The bush patch the unit stands in. Kept up to date by the World. */
   bush: BushPatch | undefined;
@@ -117,7 +117,7 @@ export class Unit {
     this.revealed = REVEAL_TIME;
   }
 
-  /** Took or dealt damage: healing stops and has to wait again. */
+  /** Attacked or took damage: healing stops and has to wait again. */
   enterCombat(): void {
     this.calmFor = 0;
   }
@@ -159,6 +159,7 @@ export class Unit {
       this.stepSkill(intent.skill, aim, dt, actions);
       this.stepAttack(intent.attack, aim, dt, actions);
     }
+    if (actions.attackStarted || actions.skillStarted) this.enterCombat();
     actions.attackLanded = this.attack.step(dt * attackRate);
     if (Object.values(actions).some(Boolean)) this.reveal();
 

@@ -2,7 +2,55 @@
 
 One entry per milestone, newest first. How things work now is in `CLAUDE.md`.
 
-## Balance and feedback round 2 (2026-12-14)
+## M6 part 1: performance first (2026-12-14)
+
+**Stopped here on purpose**: toon shading, outlines and hit feedback wait for the frame rate
+of a real phone (OnePlus Nord 2, full battery).
+
+Feedback round before it:
+- Archer reload 1.1 s. The Tank has ammo too: 3 swings, 0.35 s apart, 0.8 s reload each.
+  Its special blocks 45% for 3 s and gives +30% speed for the first 1.5 s.
+- Healing starts after 4 s without attacking (hit or miss, special included) and without
+  taking damage. Damage that lands later, such as poison on an enemy, no longer matters.
+- Balance, 1000 duels per row. Not applied, only tried:
+
+| Change | Archer wins | Typical duel |
+|---|---|---|
+| none | 36% | 13 s |
+| Archer HP 160 | 44% | 14 s |
+| Archer reload 1.05 s | 42% | 13 s |
+| Tank HP 265 | 44% | 12 s |
+
+Performance of the free-for-all. The same match (fixed seed, 720 frames at 60 per second)
+before and after, 760 x 342 at pixel ratio 1.75, on a computer with an RTX 3060 Ti:
+
+| | Before | After |
+|---|---|---|
+| Frame rate | not measured | 60 fps (screen limit) |
+| Draw calls, average / most | 65 / 82 | 14 / 19 |
+| Triangles, average / most | 130k / 142k | 73k / 88k |
+| JS per frame, middle / slowest 5% | 0.6 / 0.8 ms | 0.3 / 0.5 ms |
+| Waiting for the GPU, middle / slowest 5% | 0.9 / 1.1 ms | 0.8 / 2.2 ms |
+| Garbage per sim step | 87 KB | 15 KB |
+
+The frames were stepped by hand, so there is no frame rate from before; the one after is from
+a normal run at 1280 x 640. This computer is far too fast to say anything about a phone; the
+counts matter more here. GPU time did not clearly improve on it.
+
+What did it:
+- Body parts and weapons of a character are one mesh: 1 draw call instead of about 10.
+- Only units are in the shadow map. The shadows of walls, rocks and bushes are painted on
+  the ground once while loading.
+- Bushes are drawn once instead of three times, twice while someone is see-through in one.
+- No undersides, no unused texture coordinates, shared vertices and ring materials.
+- Collisions and path search no longer create objects. Same results, checked with the same
+  1000 duels. Some garbage is left, from the bots and from three.js animation.
+
+New: the fps line in the corner of every build, with the full numbers, "Copy stats" and the
+quality setting behind a tap. Low quality has fewer pixels (ratio 1.25 instead of 1.75 on
+phones, about half) and a smaller shadow map. On auto, a phone goes to low after 3 s below 50 fps.
+
+## Balance and feedback round 2 (2026-12-14, `76ec2e2`)
 
 - Tank HP 290. The rest of balance pass 1 stays.
 - The special charges per hit, not per damage: `chargeHits`, Archer 4 and Tank 3. Every

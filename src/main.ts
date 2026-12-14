@@ -2,7 +2,7 @@
 //   /?mode=teams2v2   skip the menu: duel, teams2v2 or ffa
 //   /?champion=tank   the same, as the Tank
 //   /?touch           show the touch sticks on a computer, usable with the mouse
-//   /?perf            frame rate, draw calls and triangles
+//   /?perf            start with the performance numbers open
 //   /?assets          asset and animation check scene
 import * as THREE from 'three';
 import { loadAssets } from './assets/loader';
@@ -11,14 +11,19 @@ import { MODE_ALIASES, MODES, type ModeKey } from './data/modes';
 import { startAssetCheck } from './debug/assetCheck';
 import { Game } from './game';
 import { QUALITY } from './render/config';
+import { SKY, SUN, SUN_DIRECTION } from './render/ground';
 import { takePortraits } from './render/portraits';
+import { QUALITY_CHOICES, QualitySetting, type QualityChoice } from './render/quality';
 import { MobileShell } from './ui/mobileShell';
 import { PerfOverlay } from './ui/perf';
+import { storage } from './ui/storage';
 
 const app = document.getElementById('app')!;
 const overlay = document.getElementById('overlay')!;
 const params = new URLSearchParams(location.search);
-const quality = matchMedia('(pointer: coarse)').matches ? QUALITY.phone : QUALITY.desktop;
+const device = matchMedia('(pointer: coarse)').matches ? 'phone' : 'desktop';
+const picked = storage.get('quality') as QualityChoice | null;
+const quality = new QualitySetting(device === 'phone', picked && QUALITY_CHOICES.includes(picked) ? picked : 'auto', () => applyQuality());
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.shadowMap.enabled = true;
@@ -27,15 +32,26 @@ app.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xa98f6b);
-scene.add(new THREE.HemisphereLight(0xfff6e8, 0x8f7f70, 1.7));
-const sun = new THREE.DirectionalLight(0xffffff, 2);
-sun.position.set(-12, 26, 10);
+scene.add(new THREE.HemisphereLight(SKY.color, SKY.ground, SKY.intensity));
+const sun = new THREE.DirectionalLight(SUN.color, SUN.intensity);
+sun.position.copy(SUN_DIRECTION);
 sun.castShadow = true;
-sun.shadow.mapSize.setScalar(quality.shadowMapSize);
 sun.shadow.normalBias = 0.04;
-// Covers the whole arena, so the light does not have to follow the player.
-Object.assign(sun.shadow.camera, { left: -31, right: 31, top: 28, bottom: -28, near: 1, far: 70 });
+// Covers the whole arena, so the light does not have to follow the player. Turned like the
+// arena, so no part of the shadow map is wasted. Only units are in it, see render/ground.ts.
+sun.shadow.camera.up.set(0, 0, -1);
+Object.assign(sun.shadow.camera, { left: -24, right: 24, top: 24, bottom: -24, near: 1, far: 70 });
 scene.add(sun);
+
+function applyQuality(): void {
+  const { maxPixelRatio, shadowMapSize } = QUALITY[device][quality.level];
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, maxPixelRatio));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  if (sun.shadow.mapSize.x === shadowMapSize) return;
+  sun.shadow.mapSize.setScalar(shadowMapSize);
+  sun.shadow.map?.dispose();
+  sun.shadow.map = null; // three.js makes a new one of the right size
+}
 
 const status = document.createElement('div');
 status.className = 'status';
@@ -68,13 +84,12 @@ async function start() {
     shell = new MobileShell(overlay, () => game.menu(), () => game.rematch());
     view = game;
   }
-  const perf = params.has('perf') ? new PerfOverlay(overlay, renderer) : undefined;
+  const perf = new PerfOverlay(overlay, renderer, quality, params.has('perf'));
 
   const resize = () => {
     view.camera.aspect = window.innerWidth / window.innerHeight;
     view.camera.updateProjectionMatrix();
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, quality.maxPixelRatio));
-    renderer.setSize(window.innerWidth, window.innerHeight);
+    applyQuality();
   };
   resize();
   window.addEventListener('resize', resize);
@@ -86,10 +101,12 @@ async function start() {
   renderer.setAnimationLoop((t) => {
     timer.update(t);
     if (shell?.blocking) return;
+    perf.begin();
     // Below 10 fps, and after coming back to the tab, the game slows down instead of jumping.
     view.update(Math.min(timer.getDelta(), 0.1));
+    perf.beginRender();
     renderer.render(scene, view.camera);
-    perf?.update();
+    perf.end();
   });
 }
 

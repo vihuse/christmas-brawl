@@ -15,6 +15,7 @@ import {
   type VfxKey,
   type WeaponKey,
 } from './manifest';
+import { mergeCharacter } from './mergeCharacter';
 
 const gltfLoader = new GLTFLoader();
 const textureLoader = new THREE.TextureLoader();
@@ -26,6 +27,8 @@ export interface AssetLibrary {
   weapons: Map<WeaponKey, THREE.Object3D>;
   forest: Map<ForestKey, THREE.Object3D>;
   textures: Map<VfxKey, THREE.Texture>;
+  /** Characters with their weapons, merged into one mesh. Filled on first use. */
+  merged: Map<CharacterAsset, THREE.Object3D>;
 }
 
 export async function loadAssets(onProgress?: (done: number, total: number) => void): Promise<AssetLibrary> {
@@ -64,7 +67,7 @@ export async function loadAssets(onProgress?: (done: number, total: number) => v
     tex.set(k, textures[i]);
   });
 
-  const lib = { clips, models, weapons, forest, textures: tex };
+  const lib = { clips, models, weapons, forest, textures: tex, merged: new Map() };
   validateManifest(lib);
   return lib;
 }
@@ -99,25 +102,31 @@ export interface CharacterInstance {
   mixer: THREE.AnimationMixer;
 }
 
+/** Copies share their geometry. */
 export function instantiateCharacter(lib: AssetLibrary, asset: CharacterAsset): CharacterInstance {
+  let model = lib.merged.get(asset);
+  if (!model) lib.merged.set(asset, (model = buildCharacter(lib, asset)));
+  const root = SkeletonUtils.clone(model);
+  return { root, mixer: new THREE.AnimationMixer(root) };
+}
+
+function buildCharacter(lib: AssetLibrary, asset: CharacterAsset): THREE.Object3D {
   const src = lib.models.get(asset.url);
   if (!src) throw new Error(`Model not loaded: ${asset.url}`);
   const root = SkeletonUtils.clone(src.scene);
-  root.traverse((o) => {
-    if ((o as THREE.Mesh).isMesh) o.castShadow = true;
-  });
-  for (const att of asset.attachments) {
+  const weapons = asset.attachments.map((att) => {
     const bone = findBone(root, att.bone);
     const weapon = lib.weapons.get(att.weapon);
     if (!bone || !weapon) throw new Error(`Cannot attach ${att.weapon} to ${att.bone}`);
-    const w = weapon.clone();
-    w.rotation.y = att.rotY ?? 0;
-    w.traverse((o) => {
-      if ((o as THREE.Mesh).isMesh) o.castShadow = true;
-    });
-    bone.add(w);
-  }
-  return { root, mixer: new THREE.AnimationMixer(root) };
+    const model = weapon.clone();
+    model.rotation.y = att.rotY ?? 0;
+    return { model, bone };
+  });
+  mergeCharacter(root, weapons);
+  root.traverse((o) => {
+    if ((o as THREE.Mesh).isMesh) o.castShadow = true;
+  });
+  return root;
 }
 
 export function getClip(lib: AssetLibrary, name: string): THREE.AnimationClip {

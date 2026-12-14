@@ -37,7 +37,17 @@ export interface Quality {
   maxPixelRatio: number;
   shadowMapSize: number;
 }
-export const QUALITY: Record<'phone' | 'desktop', Quality> = {
-  phone: { maxPixelRatio: 1.75, shadowMapSize: 1024 },
-  desktop: { maxPixelRatio: 2, shadowMapSize: 2048 },
+/** Only these two can change during play without compiling new shaders, which stutters. */
+export const QUALITY: Record<'phone' | 'desktop', Record<'low' | 'high', Quality>> = {
+  phone: {
+    high: { maxPixelRatio: 1.75, shadowMapSize: 1024 },
+    low: { maxPixelRatio: 1.25, shadowMapSize: 512 },
+  },
+  desktop: {
+    high: { maxPixelRatio: 2, shadowMapSize: 2048 },
+    low: { maxPixelRatio: 1, shadowMapSize: 512 },
+  },
 };
+
+/** On a phone, 'auto' goes to low after this many seconds of play below this frame rate. */
+export const AUTO_QUALITY = { minFps: 50, seconds: 3 };

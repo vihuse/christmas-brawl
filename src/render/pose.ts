@@ -9,25 +9,35 @@ export interface Pose extends Vec2 {
 export class SmoothPose {
   private from: Pose;
   private to: Pose;
+  /** Reused, so that drawing makes no garbage. */
+  private readonly now: Pose;
 
-  constructor(start: Pose) {
-    this.from = this.to = { ...start };
+  constructor({ x, z, facing }: Pose) {
+    this.from = { x, z, facing };
+    this.to = { x, z, facing };
+    this.now = { x, z, facing };
   }
 
   /** Call after every sim step. */
   step({ x, z, facing }: Pose): void {
+    const old = this.from;
     this.from = this.to;
-    this.to = { x, z, facing };
+    this.to = old;
+    old.x = x;
+    old.z = z;
+    old.facing = facing;
   }
 
-  /** @param alpha 0 for the previous step, 1 for the latest */
+  /**
+   * @param alpha 0 for the previous step, 1 for the latest
+   * @returns always the same object; copy it to keep it
+   */
   at(alpha: number): Pose {
-    const { from, to } = this;
+    const { from, to, now } = this;
     const turn = Math.atan2(Math.sin(to.facing - from.facing), Math.cos(to.facing - from.facing));
-    return {
-      x: from.x + (to.x - from.x) * alpha,
-      z: from.z + (to.z - from.z) * alpha,
-      facing: from.facing + turn * alpha,
-    };
+    now.x = from.x + (to.x - from.x) * alpha;
+    now.z = from.z + (to.z - from.z) * alpha;
+    now.facing = from.facing + turn * alpha;
+    return now;
   }
 }

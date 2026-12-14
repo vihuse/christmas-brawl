@@ -51,9 +51,9 @@ export class ProjectileViews {
 
   /** Call after every sim step. */
   step(projectiles: readonly Projectile[], mine: Team): void {
-    const live = new Set(projectiles.map((p) => p.id));
+    if (!projectiles.length && !this.active.size) return;
     for (const [id, { mesh, look }] of this.active) {
-      if (live.has(id)) continue;
+      if (projectiles.some((p) => p.id === id)) continue;
       mesh.visible = false;
       this.pools[look].push(mesh);
       this.active.delete(id);
@@ -65,6 +65,7 @@ export class ProjectileViews {
   }
 
   update(alpha: number): void {
+    if (!this.active.size) return;
     for (const { projectile, side, mesh, smooth, trailed } of this.active.values()) {
       const { x, z } = smooth.at(alpha);
       const y = weaponHeight(projectile.scale);
@@ -104,7 +105,6 @@ export class ProjectileViews {
     mesh.traverse((o) => {
       if (!(o as THREE.Mesh).isMesh) return;
       (o as THREE.Mesh).material = this.materials[look];
-      o.castShadow = true;
     });
     this.group.add(mesh);
     return mesh;

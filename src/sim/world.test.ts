@@ -115,15 +115,17 @@ describe('skills', () => {
     expect({ x: player.x, ammo: player.attack.ammo }).toEqual(before);
     expect(player.superCharge).toBe(1);
   });
-  it('Bulwark blocks 60% of damage for 3 s', () => {
+  it('Bulwark blocks its share of damage until it ends', () => {
+    const [shield] = CHAMPIONS.tank.skill.effect.statuses;
+    const taken = 50 * (1 - shield.amount);
     const { world, run, player } = duel('tank', ['.']);
     player.superCharge = 1;
     run(DT, { skill: true });
     world.damage(player, 50);
-    expect(player.def.hp - player.hp).toBeCloseTo(20);
-    run(3, {});
+    expect(player.def.hp - player.hp).toBeCloseTo(taken);
+    run(shield.time, {});
     world.damage(player, 50);
-    expect(player.def.hp - player.hp).toBeCloseTo(70);
+    expect(player.def.hp - player.hp).toBeCloseTo(taken + 50);
   });
   it('shows the same range that the Heavy Arrow flies', () => {
     const { aim, effect } = CHAMPIONS.archer.skill;
@@ -182,13 +184,8 @@ describe('super charge', () => {
   it('gives damage over time to the unit that caused it', () => {
     const { world, run, player, enemy } = duel('archer', ['.']);
     const poison = { kind: 'poison', time: 2, amount: 20 } as const;
-    world.damage(player, 50);
-    run(REGEN.delay + 0.5, {});
-    expect(player.regenerating).toBe(true);
-
     world.applyStatus(enemy, { ...poison, amount: 1000 }, player);
     expect(run(0.6, {})).toContainEqual({ type: 'death', unit: enemy.id, by: player.id });
-    expect(player.regenerating).toBe(false);
   });
   it('counts the basic hit that poisons, not the poison ticks', () => {
     const { world, run, player, enemy } = duel('archer', ['.']);
@@ -222,18 +219,35 @@ describe('healing outside combat', () => {
     expect(player.hp).toBe(player.def.hp);
     expect(player.regenerating).toBe(false);
   });
-  it('waits again after taking damage, and after dealing it', () => {
-    const { world, run, player, enemy } = duel('archer', ['.']);
-    world.damage(player, 100);
-    for (const fight of [() => world.damage(player, 1), () => world.damage(enemy, 1, player)]) {
+  it('waits again after taking damage and after attacking, hit or miss', () => {
+    const { world, run, player } = duel('archer', ['#', '.']);
+    const fights: [string, () => void][] = [
+      ['hurt', () => world.damage(player, 1)],
+      ['a shot that misses', () => run(DT, { aim: UP, attack: true })],
+      ['the special', () => run(DT, { aim: UP, skill: true })],
+    ];
+    for (const [name, fight] of fights) {
+      player.hp = 20;
+      player.superCharge = 1;
       run(delay + 0.5, {});
-      expect(player.regenerating).toBe(true);
+      expect(player.regenerating, name).toBe(true);
       fight();
-      expect(player.regenerating).toBe(false);
+      expect(player.regenerating, name).toBe(false);
       const { hp } = player;
       run(delay - 0.1, {});
-      expect(player.hp).toBe(hp);
+      expect(player.hp, name).toBe(hp);
+      run(0.3, {});
+      expect(player.hp, name).toBeGreaterThan(hp);
     }
+  });
+  it('goes on while damage over time hurts someone else', () => {
+    const { world, run, player, enemy } = duel('archer', ['.']);
+    world.damage(player, 100);
+    run(delay + 0.5, {});
+    world.applyStatus(enemy, { kind: 'poison', time: 2, amount: 10 }, player);
+    run(1, {});
+    expect(enemy.hp).toBeLessThan(enemy.def.hp);
+    expect(player.regenerating).toBe(true);
   });
   it('does not bring back the dead', () => {
     const { world, run, player } = duel('archer', ['.']);

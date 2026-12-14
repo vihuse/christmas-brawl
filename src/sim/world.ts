@@ -132,7 +132,6 @@ export class World implements SkillApi {
     if (taken > 0) {
       target.enterCombat();
       target.reveal();
-      from?.enterCombat();
     }
     if (target.alive) {
       this.events.push({ type: 'hit', unit: target.id, amount: taken });

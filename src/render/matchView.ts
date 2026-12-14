@@ -34,7 +34,10 @@ export class MatchView {
   private readonly projectiles: ProjectileViews;
   private readonly indicator = new AimIndicator();
   private readonly hold = new AimHold();
-  private readonly units = new Map<number, UnitView>();
+  private readonly units: UnitView[] = [];
+  private readonly bars: ShownUnit[] = [];
+  /** The units on screen that get an HP bar. The same array every frame. */
+  readonly shown: ShownUnit[] = [];
   private me!: Unit;
   /** The unit the camera follows: the player's, or a team mate after its death. */
   private followed!: UnitView;
@@ -59,34 +62,30 @@ export class MatchView {
     return this.view.camera;
   }
 
-  /** The units on screen that get an HP bar. */
-  get shown(): ShownUnit[] {
-    return [...this.units.values()]
-      .filter((v) => v.unit.alive && v.root.visible)
-      .map(({ unit, pose }) => ({ unit, at: pose, color: teamColor(unit.team, this.team), own: unit === this.me }));
-  }
-
   /** Switches to a new match on the same map. */
   show(world: World, meId: number): void {
     this.world = world;
     this.me = world.units.find((u) => u.id === meId)!;
-    for (const view of this.units.values()) view.dispose();
-    this.units.clear();
+    for (const view of this.units) view.dispose();
+    this.units.length = this.bars.length = this.shown.length = 0;
     this.projectiles.clear();
     this.vfx.clear();
     this.hold.clear();
     for (const unit of world.units) {
-      const view = new UnitView(this.lib, unit, teamColor(unit.team, this.team), unit === this.me);
-      this.units.set(unit.id, view);
+      const color = teamColor(unit.team, this.team);
+      const own = unit === this.me;
+      const view = new UnitView(this.lib, unit, color, own);
+      this.units.push(view);
+      this.bars.push({ unit, at: view.pose, color, own });
       this.scene.add(view.root);
     }
-    this.followed = this.units.get(meId)!;
+    this.followed = this.units.find((v) => v.unit === this.me)!;
     this.view.follow(this.me, { x: 0, y: 0 }, null, Infinity);
   }
 
   /** Call after every sim step. */
   step(): void {
-    for (const view of this.units.values()) view.step();
+    for (const view of this.units) view.step();
     this.projectiles.step(this.world.projectiles, this.team);
   }
 
@@ -95,21 +94,27 @@ export class MatchView {
     const { world, vfx, me } = this;
     vfx.begin(dt);
     for (const e of events) this.onEvent(e);
-    for (const [id, view] of this.units) {
-      if (world.units.includes(view.unit)) {
-        const seen = canSee(this.team, view.unit, world.units);
-        view.update(dt, alpha, seen);
-        if (seen) vfx.status(view.unit, view.pose);
-      } else {
+    this.shown.length = 0;
+    for (let i = this.units.length - 1; i >= 0; i--) {
+      const view = this.units[i];
+      const { unit } = view;
+      if (!world.units.includes(unit)) {
         view.dispose();
-        this.units.delete(id);
+        this.units.splice(i, 1);
+        this.bars.splice(i, 1);
+        continue;
       }
+      const seen = canSee(this.team, unit, world.units);
+      view.update(dt, alpha, seen);
+      if (!seen) continue;
+      vfx.status(unit, view.pose);
+      if (unit.alive) this.shown.push(this.bars[i]);
     }
     this.projectiles.update(alpha);
 
     // A body stays in view for a moment before the camera moves on to a team mate.
     if (!world.units.includes(this.followed.unit)) {
-      const mate = [...this.units.values()].find((v) => v.unit.team === this.team && v.unit.alive);
+      const mate = this.units.find((v) => v.unit.team === this.team && v.unit.alive);
       if (mate) this.followed = mate;
     }
     const { pose, unit } = this.followed;
@@ -117,7 +122,7 @@ export class MatchView {
 
     const aim = me.alive ? aiming : null;
     this.indicator.update(pose, aim, world.solids);
-    const wanted = aim && { slot: aim.slot, from: pose, dir: aim.dir, range: aimReach(aim.shape) };
+    const wanted = aim && { slot: aim.slot, from: { x: pose.x, z: pose.z }, dir: aim.dir, range: aimReach(aim.shape) };
     this.view.follow(pose, look, this.hold.update(wanted, this.skillShot(), pose, dt), dt);
     vfx.draw(this.camera);
   }
@@ -141,7 +146,7 @@ export class MatchView {
   }
 
   private onEvent(e: SimEvent): void {
-    const view = this.units.get(e.unit);
+    const view = this.units.find((v) => v.unit.id === e.unit);
     if (!view) return;
     view.onEvent(e);
     if (e.type === 'shotHit') {

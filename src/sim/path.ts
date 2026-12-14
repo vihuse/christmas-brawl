@@ -8,10 +8,15 @@ export class PathFinder {
   private readonly cols: number;
   private readonly rows: number;
   private readonly blocked: boolean[];
+  /** For the search, reused: the next tile on the way to the goal, or -1 if not reached yet. */
+  private readonly towards: Int32Array;
+  private readonly queue: Int32Array;
 
   constructor(private readonly map: ArenaMap, private readonly solids: readonly Box[]) {
     this.cols = Math.round((map.halfWidth * 2) / TILE);
     this.rows = Math.round((map.halfDepth * 2) / TILE);
+    this.towards = new Int32Array(this.cols * this.rows);
+    this.queue = new Int32Array(this.cols * this.rows);
     this.blocked = Array.from({ length: this.cols * this.rows }, (_, i) => {
       const p = this.centre(i);
       return solids.some((s) => Math.abs(p.x - s.x) < s.hx && Math.abs(p.z - s.z) < s.hz);
@@ -20,7 +25,8 @@ export class PathFinder {
 
   /** Whether a circle of this radius can go from a to b in a straight line. */
   clear(a: Vec2, b: Vec2, radius: number): boolean {
-    return this.solids.every((s) => sweepMissesBox(a, b, s, radius));
+    for (const s of this.solids) if (!sweepMissesBox(a, b, s, radius)) return false;
+    return true;
   }
 
   /** The point to walk to next on the shortest way from one place to another; `to` itself if it is in the clear. */
@@ -29,24 +35,27 @@ export class PathFinder {
     const start = this.index(from);
     // Searching backwards from the goal leaves, in each tile, the step towards it.
     const goal = this.index(to);
-    const towards = new Map([[goal, goal]]);
-    const queue = [goal];
-    for (const i of queue) {
+    const { towards, queue } = this;
+    towards.fill(-1);
+    towards[goal] = goal;
+    queue[0] = goal;
+    for (let at = 0, end = 1; at < end; at++) {
+      const i = queue[at];
       if (i === start) break;
       for (const [dc, dr] of SIDES) {
         const next = i + dc + dr * this.cols;
-        if (this.blocked[next] || towards.has(next)) continue;
-        towards.set(next, i);
-        queue.push(next);
+        if (this.blocked[next] || towards[next] >= 0) continue;
+        towards[next] = i;
+        queue[end++] = next;
       }
     }
-    if (!towards.has(start)) return to;
+    if (towards[start] < 0) return to;
     // Cut corners: walk to the furthest tile on the way that is in the clear. If
     // none is, the middle of the unit's own tile always gets it loose.
     let tile = start;
     let best = this.centre(start);
     while (tile !== goal) {
-      tile = towards.get(tile)!;
+      tile = towards[tile];
       const p = this.centre(tile);
       if (!this.clear(from, p, radius)) break;
       best = p;

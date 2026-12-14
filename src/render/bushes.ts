@@ -21,6 +21,7 @@ const RUSTLE_SIZE = 0.14;
  * Instead they are drawn twice: first only into the depth buffer, then in
  * colour. The second time only the front-most surface passes the depth test, so
  * every pixel is blended exactly once and the order of the bushes does not matter.
+ * Without a hole nothing is see-through, and the second pass alone is enough.
  */
 export class BushView {
   readonly group = new THREE.Group();
@@ -29,6 +30,9 @@ export class BushView {
     uFade: { value: 0 },
     uRustle: { value: 0 },
   };
+  /** Where the bushes are, for their shadows. */
+  readonly mesh: THREE.InstancedMesh;
+  private readonly depth: THREE.InstancedMesh;
   private inside = false;
   private rustle = 0;
 
@@ -36,11 +40,12 @@ export class BushView {
   constructor(build: (material: THREE.Material) => THREE.InstancedMesh) {
     const depth = build(this.material());
     (depth.material as THREE.Material).colorWrite = false;
-    depth.castShadow = false;
     const color = build(this.material());
     // After the units, so the one in the bush shows through it.
     depth.renderOrder = 1;
     color.renderOrder = 2;
+    this.depth = depth;
+    this.mesh = color;
     this.group.add(depth, color);
   }
 
@@ -51,6 +56,8 @@ export class BushView {
     if (unit) this.uniforms.uCentre.value.set(unit.x, unit.z);
     const { uFade, uRustle } = this.uniforms;
     uFade.value += ((unit ? 1 : 0) - uFade.value) * damp(FADE_RATE, dt);
+    if (!unit && uFade.value < 0.01) uFade.value = 0;
+    this.depth.visible = uFade.value > 0;
     this.rustle = Math.max(0, this.rustle - dt);
     uRustle.value = RUSTLE_SIZE * Math.sin((this.rustle / RUSTLE_TIME) * Math.PI);
   }

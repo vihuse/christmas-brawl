@@ -16,6 +16,8 @@ const OFFSET = new THREE.Vector3(0, Math.sin(TILT), Math.cos(TILT)).multiplyScal
 /** Covers 95% of the way in the shift time. */
 const SHIFT_RATE = 3 / AIM_CAMERA.shiftTime;
 
+const NO_SHIFT: Vec2 = { x: 0, z: 0 };
+
 const { clamp } = THREE.MathUtils;
 
 export class TopDownCamera {
@@ -24,6 +26,7 @@ export class TopDownCamera {
   private readonly base: Vec2 = { x: 0, z: 0 };
   /** Added on top while aiming. */
   private readonly shift: Vec2 = { x: 0, z: 0 };
+  private readonly focus = new THREE.Vector3();
   private shakeLeft = 0;
   private readonly raycaster = new THREE.Raycaster();
   private readonly plane = new THREE.Plane(new THREE.Vector3(0, 1, 0));
@@ -49,12 +52,12 @@ export class TopDownCamera {
     base.x += (x - base.x) * t;
     base.z += (z - base.z) * t;
 
-    const wanted = aim ? this.aimShift(player, aim) : { x: 0, z: 0 };
+    const wanted = aim ? this.aimShift(player, aim) : NO_SHIFT;
     const s = damp(SHIFT_RATE, dt);
     shift.x += (wanted.x - shift.x) * s;
     shift.z += (wanted.z - shift.z) * s;
 
-    const focus = new THREE.Vector3(base.x + shift.x, 0, base.z + shift.z);
+    const focus = this.focus.set(base.x + shift.x, 0, base.z + shift.z);
     this.camera.position.copy(focus).add(OFFSET);
     this.camera.lookAt(focus);
     this.applyShake(dt);

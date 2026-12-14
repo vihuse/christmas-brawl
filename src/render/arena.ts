@@ -1,13 +1,13 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { AssetLibrary } from '../assets/loader';
 import type { ForestKey } from '../assets/manifest';
 import type { Vec2 } from '../sim/collision';
 import { TILE, type ArenaMap } from '../sim/map';
 import { BushView } from './bushes';
+import { buildGround } from './ground';
 
-const FLOOR = 0xe6cfa3;
-const OUTSIDE = 0xa98f6b;
 const WALL_COLOR = 0x4a4860;
 const ROCK_COLOR = 0x8c8f99;
 
@@ -33,6 +33,28 @@ function tileGeometry(lib: AssetLibrary, key: ForestKey, height: number, fill: n
   const mid = box.getCenter(new THREE.Vector3());
   geometry.translate(-mid.x, -box.min.y, -mid.z);
   geometry.scale((TILE * fill) / size.x, height / size.y, (TILE * fill) / size.z);
+  return trimmed(geometry);
+}
+
+/**
+ * Leaves out what the camera can never see, the undersides, and what the plain
+ * colours never use, the texture coordinates. Shares the vertices that are equal.
+ */
+function trimmed(source: THREE.BufferGeometry): THREE.BufferGeometry {
+  source.deleteAttribute('uv');
+  source.clearGroups();
+  const geometry = mergeVertices(source);
+  const { position } = geometry.attributes;
+  const index = geometry.index!;
+  const seen: number[] = [];
+  const triangle = new THREE.Triangle();
+  const normal = new THREE.Vector3();
+  for (let i = 0; i < index.count; i += 3) {
+    const corners = [index.getX(i), index.getX(i + 1), index.getX(i + 2)];
+    triangle.setFromAttributeAndIndices(position, corners[0], corners[1], corners[2]).getNormal(normal);
+    if (normal.y > -0.7) seen.push(...corners);
+  }
+  geometry.setIndex(seen);
   return geometry;
 }
 
@@ -49,11 +71,12 @@ function instanced(geometry: THREE.BufferGeometry, material: THREE.Material, til
     place.updateMatrix();
     mesh.setMatrixAt(i, place.matrix);
   });
-  mesh.castShadow = mesh.receiveShadow = true;
+  // Its own shadow is painted on the ground once, see ground.ts.
+  mesh.receiveShadow = true;
   return mesh;
 }
 
-function buildRocks(lib: AssetLibrary, tiles: readonly Vec2[]): THREE.Object3D[] {
+function buildRocks(lib: AssetLibrary, tiles: readonly Vec2[]): THREE.InstancedMesh[] {
   const keys: ForestKey[] = ['rockA', 'rockB'];
   const stone = new THREE.MeshLambertMaterial({ color: ROCK_COLOR });
   return keys.map((key, k) =>
@@ -62,10 +85,10 @@ function buildRocks(lib: AssetLibrary, tiles: readonly Vec2[]): THREE.Object3D[]
 }
 
 /** Cut dark stone blocks: regular on purpose, so they read as unbreakable. */
-function buildWalls(tiles: readonly Vec2[]): THREE.Object3D {
+function buildWalls(tiles: readonly Vec2[]): THREE.InstancedMesh {
   const block = new RoundedBoxGeometry(TILE * 0.98, WALL_HEIGHT, TILE * 0.98, 1, 0.14);
   block.translate(0, WALL_HEIGHT / 2, 0);
-  const mesh = instanced(block, new THREE.MeshLambertMaterial({ color: 0xffffff }), tiles);
+  const mesh = instanced(trimmed(block), new THREE.MeshLambertMaterial({ color: 0xffffff }), tiles);
   const color = new THREE.Color();
   tiles.forEach((t, i) => {
     const checker = Math.round((t.x + t.z) / TILE) % 2 === 0;
@@ -80,19 +103,12 @@ export class ArenaView {
   private readonly bushes: BushView;
 
   constructor(lib: AssetLibrary, map: ArenaMap) {
-    const plane = (w: number, d: number, color: number, y: number) => {
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshLambertMaterial({ color }));
-      m.rotation.x = -Math.PI / 2;
-      m.position.y = y;
-      m.receiveShadow = true;
-      return m;
-    };
-    this.group.add(plane(160, 160, OUTSIDE, -0.03), plane(map.halfWidth * 2, map.halfDepth * 2, FLOOR, 0));
-    this.group.add(buildWalls(map.walls), ...buildRocks(lib, map.rocks));
+    const blocks = [buildWalls(map.walls), ...buildRocks(lib, map.rocks)];
     const geometry = tileGeometry(lib, 'bush', BUSH_HEIGHT, BUSH_FILL);
     const tiles = map.bushes.flatMap((b) => b.tiles);
     this.bushes = new BushView((material) => instanced(geometry, material, tiles));
-    this.group.add(this.bushes.group);
+    const shadows = [...blocks, this.bushes.mesh].map((places) => ({ geometry: places.geometry, places }));
+    this.group.add(buildGround(map.halfWidth, map.halfDepth, shadows), ...blocks, this.bushes.group);
   }
 
   /** @param hider where the player's unit is, if it is in a bush */

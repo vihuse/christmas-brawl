@@ -18,8 +18,8 @@ import type { UnitDef } from './types';
  *                 (about 15 at most); the console warns if it does not
  *   windup        seconds from the tap to the hit or shot
  *   cooldown      seconds before the next attack can start
- *   ammo.max      shots that can be saved up; leave ammo out for no limit
- *   ammo.rechargeTime  seconds to get one shot back
+ *   ammo.max      shots or swings that can be saved up; leave ammo out for no limit
+ *   ammo.rechargeTime  seconds to get one of them back
  *   speed         (projectile) flight speed, units per second
  *   radius        (projectile) size against units, in units
  *   arc           (melee) full width of the swing, in degrees
@@ -68,7 +68,7 @@ export const CHAMPIONS = {
       cooldown: 0.35,
       animFrom: 0.22,
       animSpeed: 1,
-      ammo: { max: 3, rechargeTime: 1 },
+      ammo: { max: 3, rechargeTime: 1.1 },
     },
     skill: {
       name: 'Stun Arrow',
@@ -103,9 +103,10 @@ export const CHAMPIONS = {
       range: 2.6,
       arc: 120,
       windup: 0.18,
-      cooldown: 0.8,
+      cooldown: 0.35,
       animFrom: 0.16,
       animSpeed: 1.3,
+      ammo: { max: 3, rechargeTime: 0.8 },
     },
     skill: {
       name: 'Shield',
@@ -116,8 +117,8 @@ export const CHAMPIONS = {
       effect: {
         kind: 'self',
         statuses: [
-          { kind: 'shield', time: 3, amount: 0.6 },
-          { kind: 'haste', time: 3, amount: 0.35 },
+          { kind: 'shield', time: 3, amount: 0.45 },
+          { kind: 'haste', time: 1.5, amount: 0.3 },
         ],
       },
     },
