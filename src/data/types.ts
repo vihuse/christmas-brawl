@@ -83,6 +83,8 @@ export type SkillEffect = { kind: 'shot'; shot: Shot } | { kind: 'self'; status:
 
 export interface SkillDef {
   name: string;
+  /** One line for the champion card. */
+  about: string;
   cooldown: number;
   /** Seconds between the release and the effect. */
   windup: number;
@@ -92,6 +94,8 @@ export interface SkillDef {
 
 export interface UnitDef {
   name: string;
+  /** One line for the champion card. */
+  about: string;
   asset: CharacterAsset;
   hp: number;
   speed: number;

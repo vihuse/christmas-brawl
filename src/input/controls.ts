@@ -3,15 +3,14 @@ import type { AimPreview } from '../render/aimIndicator';
 import type { ScreenPoint } from '../render/camera';
 import type { Vec2 } from '../sim/collision';
 import { autoAim } from '../sim/targeting';
-import type { Intent, Unit } from '../sim/unit';
+import { IDLE, type Intent, type Unit } from '../sim/unit';
 import type { World } from '../sim/world';
 import { KeyboardMouse } from './keyboardMouse';
 import type { Release, StickVector } from './stick';
 import { TouchControls, type Slot } from './touch';
 
-/** One frame of player input: the Intent for the sim, the rest only for the screen. */
+/** What the screen shows of the player's input. The sim only gets the Intent. */
 export interface InputFrame {
-  intent: Intent;
   /** Where the camera should lean. Only the mouse uses it; on touch, aiming shifts the camera. */
   look: ScreenPoint;
   aiming: AimPreview | null;
@@ -28,16 +27,21 @@ function toDirection(v: StickVector): Vec2 {
 /** How far a spot skill can be cast; 0 for shapes that start at the unit. */
 const castRange = (shape: AimShape) => (shape.kind === 'circle' ? shape.castRange : 0);
 
-/** Turns touch or keyboard and mouse into the same Intent. The last device used wins. */
+type AimPoint = (cursor: ScreenPoint) => Vec2 | null;
+
+/**
+ * Turns touch or keyboard and mouse into the same Intent. The last device used
+ * wins. Call frame() once per frame and intent() once per sim step: taps and
+ * releases wait until a step takes them, so none gets lost between frames.
+ */
 export class Controls {
   private readonly keys: KeyboardMouse;
   private readonly touch: TouchControls;
-  private readonly shapes: Record<Slot, AimShape | undefined>;
+  private shapes: Record<Slot, AimShape | undefined> | null = null;
   private touchMode = false;
 
   /** @param forceTouch shows the touch sticks on a computer too, usable with the mouse */
-  constructor(surface: HTMLElement, overlay: HTMLElement, champion: UnitDef, forceTouch: boolean) {
-    this.shapes = { attack: basicAim(champion.basic), skill: champion.skill?.aim };
+  constructor(surface: HTMLElement, overlay: HTMLElement, forceTouch: boolean) {
     this.setTouchMode(forceTouch || matchMedia('(pointer: coarse)').matches);
     const onPointer = (e: PointerEvent) => this.setTouchMode(forceTouch || e.pointerType !== 'mouse');
     // Capture, so the sticks are already visible when they handle the first touch.
@@ -45,6 +49,14 @@ export class Controls {
     window.addEventListener('pointermove', onPointer, { capture: true });
     this.keys = new KeyboardMouse(surface);
     this.touch = new TouchControls(overlay, forceTouch);
+    this.play(null);
+  }
+
+  /** Starts listening for a champion, or stops with null: in menus and after death. */
+  play(champion: UnitDef | null): void {
+    this.shapes = champion && { attack: basicAim(champion.basic), skill: champion.skill?.aim };
+    this.keys.reset();
+    this.touch.enabled = champion !== null;
   }
 
   get isTouch(): boolean {
@@ -52,14 +64,41 @@ export class Controls {
   }
 
   /** @param aimPoint world point under a cursor */
-  read(world: World, aimPoint: (cursor: ScreenPoint) => Vec2 | null): InputFrame {
-    const { player } = world;
+  frame(player: Unit, aimPoint: AimPoint): InputFrame {
+    const { shapes } = this;
+    if (!shapes) return { look: CENTRE, aiming: null };
     if (player.def.skill) this.touch.showCooldown(player.skillCooldown, player.def.skill.cooldown);
-    return this.touchMode ? this.readTouch(world) : this.readMouse(player, aimPoint);
+    if (!this.touchMode) {
+      const { aim, reach } = this.mouseAim(player, aimPoint);
+      const shape = shapes.skill;
+      const aiming = this.keys.skillHeld && shape ? { slot: 'skill' as const, shape, dir: aim ?? player.forward, reach } : null;
+      return { look: this.keys.cursor, aiming };
+    }
+    const stick = this.touch.aiming;
+    const shape = stick && shapes[stick.slot];
+    if (!stick || !shape) return { look: CENTRE, aiming: null };
+    const { slot, value } = stick;
+    return { look: CENTRE, aiming: { slot, shape, dir: toDirection(value), reach: Math.hypot(value.x, value.y) } };
   }
 
-  takeRestart(): boolean {
-    return this.keys.takeRestart();
+  intent(world: World, player: Unit, aimPoint: AimPoint): Intent {
+    if (!this.shapes) return IDLE;
+    const { keys, touch } = this;
+    if (!this.touchMode) {
+      return { move: keys.move(), ...this.mouseAim(player, aimPoint), attack: keys.takeAttack(), skill: keys.takeSkill() };
+    }
+    const { moveVector, aiming } = touch;
+    const intent: Intent = {
+      ...IDLE,
+      move: moveVector.x || moveVector.y ? { x: moveVector.x, z: moveVector.y } : keys.move(),
+      aim: aiming ? toDirection(aiming.value) : null,
+    };
+    // One release per step, because an Intent has a single aim. The other waits one step.
+    for (const slot of ['skill', 'attack'] as const) {
+      const release = touch.take(slot);
+      if (release) return { ...intent, [slot]: true, ...this.resolve(release, world, player, this.shapes[slot]) };
+    }
+    return intent;
   }
 
   private setTouchMode(on: boolean): void {
@@ -68,56 +107,24 @@ export class Controls {
     document.body.classList.toggle('touch', on);
   }
 
-  private readMouse(player: Unit, aimPoint: (cursor: ScreenPoint) => Vec2 | null): InputFrame {
-    const { keys } = this;
-    const point = aimPoint(keys.cursor);
+  private mouseAim(player: Unit, aimPoint: AimPoint): Pick<Intent, 'aim' | 'reach'> {
+    const point = aimPoint(this.keys.cursor);
     const dx = (point?.x ?? player.x) - player.x;
     const dz = (point?.z ?? player.z) - player.z;
     const distance = Math.hypot(dx, dz);
-    const aim = distance > 0.1 ? { x: dx / distance, z: dz / distance } : null;
-    const shape = this.shapes.skill;
-    const reach = shape && castRange(shape) ? Math.min(1, distance / castRange(shape)) : 0;
+    const range = this.shapes?.skill ? castRange(this.shapes.skill) : 0;
     return {
-      intent: { move: keys.move(), aim, reach, attack: keys.takeAttack(), skill: keys.takeSkill() },
-      look: keys.cursor,
-      aiming: keys.skillHeld && shape ? { slot: 'skill', shape, dir: aim ?? player.forward, reach } : null,
+      aim: distance > 0.1 ? { x: dx / distance, z: dz / distance } : null,
+      reach: range ? Math.min(1, distance / range) : 0,
     };
-  }
-
-  private readTouch(world: World): InputFrame {
-    const { moveVector, aiming } = this.touch;
-    const keyMove = this.keys.move();
-    const intent: Intent = {
-      move: moveVector.x || moveVector.y ? { x: moveVector.x, z: moveVector.y } : keyMove,
-      aim: aiming ? toDirection(aiming.value) : null,
-      reach: 0,
-      attack: false,
-      skill: false,
-    };
-    const frame: InputFrame = { intent, look: CENTRE, aiming: null };
-    if (aiming) {
-      const { slot, value } = aiming;
-      const shape = this.shapes[slot];
-      if (shape) frame.aiming = { slot, shape, dir: intent.aim!, reach: Math.hypot(value.x, value.y) };
-    }
-    // One release per step, because an Intent has a single aim. The other waits one frame.
-    for (const slot of ['skill', 'attack'] as const) {
-      const release = this.touch.take(slot);
-      if (!release) continue;
-      intent[slot] = true;
-      Object.assign(intent, this.resolve(release, world, slot));
-      break;
-    }
-    return frame;
   }
 
   /** A tap aims at the nearest visible enemy, or straight ahead if there is none. */
-  private resolve(release: Release, world: World, slot: Slot): Pick<Intent, 'aim' | 'reach'> {
+  private resolve(release: Release, world: World, player: Unit, shape?: AimShape): Pick<Intent, 'aim' | 'reach'> {
     if (release.kind === 'aimed') {
       return { aim: toDirection(release.value), reach: Math.hypot(release.value.x, release.value.y) };
     }
-    const target = autoAim(world.player, world.units, world.solids);
-    const shape = this.shapes[slot];
+    const target = autoAim(player, world.units, world.solids);
     const range = shape ? castRange(shape) : 0;
     return { aim: target?.dir ?? null, reach: target && range ? Math.min(1, target.distance / range) : 0 };
   }

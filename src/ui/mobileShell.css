@@ -1,5 +1,6 @@
 .mobile-shell { display: none; }
-body.touch .mobile-shell { display: block; }
+body.touch .mobile-shell { display: block; position: relative; z-index: 2; }
+body:not(.playing) .mobile-shell :is(.leave, .restart) { display: none; }
 
 .mobile-shell button {
   pointer-events: auto;

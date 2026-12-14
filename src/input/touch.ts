@@ -42,6 +42,14 @@ export class TouchControls {
     window.addEventListener('blur', () => this.views.forEach((v) => this.letGo(v)));
   }
 
+  /** Hidden and dead outside a match. */
+  set enabled(on: boolean) {
+    this.root.hidden = !on;
+    this.views.forEach((v) => this.letGo(v));
+    delete this.releases.attack;
+    delete this.releases.skill;
+  }
+
   /** Screen direction to run in, y down, length 0 to 1. */
   get moveVector(): StickVector {
     const { x, y } = this.move.stick.value;
@@ -90,7 +98,7 @@ export class TouchControls {
   }
 
   private onDown(e: PointerEvent): void {
-    if (e.pointerType === 'mouse' && !this.acceptMouse) return;
+    if (this.root.hidden || (e.pointerType === 'mouse' && !this.acceptMouse)) return;
     if (e.target instanceof Element && e.target.closest('button')) return;
     const view = this.pick(e.clientX, e.clientY);
     if (view.stick.active) return;

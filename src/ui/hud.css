@@ -28,8 +28,9 @@
   transform-origin: left;
   transition: transform 0.12s;
 }
-.unit-bar.player .hp > div { background: #5fe07a; }
-.unit-bar.enemy .hp > div { background: #ff5a4d; }
+.unit-bar .hp > div { background: var(--team); }
+.unit-bar.own { width: 76px; margin-left: -38px; }
+.unit-bar.own .hp { border-color: #fff; }
 .unit-bar .ammo {
   display: flex;
   gap: 2px;

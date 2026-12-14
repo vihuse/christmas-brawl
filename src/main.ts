@@ -1,14 +1,17 @@
 // Sets up the renderer and runs the game loop.
-//   /?champion=tank   play as the Tank
+//   /?mode=duos       skip the menu: duel, duos or ffa
+//   /?champion=tank   the same, as the Tank
 //   /?touch           show the touch sticks on a computer, usable with the mouse
 //   /?perf            frame rate, draw calls and triangles
 //   /?assets          asset and animation check scene
 import * as THREE from 'three';
 import { loadAssets } from './assets/loader';
 import { CHAMPIONS, type ChampionKey } from './data/champions';
+import { MODES, type ModeKey } from './data/modes';
 import { startAssetCheck } from './debug/assetCheck';
 import { Game } from './game';
 import { QUALITY } from './render/config';
+import { takePortraits } from './render/portraits';
 import { MobileShell } from './ui/mobileShell';
 import { PerfOverlay } from './ui/perf';
 
@@ -18,7 +21,6 @@ const params = new URLSearchParams(location.search);
 const quality = matchMedia('(pointer: coarse)').matches ? QUALITY.phone : QUALITY.desktop;
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, quality.maxPixelRatio));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 app.appendChild(renderer.domElement);
@@ -43,17 +45,26 @@ const setStatus = (html: string) => {
   status.hidden = html === '';
 };
 
+/** A URL option that names an entry of `options`. */
+function choice<T extends string>(name: string, options: Record<T, unknown>): T | undefined {
+  const value = params.get(name) ?? '';
+  return Object.hasOwn(options, value) ? (value as T) : undefined;
+}
+
 async function start() {
   const lib = await loadAssets((d, t) => setStatus(`Loading assets: ${d}/${t}`));
-  const wanted = params.get('champion') ?? '';
-  const champion = Object.hasOwn(CHAMPIONS, wanted) ? (wanted as ChampionKey) : 'archer';
   let view: { camera: THREE.PerspectiveCamera; update: (dt: number) => void };
   let shell: MobileShell | undefined;
   if (params.has('assets')) {
     view = startAssetCheck(lib, scene, setStatus);
   } else {
-    const game = new Game(lib, scene, renderer.domElement, overlay, champion, params.has('touch'), setStatus);
-    shell = new MobileShell(overlay, () => game.restart());
+    const portraits = takePortraits(renderer, lib);
+    const game = new Game(lib, scene, renderer.domElement, overlay, portraits, params.has('touch'), setStatus);
+    const mode = choice<ModeKey>('mode', MODES);
+    const champion = choice<ChampionKey>('champion', CHAMPIONS);
+    if (mode || champion) game.start(mode ?? 'duel', champion ?? 'archer');
+    else game.menu();
+    shell = new MobileShell(overlay, () => game.menu(), () => game.rematch());
     view = game;
   }
   const perf = params.has('perf') ? new PerfOverlay(overlay, renderer) : undefined;
@@ -61,6 +72,7 @@ async function start() {
   const resize = () => {
     view.camera.aspect = window.innerWidth / window.innerHeight;
     view.camera.updateProjectionMatrix();
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, quality.maxPixelRatio));
     renderer.setSize(window.innerWidth, window.innerHeight);
   };
   resize();
@@ -73,8 +85,8 @@ async function start() {
   renderer.setAnimationLoop((t) => {
     timer.update(t);
     if (shell?.blocking) return;
-    // Cap the step, so a background tab does not teleport units on return.
-    view.update(Math.min(timer.getDelta(), 0.05));
+    // Below 10 fps, and after coming back to the tab, the game slows down instead of jumping.
+    view.update(Math.min(timer.getDelta(), 0.1));
     renderer.render(scene, view.camera);
     perf?.update();
   });

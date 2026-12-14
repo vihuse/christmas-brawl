@@ -5,7 +5,9 @@ import type { Unit } from '../sim/unit';
 import { ParticlePool } from './particles';
 
 const color = (hex: number) => new THREE.Color(hex);
-const GLOW_BLUE = color(0x1e9bff);
+/** Glow of a heavy shot: yours or an enemy's. */
+const GLOW = { friend: color(0x1e9bff), enemy: color(0xff3a1c) };
+export type Side = keyof typeof GLOW;
 const CORE = color(0xffffff);
 const SPARK = color(0x2fa8ff);
 const STAR = color(0xffc21a);
@@ -90,15 +92,15 @@ export class Vfx {
   }
 
   /** One puff of a heavy shot's trail. */
-  trail(x: number, y: number, z: number): void {
+  trail(x: number, y: number, z: number, side: Side): void {
     const wobble = () => (Math.random() - 0.5) * 0.25;
-    this.glow.add({ x: x + wobble(), y: y + wobble(), z: z + wobble(), size: 2, color: GLOW_BLUE, life: 0.45 });
+    this.glow.add({ x: x + wobble(), y: y + wobble(), z: z + wobble(), size: 2, color: GLOW[side], life: 0.45 });
   }
 
   /** The light around a heavy shot itself. */
-  heavyGlow(x: number, y: number, z: number): void {
+  heavyGlow(x: number, y: number, z: number, side: Side): void {
     const pulse = 1 + Math.sin(this.time * 30) * 0.08;
-    this.glow.add({ x, y, z, size: 3.4 * pulse, color: GLOW_BLUE });
+    this.glow.add({ x, y, z, size: 3.4 * pulse, color: GLOW[side] });
     this.glow.add({ x, y, z, size: 1.7 * pulse, color: CORE });
   }
 
@@ -124,15 +126,15 @@ export class Vfx {
   }
 
   /** What a unit's statuses look like this frame. The shield bubble is in UnitView. */
-  status(unit: Unit): void {
+  status(unit: Unit, at: Vec2): void {
     const height = 2.5 * unit.def.scale;
     if (unit.status.has('stun')) {
       for (let i = 0; i < 3; i++) {
         const a = this.time * 5 + (i / 3) * Math.PI * 2;
-        const at = { x: unit.x + Math.cos(a) * 0.7, y: height, z: unit.z + Math.sin(a) * 0.7, spin: this.time * 3 };
+        const star = { x: at.x + Math.cos(a) * 0.7, y: height, z: at.z + Math.sin(a) * 0.7, spin: this.time * 3 };
         // A darker, bigger star behind makes an outline that reads on the sand.
-        this.stars.add({ ...at, size: 0.78, color: STAR_EDGE });
-        this.stars.add({ ...at, size: 0.55, color: STAR });
+        this.stars.add({ ...star, size: 0.78, color: STAR_EDGE });
+        this.stars.add({ ...star, size: 0.55, color: STAR });
       }
     }
     if (!this.puffNow) return;
@@ -140,7 +142,7 @@ export class Vfx {
       const puff = PUFFS[kind];
       if (!puff) continue;
       const side = () => (Math.random() - 0.5) * 1.2;
-      this.glow.add({ x: unit.x + side(), y: 0.6, z: unit.z + side(), vy: 1.8, size: 0.8, color: puff, life: 0.7 });
+      this.glow.add({ x: at.x + side(), y: 0.6, z: at.z + side(), vy: 1.8, size: 0.8, color: puff, life: 0.7 });
     }
   }
 }

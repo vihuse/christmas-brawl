@@ -39,9 +39,12 @@ get in its way. The current milestones are in `CLAUDE.md`.
 - Auto-aim is resolved to a direction before it enters the Intent.
 - Models are only named in `src/assets/manifest.ts`, so art can be swapped there.
 
+- Teams are numbers and spawns belong to teams, so new modes are only data.
+- The sim runs in fixed steps of 1/30 s and uses seeded random numbers: the same seed and
+  Intents give the same match. The client interpolates between steps.
+- `Match` takes any number of people in any team and fills the rest with bots.
+
 ### Known gaps to close before multiplayer
-- Teams are `player` and `enemy`, and a World has exactly one `player`.
-  The modes above need numbered teams and several players.
-- Maps have one `P` and some `E` spawns. Team modes need spawns per team.
-- The time step follows the screen's frame rate. A server needs a fixed step,
-  with the client interpolating between states.
+- The client runs the sim itself. Online it has to show states from a server, and hide
+  the delay of its own movement.
+- A server must not send the position of enemies that a team cannot see.

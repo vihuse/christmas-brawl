@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { Vec2 } from '../sim/collision';
 import { damp } from '../sim/movement';
+import type { CameraAim } from './aimHold';
 import { AIM_CAMERA, CAMERA, SHAKE } from './config';
 import { frameAim, halfWidthAt } from './framing';
 
@@ -8,13 +9,6 @@ import { frameAim, halfWidthAt } from './framing';
 export interface ScreenPoint {
   x: number;
   y: number;
-}
-
-/** The attack or skill being aimed. */
-export interface CameraAim {
-  slot: 'attack' | 'skill';
-  dir: Vec2;
-  range: number;
 }
 
 const TILT = THREE.MathUtils.degToRad(CAMERA.tiltDeg);
@@ -35,12 +29,9 @@ export class TopDownCamera {
   private readonly plane = new THREE.Plane(new THREE.Vector3(0, 1, 0));
 
   constructor(
-    start: Vec2,
     private readonly halfWidth: number,
     private readonly halfDepth: number,
-  ) {
-    this.follow(start, { x: 0, y: 0 }, null, Infinity);
-  }
+  ) {}
 
   /** @param look cursor position; stays at the centre on touch screens */
   follow(player: Vec2, look: ScreenPoint, aim: CameraAim | null, dt: number): void {
@@ -82,15 +73,15 @@ export class TopDownCamera {
   }
 
   /** How far to move so the end of the range is on screen. */
-  private aimShift(player: Vec2, { slot, dir, range }: CameraAim): Vec2 {
+  private aimShift(player: Vec2, { slot, from, dir, range }: CameraAim): Vec2 {
     const { base } = this;
     const reach = range + AIM_CAMERA.margin;
     // Nothing can be hit outside the arena, so there is no need to show it.
     const target = {
-      x: clamp(player.x + dir.x * reach, -this.halfWidth, this.halfWidth),
-      z: clamp(player.z + dir.z * reach, -this.halfDepth, this.halfDepth),
+      x: clamp(from.x + dir.x * reach, -this.halfWidth, this.halfWidth),
+      z: clamp(from.z + dir.z * reach, -this.halfDepth, this.halfDepth),
     };
-    const share = Math.hypot(target.x - player.x, target.z - player.z) / reach;
+    const share = Math.hypot(target.x - from.x, target.z - from.z) / reach;
     const lean = AIM_CAMERA.lean[slot] * share;
     const start = { x: base.x + dir.x * lean, z: base.z + dir.z * lean };
     const focus = frameAim(start, player, target, this.camera.aspect);

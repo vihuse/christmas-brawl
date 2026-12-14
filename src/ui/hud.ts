@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { ShownUnit } from '../render/matchView';
 import type { Unit } from '../sim/unit';
 import './hud.css';
 
@@ -13,26 +14,26 @@ interface Bar {
   ammo: HTMLElement[];
 }
 
-/** HP bar over every living unit, plus ammo pips for the player. */
+/** HP bar in the team colour over every unit in sight, plus ammo pips for the player. */
 export class Hud {
   private readonly bars = new Map<Unit, Bar>();
   private readonly point = new THREE.Vector3();
 
   constructor(private readonly parent: HTMLElement) {}
 
-  update(units: readonly Unit[], camera: THREE.Camera): void {
+  update(shown: readonly ShownUnit[], camera: THREE.Camera): void {
     for (const [unit, bar] of this.bars) {
-      if (unit.alive && units.includes(unit)) continue;
+      if (shown.some((s) => s.unit === unit)) continue;
       bar.el.remove();
       this.bars.delete(unit);
     }
-    for (const unit of units) {
-      if (!unit.alive) continue;
-      const bar = this.bars.get(unit) ?? this.create(unit);
-      this.point.set(unit.x, BAR_HEIGHT * unit.def.scale, unit.z).project(camera);
+    for (const view of shown) {
+      const { unit, at, own } = view;
+      const bar = this.bars.get(unit) ?? this.create(view);
+      this.point.set(at.x, BAR_HEIGHT * unit.def.scale, at.z).project(camera);
       const x = ((this.point.x + 1) / 2) * window.innerWidth;
       let y = ((1 - this.point.y) / 2) * window.innerHeight;
-      if (unit.team === 'player') y = Math.max(y, MIN_TOP);
+      if (own) y = Math.max(y, MIN_TOP);
       bar.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translateY(-100%)`;
       bar.hp.style.transform = `scaleX(${unit.hp / unit.def.hp})`;
       bar.ammo.forEach((pip, i) => {
@@ -43,10 +44,11 @@ export class Hud {
     }
   }
 
-  private create(unit: Unit): Bar {
-    const pips = unit.team === 'player' ? (unit.def.basic.ammo?.max ?? 0) : 0;
+  private create({ unit, color, own }: ShownUnit): Bar {
+    const pips = own ? (unit.def.basic.ammo?.max ?? 0) : 0;
     const el = document.createElement('div');
-    el.className = `unit-bar ${unit.team}`;
+    el.className = own ? 'unit-bar own' : 'unit-bar';
+    el.style.setProperty('--team', `#${new THREE.Color(color).getHexString()}`);
     el.innerHTML =
       '<div class="hp"><div></div></div>' +
       (pips ? `<div class="ammo">${'<div><div></div></div>'.repeat(pips)}</div>` : '');

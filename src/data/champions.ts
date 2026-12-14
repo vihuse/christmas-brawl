@@ -7,6 +7,7 @@ const HEAVY_ARROW_RANGE = 15;
 export const CHAMPIONS = {
   archer: {
     name: 'Archer',
+    about: 'Shoots from far away. Keep your distance.',
     asset: CHARACTERS.archer,
     hp: 100,
     speed: 6,
@@ -26,6 +27,7 @@ export const CHAMPIONS = {
     },
     skill: {
       name: 'Heavy Arrow',
+      about: 'Goes through enemies and stuns them.',
       cooldown: 8,
       windup: 0.35,
       aim: { kind: 'line', length: HEAVY_ARROW_RANGE, width: 1.4 },
@@ -45,6 +47,7 @@ export const CHAMPIONS = {
   },
   tank: {
     name: 'Tank',
+    about: 'Tough, with a wide sword swing. Get close.',
     asset: CHARACTERS.tank,
     hp: 220,
     speed: 4.6,
@@ -62,6 +65,7 @@ export const CHAMPIONS = {
     },
     skill: {
       name: 'Bulwark',
+      about: 'A shield that blocks most damage for 3\u00a0s.',
       cooldown: 10,
       windup: 0,
       aim: { kind: 'self', radius: 1.7 },

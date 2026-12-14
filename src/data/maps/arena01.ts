@@ -1,11 +1,11 @@
 // One character per tile. Every row must have the same length.
 //   X wall (solid, indestructible; the whole border must be X)
 //   # rock (solid, will be destructible)   B bush (walkable, hides units)   . floor
-//   P player spawn (exactly one)   E enemy spawn (one or more)
+//   1 to 9 spawn tile of that team, one per member. Teams 1 and 2 are required.
 export const arena01 = `
 XXXXXXXXXXXXXXXXXXXXXXX
 X.....................X
-X......E.......E......X
+X.3..3...........2..2.X
 X.....................X
 X...##....BBB....##...X
 X...#.....BBB.....#...X
@@ -20,7 +20,7 @@ X.....................X
 X...#.....BBB.....#...X
 X...##....BBB....##...X
 X.....................X
-X..........P..........X
+X.1..1...........4..4.X
 X.....................X
 XXXXXXXXXXXXXXXXXXXXXXX
 `;

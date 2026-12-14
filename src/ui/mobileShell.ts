@@ -1,17 +1,19 @@
 import './mobileShell.css';
 
 /**
- * Phone extras around the game: restart and fullscreen buttons, and a prompt to
- * turn the phone. All of it is hidden unless the body has the 'touch' class.
+ * Phone extras around the game: buttons in the corner and a prompt to turn the
+ * phone. All of it is hidden unless the body has the 'touch' class. Leave and
+ * restart also need 'playing'.
  */
 export class MobileShell {
   private readonly portrait = matchMedia('(orientation: portrait)');
 
-  constructor(overlay: HTMLElement, onRestart: () => void) {
+  constructor(overlay: HTMLElement, onLeave: () => void, onRestart: () => void) {
     const el = document.createElement('div');
     el.className = 'mobile-shell';
     el.innerHTML = `
       <div class="corner">
+        <button class="leave" aria-label="Back to the menu">✕</button>
         <button class="restart" aria-label="Restart">↻</button>
         <button class="fullscreen" aria-label="Fullscreen">⛶</button>
       </div>
@@ -21,6 +23,7 @@ export class MobileShell {
         <button class="fullscreen">Play fullscreen</button>
       </div>`;
     overlay.append(el);
+    el.querySelector('.leave')!.addEventListener('click', onLeave);
     el.querySelector('.restart')!.addEventListener('click', onRestart);
 
     // iPhones may not allow fullscreen for web pages; there, "Add to Home Screen" does the same.

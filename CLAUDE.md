@@ -6,8 +6,9 @@
 - **M2.5 done** (`a941593`): ASCII maps, box collisions, only rocks and bushes.
 - **M3 done** (`3476310`): mouse aim, basic attacks, projectiles, HP, death, restart.
 - **M3.5 done** (`c422195`): touch controls, sim split from rendering, wider camera, sand look, indestructible walls.
-- **M4 done**: status system, Heavy Arrow, Bulwark, camera that shows the whole range while aiming.
-- **Next: M5.** Do not start it until the user says so.
+- **M4 done** (`056f5db`): status system, Heavy Arrow, Bulwark, camera that shows the whole range while aiming.
+- **M5 done**: numbered teams, fixed sim step, bots, three modes, menus, bush hiding.
+- **Next: M6.** Do not start it until the user says so.
 - History and reasons per milestone: [docs/progress.md](docs/progress.md). Add an entry at each milestone.
 
 **The target is mobile, landscape.** Design for touch first; keyboard and mouse are
@@ -15,25 +16,31 @@ for development. Long-term vision, not to build yet but not to design against
 either: [docs/roadmap.md](docs/roadmap.md).
 
 ### Architecture rule
-- `src/sim` is the game: `World.step(intents, dt)` updates the state and returns events.
+- `src/sim` is the game: `World.step(intents)` advances it by `STEP` (1/30 s, always) and returns events.
   It never imports three.js, the DOM, rendering or input; `world.test.ts` checks this.
+- `src/sim/match.ts` sets up one match: people in their teams, bots in the rest. Same seed and
+  Intents, same match. No `Math.random` in the sim; use `random.ts`.
+- `FixedClock` turns frames into steps. `render/pose.ts` draws the way between the last two
+  steps, so views use `UnitView.pose`, not `unit.x`.
 - `src/render` and `src/ui` only read the world and its events. No game logic there.
 - `src/input` turns devices into an `Intent`. `src/game.ts` connects the parts;
   `src/main.ts` sets up the renderer and the loop.
 
 ### Map and arena
 - Maps are ASCII grids in `src/data/maps/`, one character per tile:
-  `X` wall, `#` rock, `B` bush, `.` floor, `P` player spawn, `E` enemy spawn.
+  `X` wall, `#` rock, `B` bush, `.` floor, `1` to `9` spawn of that team, one tile per member.
   `src/sim/map.ts` parses them and reports the row of any mistake. The border must be all `X`.
 - A tile is 2 x 2 units. `arena01` is 23 x 20 tiles, 6 bush patches, mirror symmetry on both axes.
 - WALL: regular dark purple blocks, indestructible. ROCK: grey boulders with HP in
   `World.rocks`; nothing damages them yet. Both block movement, projectiles and swings.
 - `World.solids` merges walls and rocks into few boxes. Rebuild it when a rock breaks.
-- BUSH: walkable, green, waist-high. The player's patch goes see-through and squashes
-  once on entering; no other movement, because sway hid projectiles. Units inside are
-  see-through and darker.
-- Bushes already hide units from auto-aim (`src/sim/targeting.ts`), but enemies in them
-  are still drawn (M5).
+- BUSH: walkable, green, waist-high. Fades about 2 tiles around the player's unit and
+  squashes once on entering; no other movement, because sway hid projectiles.
+  `src/render/bushes.ts` draws them in two passes (depth, then colour), so overlaps do not
+  add up. Units in them stay opaque, with a soft pale edge (`unitMaterial.ts`).
+- `canSee` in `src/sim/targeting.ts` is the only visibility rule: a bush hides a unit from
+  other teams unless one of them is within 2.5 units or it attacked in the last second.
+  Drawing, auto-aim and bots all use it. A team shares what it sees.
 - The floor is light sand. Player bolts and aim shapes are blue, enemy bolts red;
   pale colours disappear on the sand.
 
@@ -46,7 +53,8 @@ either: [docs/roadmap.md](docs/roadmap.md).
   `src/render/aimIndicator.ts`. Basic attacks derive theirs.
 - An attack keeps the direction it started with, and one asked for up to 0.25 s too early still happens.
 - The mouse aims on a plane at weapon height, so shots go to what is under the cursor.
-- URL options: `?champion=tank`, `?touch` (sticks on a computer), `?perf`, `?assets`.
+- R restarts, Esc goes to the menu.
+- URL options: `?mode=duel|duos|ffa` and `?champion=tank` skip the menu, `?touch` (sticks on a computer), `?perf`, `?assets`.
 
 ### Camera and performance
 - All camera, shake and quality values are in `src/render/config.ts`.
@@ -54,21 +62,32 @@ either: [docs/roadmap.md](docs/roadmap.md).
   out). The maths is in `src/render/framing.ts`. Every range in `champions.ts` must fit on a
   20:9 phone: the console warns and a test fails if not. The limit is about 15 units.
 - Phones: pixel ratio capped at 1.75 and a 1024 shadow map. Computers: 2 and 2048.
-- Walls, rocks and bushes are instanced, materials are Lambert. About 65 to 100 draw
-  calls and 100k triangles.
+- After an aimed skill shot the shift holds until the shot is gone, 1 s at most (`aimHold.ts`).
+- Walls, rocks and bushes are instanced, materials are Lambert. About 60 to 100 draw
+  calls and 110k to 145k triangles.
 - All shaders compile while loading. Do not toggle a material's `transparent` during play:
   it compiles a new shader and stutters.
-- Frame step is capped at 0.05 s, so below 20 fps the game slows down instead of skipping.
+- Do not dispose unit materials between matches: that drops the shader and stutters too.
+- Frame time is capped at 0.1 s, so below 10 fps the game slows down instead of skipping.
 - The match waits while the turn-your-phone prompt shows.
 
 ### Combat
-- Stats are data in `src/data/champions.ts` and `src/data/enemies.ts`.
-- Enemies stand still as practice targets until M5.
+- Stats are data in `src/data/champions.ts`.
+- Teams are numbers. `teamColors.ts` gives colours as the viewer sees them: own team blue,
+  each other team its own warm colour. Enemy shots are red.
+- Modes are lists of team sizes in `src/data/modes.ts`. The last team standing wins;
+  `World.places` has the order.
 - Attacks have a windup, then land. Units face the aim while attacking or standing,
   and their running direction otherwise.
 - Projectiles sweep their whole path each step, so they cannot skip through walls.
 - `src/render/animator.ts` splits clips into upper and lower body, so units attack
   while running. Attack clips turn the hips, so that turn is moved to the spine.
+
+### Bots
+- `src/sim/bot.ts` returns an Intent per step from what its team can see. No other access.
+- They play champions, not skeletons. Shot skills: when a target is in range and in the
+  clear. Self skills: after taking damage. Skill level is data in `src/data/bots.ts`.
+- `src/sim/path.ts` finds the way around rocks. A test checks that bot matches always end.
 
 ### Statuses and skills
 - `src/sim/status.ts` holds the statuses of one unit. Values are data (`StatusEffect`); the
@@ -129,8 +148,8 @@ propose the closest substitute.
 - Controls, touch first: floating move stick (left), attack and skill sticks (right)
   with tap to auto-aim and drag to aim. For development: WASD/arrows, mouse aim,
   left click = attack, right click or E = skill, R = restart.
-- Match: player vs 2 skeleton bots. Win/lose screen + restart.
-- Champion select screen before the match.
+- Match: 1v1, 2v2 or free-for-all of 4, bots in every empty place.
+- Flow: mode, champion, match, result, then rematch or back.
 
 ## Champions (data-driven: src/data/champions.ts)
 Stats and skills are data (hp, speed, radius, model, tint, scale, basic, skill)
@@ -154,9 +173,9 @@ damage), poison (DoT), shield (damage reduction), frenzy (attack + move speed),
 slow, heal. Each status has a visual hook.
 
 ## Bots
-Skeleton Warrior (melee) and skeleton archer (Skeleton_Rogue + crossbow).
-State machine: idle → chase when the player is visible → attack in range →
-kite/retreat under 30% HP (archer). They respect bushes, cover and statuses.
+They play the champions, skills included, through the same Intents as a person.
+Search the bushes → chase a visible enemy → attack in range → keep more distance
+under 30% HP (archer). They respect bushes, cover and statuses.
 
 ## Visual style
 - Toon shading (MeshToonMaterial or a cel shader) + inverted-hull outlines.
@@ -169,7 +188,7 @@ kite/retreat under 30% HP (archer). They respect bushes, cover and statuses.
   pool projectiles and particles, share materials.
 
 ## Code structure
-src/ main.ts, game.ts · sim/ (rules: world, unit, combat, collision, map, targeting, status, skills; later ai) ·
+src/ main.ts, game.ts · sim/ (rules: world, match, bot, unit, combat, collision, map, path, targeting, status, skills) ·
 render/ (three.js views, camera, framing, config, vfx) · input/ (touch, keyboard, controls) ·
 ui/ (HTML/CSS overlay) · assets/ · data/ · debug/
 
@@ -180,7 +199,7 @@ ui/ (HTML/CSS overlay) · assets/ · data/ · debug/
 - M3 basic attacks, projectiles, collisions, HP, death — DONE
 - M3.5 mobile controls, sim/render split, camera, look, walls — DONE
 - M4 status system + both skills, aimed with the skill stick's indicators + VFX hooks — DONE
-- M5 bots + bush hiding + match flow + select screen (touch-friendly)
+- M5 bots + bush hiding + numbered teams + fixed step + modes and screens — DONE
 - M6 polish: toon shading, outlines, hit feedback + mobile perf + deploy the vs-bots version to Netlify
 - M7+ multiplayer, later, from docs/roadmap.md
 ## Working rules

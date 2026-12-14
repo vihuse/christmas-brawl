@@ -9,6 +9,8 @@ export const SHOT_CORE = 0.2;
 
 export interface Projectile {
   id: number;
+  /** Unit id of the shooter. */
+  owner: number;
   team: Team;
   shot: Shot;
   x: number;
@@ -32,6 +34,7 @@ export class Projectiles {
   fire(from: Unit, shot: Shot, dir: Vec2, solids: readonly Box[], units: readonly Unit[], onHit: OnHit): void {
     const p: Projectile = {
       id: this.nextId++,
+      owner: from.id,
       team: from.team,
       shot,
       x: from.x,

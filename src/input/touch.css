@@ -1,5 +1,5 @@
 .touch-controls { display: none; }
-body.touch .touch-controls { display: block; }
+body.touch .touch-controls:not([hidden]) { display: block; }
 
 /* Sizes are the visible circles; all are above the 64 px minimum for thumbs. */
 .stick {

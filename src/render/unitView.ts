@@ -5,7 +5,9 @@ import { damp } from '../sim/movement';
 import { CORPSE_TIME, type Unit } from '../sim/unit';
 import type { SimEvent } from '../sim/world';
 import { Animator } from './animator';
+import { SmoothPose, type Pose } from './pose';
 import { ShieldBubble } from './shieldBubble';
+import { unitMaterial } from './unitMaterial';
 
 /** Ground speed at which the run clip plays at normal speed without foot sliding. */
 const RUN_CLIP_SPEED = 5.5;
@@ -15,29 +17,36 @@ const ATTACK_POSE_TIME = 0.6;
 const STUNNED_IDLE_SPEED = 0.25;
 /** Bodies sink into the floor at the end of their time. */
 const SINK_TIME = 0.8;
+const HIDE_RATE = 12;
 
-/** Look of a unit inside a bush: see-through and darker green. */
-const HIDDEN_OPACITY = 0.6;
-const HIDDEN_TINT = new THREE.Color(0.5, 0.68, 0.5);
-const WHITE = new THREE.Color(1, 1, 1);
-const FADE_RATE = 12;
+/** Team ring on the ground. The player's own unit also gets a filled disc. */
+const RING = new THREE.RingGeometry(0.8, 0.98, 36).rotateX(-Math.PI / 2);
+const DISC = new THREE.CircleGeometry(0.8, 36).rotateX(-Math.PI / 2);
+const RING_HEIGHT = 0.04;
 
 /** Draws one unit. Only reads the unit, never changes it. */
 export class UnitView {
   private readonly inst: CharacterInstance;
   private readonly animator: Animator;
   private readonly bubble = new ShieldBubble();
-  private readonly materials: { material: THREE.MeshLambertMaterial; color: THREE.Color }[] = [];
-  /** 0 in the open, 1 fully blended into a bush. */
-  private hidden = 0;
+  private readonly smooth: SmoothPose;
+  /** 0 in the open, 1 in a bush. Shared with the materials. */
+  private readonly hidden = { value: 0 };
+  private readonly ring = new THREE.Group();
+  /** Where the unit is on screen. The sim's position is up to one step ahead. */
+  pose: Pose;
 
-  constructor(lib: AssetLibrary, readonly unit: Unit) {
+  /** @param own whether this is the player's unit */
+  constructor(lib: AssetLibrary, readonly unit: Unit, teamColor: number, own: boolean) {
     this.inst = instantiateCharacter(lib, unit.def.asset);
     this.animator = new Animator(lib, this.inst);
+    this.smooth = new SmoothPose(unit);
+    this.pose = this.smooth.at(1);
     this.root.scale.setScalar(unit.def.scale);
     this.ownMaterials();
-    this.root.add(this.bubble.mesh);
-    this.update(0);
+    this.buildRing(teamColor, own);
+    this.root.add(this.bubble.mesh, this.ring);
+    this.update(0, 1, true);
   }
 
   get root(): THREE.Object3D {
@@ -60,12 +69,24 @@ export class UnitView {
     }
   }
 
-  update(dt: number): void {
+  /** Call after every sim step. */
+  step(): void {
+    this.smooth.step(this.unit);
+  }
+
+  /**
+   * @param alpha how far the screen is between the last two sim steps
+   * @param seen false for enemies that the player's team cannot see
+   */
+  update(dt: number, alpha: number, seen: boolean): void {
     const { unit } = this;
     const { asset, speed, scale } = unit.def;
+    this.pose = this.smooth.at(alpha);
     const sunk = Math.max(0, unit.deadTime - (CORPSE_TIME - SINK_TIME)) / SINK_TIME;
-    this.root.position.set(unit.x, -sunk * scale, unit.z);
-    this.root.rotation.y = unit.facing;
+    this.root.position.set(this.pose.x, -sunk * scale, this.pose.z);
+    this.root.rotation.y = this.pose.facing;
+    this.root.visible = seen;
+    this.ring.visible = unit.alive;
     if (unit.alive) {
       const shielded = unit.status.has('shield');
       const pose = shielded && asset.skill === 'block' ? COMBAT.block[0].clip : undefined;
@@ -74,51 +95,42 @@ export class UnitView {
     }
     this.animator.update(dt);
     this.bubble.update(unit.alive ? unit.status.left('shield') : 0, dt);
-    this.blend(unit.bush && unit.alive ? 1 : 0, dt);
+    this.hidden.value += ((unit.bush && unit.alive ? 1 : 0) - this.hidden.value) * damp(HIDE_RATE, dt);
   }
 
-  /** Frees the GPU data only this unit uses. */
+  /**
+   * Frees the GPU data only this unit uses. Its materials have none, and disposing
+   * the last one would drop the shader, which then stutters in the next match.
+   */
   dispose(): void {
     this.inst.mixer.stopAllAction();
     this.inst.mixer.uncacheRoot(this.root);
     this.root.removeFromParent();
-    this.materials.forEach((m) => m.material.dispose());
     this.root.traverse((o) => {
       if ((o as THREE.SkinnedMesh).isSkinnedMesh) (o as THREE.SkinnedMesh).skeleton.dispose();
     });
   }
 
-  /** Own copies, so one unit can fade alone. Lambert is much cheaper on phones than the originals. */
   private ownMaterials(): void {
-    const copies = new Map<THREE.Material, THREE.MeshLambertMaterial>();
+    const copies = new Map<THREE.Material, THREE.Material>();
     this.root.traverse((o) => {
       const mesh = o as THREE.Mesh;
       if (!mesh.isMesh) return;
       const source = mesh.material as THREE.MeshStandardMaterial;
-      let copy = copies.get(source);
-      if (!copy) {
-        // Always 'transparent': switching it later would compile a new shader mid-match.
-        copy = new THREE.MeshLambertMaterial({
-          map: source.map,
-          color: source.color,
-          side: source.side,
-          transparent: true,
-        });
-        copies.set(source, copy);
-        this.materials.push({ material: copy, color: source.color.clone() });
-      }
+      const copy = copies.get(source) ?? unitMaterial(source, this.hidden);
+      copies.set(source, copy);
       mesh.material = copy;
     });
   }
 
-  private blend(target: number, dt: number): void {
-    if (this.hidden === target) return;
-    this.hidden += (target - this.hidden) * damp(FADE_RATE, dt);
-    if (Math.abs(target - this.hidden) < 0.01) this.hidden = target;
-    const tint = WHITE.clone().lerp(HIDDEN_TINT, this.hidden);
-    for (const { material, color } of this.materials) {
-      material.opacity = 1 + (HIDDEN_OPACITY - 1) * this.hidden;
-      material.color.copy(color).multiply(tint);
-    }
+  private buildRing(color: number, own: boolean): void {
+    const flat = { color, transparent: true, depthWrite: false };
+    const add = (geometry: THREE.BufferGeometry, opacity: number) => {
+      const material = new THREE.MeshBasicMaterial({ ...flat, opacity });
+      this.ring.add(new THREE.Mesh(geometry, material));
+    };
+    add(RING, 0.95);
+    if (own) add(DISC, 0.35);
+    this.ring.position.y = RING_HEIGHT;
   }
 }

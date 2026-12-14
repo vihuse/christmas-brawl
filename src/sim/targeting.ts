@@ -1,13 +1,18 @@
 import { segmentHitsBox, type Box, type Vec2 } from './collision';
-import type { Unit } from './unit';
+import type { Team, Unit } from './unit';
 
-/** A unit in a bush is seen only from this close. */
+/** A unit in a bush is seen from this close. */
 export const REVEAL_DISTANCE = 2.5;
 /** Auto-aim ignores enemies further away than this; they are off screen. */
 const AUTO_AIM_RANGE = 18;
 
-export function canSee(viewer: Unit, target: Unit): boolean {
-  return !target.bush || Math.hypot(target.x - viewer.x, target.z - viewer.z) <= REVEAL_DISTANCE;
+/**
+ * Whether a team sees a unit. Bushes hide it, unless it attacked a moment ago or
+ * someone of that team is close. Drawing, auto-aim and bots all use this rule.
+ */
+export function canSee(team: Team, target: Unit, units: readonly Unit[]): boolean {
+  if (target.team === team || !target.bush || !target.alive || target.revealed > 0) return true;
+  return units.some((u) => u.team === team && u.alive && Math.hypot(target.x - u.x, target.z - u.z) <= REVEAL_DISTANCE);
 }
 
 export interface AutoAimTarget {
@@ -23,7 +28,7 @@ export function autoAim(from: Unit, units: readonly Unit[], solids: readonly Box
   let best: AutoAimTarget | null = null;
   let bestScore = Infinity;
   for (const u of units) {
-    if (u.team === from.team || !u.alive || !canSee(from, u)) continue;
+    if (u.team === from.team || !u.alive || !canSee(from.team, u, units)) continue;
     const dx = u.x - from.x;
     const dz = u.z - from.z;
     const dist = Math.hypot(dx, dz);

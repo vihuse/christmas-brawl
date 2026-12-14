@@ -11,10 +11,13 @@ const ATTACK_TURN_RATE = 35;
 const ATTACK_FACING_TIME = 0.45;
 /** An attack asked for slightly too early still happens if it gets ready within this time. */
 const ATTACK_BUFFER = 0.25;
+/** Attacking from a bush shows the unit to everyone for this long. */
+const REVEAL_TIME = 1;
 /** How long a body stays in the world. */
 export const CORPSE_TIME = 2.2;
 
-export type Team = 'player' | 'enemy';
+/** 1 to N. Units with the same number are friends, everyone else is an enemy. */
+export type Team = number;
 
 /**
  * What a unit wants to do this step. The only way to control a unit: touch,
@@ -60,9 +63,11 @@ export class Unit {
   /** The bush patch the unit stands in. Kept up to date by the World. */
   bush: BushPatch | undefined;
   deadTime = 0;
+  /** Seconds it stays visible in a bush after attacking. */
+  revealed = 0;
   private buffered: { aim: Vec2; left: number } | null = null;
   /** Seconds until the skill goes off, or null when not casting. */
-  private casting: number | null = null;
+  private castLeft: number | null = null;
   /** Attack or skill direction to keep facing for a moment. */
   private focus: { dir: Vec2; left: number } | null = null;
 
@@ -81,6 +86,10 @@ export class Unit {
     this.attack = new AttackState(def.basic);
   }
 
+  /** A skill has started but not gone off yet. */
+  get casting(): boolean {
+    return this.castLeft !== null;
+  }
   get alive(): boolean {
     return this.hp > 0;
   }
@@ -102,6 +111,7 @@ export class Unit {
       this.deadTime += dt;
       return actions;
     }
+    this.revealed = Math.max(0, this.revealed - dt);
     const { canAct, attackRate } = this.status;
     const aim = intent.aim ?? this.forward;
 
@@ -111,6 +121,7 @@ export class Unit {
       this.stepAttack(intent.attack, aim, dt, actions);
     }
     actions.attackLanded = this.attack.step(dt * attackRate);
+    if (Object.values(actions).some(Boolean)) this.revealed = REVEAL_TIME;
 
     if (this.focus && (this.focus.left -= dt) <= 0) this.focus = null;
     this.move(intent.move, canAct ? intent.aim : null, solids, others, dt);
@@ -120,17 +131,17 @@ export class Unit {
   private stepSkill(wanted: boolean, aim: Vec2, dt: number, actions: UnitActions): void {
     const { skill } = this.def;
     if (!skill) return;
-    if (wanted && this.skillCooldown === 0 && this.casting === null) {
+    if (wanted && this.skillCooldown === 0 && this.castLeft === null) {
       this.skillCooldown = skill.cooldown;
-      this.casting = skill.windup;
+      this.castLeft = skill.windup;
       this.skillDir = aim;
       if (skill.aim.kind !== 'self') this.focus = { dir: aim, left: skill.windup + ATTACK_FACING_TIME };
       actions.skillStarted = true;
-    } else if (this.casting !== null) {
-      this.casting -= dt;
+    } else if (this.castLeft !== null) {
+      this.castLeft -= dt;
     }
-    if (this.casting !== null && this.casting <= 0) {
-      this.casting = null;
+    if (this.castLeft !== null && this.castLeft <= 0) {
+      this.castLeft = null;
       actions.skillLanded = true;
     }
   }
@@ -138,7 +149,7 @@ export class Unit {
   private stepAttack(wanted: boolean, aim: Vec2, dt: number, actions: UnitActions): void {
     if (wanted) this.buffered = { aim, left: ATTACK_BUFFER };
     // Attacks asked for while casting wait until the skill is out.
-    if (!this.buffered || this.casting !== null) return;
+    if (!this.buffered || this.castLeft !== null) return;
     if (this.attack.tryStart()) {
       this.attackDir = this.buffered.aim;
       this.focus = { dir: this.attackDir, left: ATTACK_FACING_TIME };
@@ -154,8 +165,8 @@ export class Unit {
     this.attack.interrupt();
     this.buffered = null;
     this.focus = null;
-    if (this.casting !== null) this.skillCooldown = 0;
-    this.casting = null;
+    if (this.castLeft !== null) this.skillCooldown = 0;
+    this.castLeft = null;
   }
 
   private move(wanted: Vec2, aim: Vec2 | null, solids: readonly Box[], others: readonly Circle[], dt: number): void {

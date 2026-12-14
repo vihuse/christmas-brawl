@@ -2,7 +2,38 @@
 
 One entry per milestone, newest first. How things work now is in `CLAUDE.md`.
 
-## M4: status system and both skills (2026-12-14)
+## M5: bots, teams and the full match flow (2026-12-14)
+
+From the second phone playtest (M4 feels great):
+- Bushes fade evenly. They are drawn once into the depth buffer and once in colour, so
+  overlapping leaves no longer add up. Only about 2 tiles around your own unit fade.
+- Friends in a bush stay solid: slightly less colour and a soft pale edge. Enemies in a
+  bush are not drawn at all, unless a unit of your team is within 2.5 units or they
+  attacked in the last second.
+- After an aimed skill shot the camera waits until the shot is gone (1 s at most).
+
+New:
+- Three modes: 1 v 1, 2 v 2 and free-for-all of four. A mode is only a list of team sizes.
+- Screens: mode, champion, match, result, then rematch or back. In 2 v 2 you watch your
+  team mate after you are out.
+- Bots fill every empty place. They play the champions, see only what a person would see,
+  and act only through Intents. How good they are is data in `src/data/bots.ts`.
+
+Ready for multiplayer:
+- Teams are numbers, and maps have spawn tiles per team (`1` to `9`).
+- The sim always runs at 30 steps per second; the screen draws the way between two steps.
+  A test plays the same match at 144, 60, 20 and uneven fps and compares every unit.
+
+Changed on the way:
+- Bots are Archers and Tanks, not skeletons, because they have to use skills. The skeleton
+  models stay in the manifest for the Phantom's minions.
+- Enemy heavy arrows glow red.
+- A rematch used to stutter (78 ms), because the unit shader was thrown away and rebuilt.
+
+Measured with 300 bot-only matches: they last about 15 s, and Archer and Tank win about
+equally often.
+
+## M4: status system and both skills (2026-12-14, `056f5db`)
 
 From the first phone playtest (Archer: looks great, sticks work):
 - Camera 12% closer. While a skill or attack is being aimed, it shifts so the whole range

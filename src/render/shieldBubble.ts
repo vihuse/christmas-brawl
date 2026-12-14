@@ -37,7 +37,7 @@ export class ShieldBubble {
   constructor() {
     // A bit forward, because the unit leans over its shield while running.
     this.mesh.position.set(0, 0.95, 0.2);
-    this.mesh.renderOrder = 2;
+    this.mesh.renderOrder = 2.5; // after the bushes
     this.mesh.visible = false;
   }
 

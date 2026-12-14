@@ -1,15 +1,27 @@
-// The whole game state and its rules. Intents + dt go in, new state and events
-// come out. Nothing in src/sim may touch three.js, the DOM, or input devices:
-// the same code has to run on a server later.
+// The whole game state and its rules. Intents go in, new state and events come
+// out, one fixed step at a time. Nothing in src/sim may touch three.js, the DOM,
+// or input devices: the same code has to run on a server later.
 import type { Shot, StatusEffect, StatusKind, UnitDef } from '../data/types';
 import type { Box, Vec2 } from './collision';
 import { meleeHits } from './combat';
 import { bushAt, mergeTiles, type ArenaMap } from './map';
+import { PathFinder } from './path';
 import { Projectiles } from './projectiles';
 import { castSkill, type SkillApi } from './skills';
-import { CORPSE_TIME, IDLE, Unit, type Intent } from './unit';
+import { CORPSE_TIME, IDLE, Unit, type Intent, type Team } from './unit';
 
+/**
+ * Seconds per step, always. The same intents give the same match on any screen
+ * or server; src/sim/clock.ts turns frames into steps.
+ */
+export const STEP = 1 / 30;
 const ROCK_HP = 100;
+
+/** One place in a team. Who controls it, a person or a bot, is not the World's business. */
+export interface Slot {
+  team: Team;
+  def: UnitDef;
+}
 
 /** A destructible obstacle. Nothing damages rocks yet. */
 export interface Rock extends Vec2 {
@@ -32,36 +44,50 @@ export class World implements SkillApi {
   readonly rocks: Rock[];
   /** Everything that blocks units and projectiles, merged into few boxes. */
   readonly solids: readonly Box[];
-  readonly player: Unit;
+  readonly paths: PathFinder;
   units: Unit[];
+  /** Final place of each team that is out or has won. Several firsts are a draw. */
+  readonly places = new Map<Team, number>();
   private readonly shots = new Projectiles();
   private events: SimEvent[] = [];
 
-  constructor(
-    readonly map: ArenaMap,
-    champion: UnitDef,
-    enemies: readonly UnitDef[],
-  ) {
+  /** Unit ids follow the order of the slots, from 0. */
+  constructor(readonly map: ArenaMap, slots: readonly Slot[]) {
     this.rocks = map.rocks.map((r) => ({ ...r, hp: ROCK_HP }));
     this.solids = mergeTiles([...map.walls, ...this.rocks]);
-    this.player = new Unit(0, champion, 'player', map.playerSpawn, { x: 0, z: -1 });
-    this.units = [
-      this.player,
-      ...map.enemySpawns.map((s, i) => new Unit(i + 1, enemies[i % enemies.length], 'enemy', s, { x: 0, z: 1 })),
-    ];
+    this.paths = new PathFinder(map, this.solids);
+    const used = new Map<Team, number>();
+    this.units = slots.map(({ team, def }, id) => {
+      const nth = used.get(team) ?? 0;
+      used.set(team, nth + 1);
+      const spawn = map.spawns.get(team)?.[nth];
+      if (!spawn) throw new Error(`The map has no spawn tile for member ${nth + 1} of team ${team}`);
+      const away = Math.hypot(spawn.x, spawn.z);
+      const facing = away > 0 ? { x: -spawn.x / away, z: -spawn.z / away } : { x: 0, z: 1 };
+      return new Unit(id, def, team, spawn, facing);
+    });
   }
 
   get projectiles() {
     return this.shots.live;
   }
 
-  get result(): 'playing' | 'won' | 'lost' {
-    if (!this.player.alive) return 'lost';
-    return this.units.some((u) => u.team === 'enemy' && u.alive) ? 'playing' : 'won';
+  /** How the match went for a team so far. */
+  resultFor(team: Team): 'playing' | 'won' | 'lost' | 'draw' {
+    const place = this.places.get(team);
+    if (!place) return 'playing';
+    if (place > 1) return 'lost';
+    return [...this.places.values()].filter((p) => p === 1).length > 1 ? 'draw' : 'won';
+  }
+
+  /** At most one team is left. */
+  get over(): boolean {
+    return [...this.places.values()].includes(1);
   }
 
   /** @param intents by unit id; units without one do nothing */
-  step(intents: ReadonlyMap<number, Intent>, dt: number): SimEvent[] {
+  step(intents: ReadonlyMap<number, Intent>): SimEvent[] {
+    const dt = STEP;
     this.events = [];
     for (const unit of this.units) {
       const others = this.units.filter((u) => u !== unit && u.alive).map((u) => u.body);
@@ -77,6 +103,7 @@ export class World implements SkillApi {
       if (unit.alive) this.stepStatus(unit, dt);
     }
     this.shots.step(dt, this.solids, this.units, this.onShotHit);
+    this.rankTeams();
     this.units = this.units.filter((u) => u.deadTime < CORPSE_TIME);
     return this.events;
   }
@@ -102,6 +129,15 @@ export class World implements SkillApi {
       target.status.clear();
       this.events.push({ type: 'death', unit: target.id });
     }
+  }
+
+  private rankTeams(): void {
+    const alive = new Set(this.units.filter((u) => u.alive).map((u) => u.team));
+    for (const { team } of this.units) {
+      // Teams that fall in the same step share a place.
+      if (!alive.has(team) && !this.places.has(team)) this.places.set(team, alive.size + 1);
+    }
+    if (alive.size === 1) for (const team of alive) this.places.set(team, 1);
   }
 
   private stepStatus(unit: Unit, dt: number): void {

@@ -1,35 +1,41 @@
 import * as THREE from 'three';
 import type { AssetLibrary } from '../assets/loader';
+import type { Vec2 } from '../sim/collision';
 import type { Projectile } from '../sim/projectiles';
 import type { Team } from '../sim/unit';
-import type { Vfx } from './vfx';
+import { STEP } from '../sim/world';
+import { SmoothPose } from './pose';
+import type { Side, Vfx } from './vfx';
 
 const BOLT_SCALE = 1.9;
 const HEAVY_SCALE = 3.6;
 /** A heavy shot leaves one puff per this distance, so the trail does not depend on the frame rate. */
 const TRAIL_STEP = 0.3;
 
-type Look = Team | 'heavy';
-const COLORS: Record<Look, number> = { player: 0x1c62f2, enemy: 0xff4a2e, heavy: 0xf4fbff };
+type Look = Side | 'heavy';
+const COLORS: Record<Look, number> = { friend: 0x1c62f2, enemy: 0xff4a2e, heavy: 0xf4fbff };
 const LOOKS = Object.keys(COLORS) as Look[];
 
 /** Height of the crossbow in the shooting pose, for a unit of the given scale. */
 export const weaponHeight = (scale: number) => 0.98 * scale;
 
 interface View {
+  projectile: Projectile;
+  smooth: SmoothPose;
   mesh: THREE.Object3D;
   look: Look;
-  /** The projectile's `left` at the last trail puff. */
-  trailedAt: number;
+  side: Side;
+  /** Where the last trail puff was. */
+  trailed: Vec2;
 }
 
 /** One mesh per flying shot. Meshes are reused, never thrown away. */
 export class ProjectileViews {
   readonly group = new THREE.Group();
   private readonly active = new Map<number, View>();
-  private readonly pools: Record<Look, THREE.Object3D[]> = { player: [], enemy: [], heavy: [] };
+  private readonly pools: Record<Look, THREE.Object3D[]> = { friend: [], enemy: [], heavy: [] };
   private readonly materials: Record<Look, THREE.Material> = {
-    player: new THREE.MeshBasicMaterial({ color: COLORS.player }),
+    friend: new THREE.MeshBasicMaterial({ color: COLORS.friend }),
     enemy: new THREE.MeshBasicMaterial({ color: COLORS.enemy }),
     heavy: new THREE.MeshBasicMaterial({ color: COLORS.heavy }),
   };
@@ -43,7 +49,8 @@ export class ProjectileViews {
     }
   }
 
-  update(projectiles: readonly Projectile[]): void {
+  /** Call after every sim step. */
+  step(projectiles: readonly Projectile[], mine: Team): void {
     const live = new Set(projectiles.map((p) => p.id));
     for (const [id, { mesh, look }] of this.active) {
       if (live.has(id)) continue;
@@ -52,23 +59,41 @@ export class ProjectileViews {
       this.active.delete(id);
     }
     for (const p of projectiles) {
-      const view = this.active.get(p.id) ?? this.start(p);
-      const y = weaponHeight(p.scale);
-      view.mesh.position.set(p.x, y, p.z);
-      if (!p.shot.heavy) continue;
-      this.vfx.heavyGlow(p.x, y, p.z);
-      for (; view.trailedAt - p.left >= TRAIL_STEP; view.trailedAt -= TRAIL_STEP) {
-        const behind = view.trailedAt - p.left;
-        this.vfx.trail(p.x - p.dir.x * behind, y, p.z - p.dir.z * behind);
+      const view = this.active.get(p.id) ?? this.start(p, mine);
+      view.smooth.step({ x: p.x, z: p.z, facing: 0 });
+    }
+  }
+
+  update(alpha: number): void {
+    for (const { projectile, side, mesh, smooth, trailed } of this.active.values()) {
+      const { x, z } = smooth.at(alpha);
+      const y = weaponHeight(projectile.scale);
+      mesh.position.set(x, y, z);
+      if (!projectile.shot.heavy) continue;
+      this.vfx.heavyGlow(x, y, z, side);
+      const { dir } = projectile;
+      while (Math.hypot(x - trailed.x, z - trailed.z) >= TRAIL_STEP) {
+        trailed.x += dir.x * TRAIL_STEP;
+        trailed.z += dir.z * TRAIL_STEP;
+        this.vfx.trail(trailed.x, y, trailed.z, side);
       }
     }
   }
 
-  private start(p: Projectile): View {
-    const look: Look = p.shot.heavy ? 'heavy' : p.team;
-    const view: View = { mesh: this.pools[look].pop() ?? this.create(look), look, trailedAt: p.left };
-    view.mesh.visible = true;
-    view.mesh.rotation.y = Math.atan2(p.dir.x, p.dir.z);
+  clear(): void {
+    this.step([], 0);
+  }
+
+  private start(p: Projectile, mine: Team): View {
+    const side: Side = p.team === mine ? 'friend' : 'enemy';
+    const look: Look = p.shot.heavy ? 'heavy' : side;
+    // The sim has already moved it for one step; begin where it left the weapon.
+    const back = p.shot.speed * STEP;
+    const from = { x: p.x - p.dir.x * back, z: p.z - p.dir.z * back };
+    const mesh = this.pools[look].pop() ?? this.create(look);
+    const view: View = { projectile: p, smooth: new SmoothPose({ ...from, facing: 0 }), mesh, look, side, trailed: from };
+    mesh.visible = true;
+    mesh.rotation.y = Math.atan2(p.dir.x, p.dir.z);
     this.active.set(p.id, view);
     return view;
   }

@@ -24,12 +24,10 @@ export class KeyboardMouse {
   /** Remembers a click shorter than one frame. */
   private attackClicked = false;
   private skillReleased = false;
-  private restartPressed = false;
 
   constructor(surface: HTMLElement) {
     window.addEventListener('keydown', (e) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
-      if (e.code === 'KeyR' && !e.repeat) this.restartPressed = true;
       if (e.code === 'KeyE') this.skillHeld = true;
       if (!(e.code in MOVE_KEYS)) return;
       e.preventDefault();
@@ -81,10 +79,9 @@ export class KeyboardMouse {
     return wanted;
   }
 
-  takeRestart(): boolean {
-    const wanted = this.restartPressed;
-    this.restartPressed = false;
-    return wanted;
+  /** Forgets clicks and releases from before a match started. */
+  reset(): void {
+    this.attackHeld = this.attackClicked = this.skillHeld = this.skillReleased = false;
   }
 
   private releaseSkill(): void {
