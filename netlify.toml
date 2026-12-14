@@ -1,0 +1,8 @@
+# Netlify builds from Git: `release` is the public site, `main` gets its own test address.
+# Which branches are built is set in Netlify itself, not here.
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "24"

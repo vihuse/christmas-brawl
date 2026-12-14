@@ -172,8 +172,8 @@ Original game: NEVER use Supercell names, characters or art.
   models. No game engine, no physics library: circle-vs-circle and circle-vs-box
   collisions only.
 - `npm run dev` to play, `npm run dev:phone` to also open it from a phone on the same Wi-Fi. No backend, no multiplayer (bots only for now).
-- Deploy: `npm run build`, then upload `dist` to Netlify (`npx netlify-cli deploy --prod --no-build --dir dist`,
-  after `netlify login` and `netlify link`). The build uses relative links, so any address works.
+- Deploy: Netlify builds from Git with `netlify.toml`. `release` is the public site, `main` gets
+  a test address, `main--<site>.netlify.app`. The build uses relative links, so any address works.
 
 ## Local tooling
 - Use native Windows Node and Git, not WSL. Do not run git or npm on this folder
@@ -261,4 +261,6 @@ ui/ (HTML/CSS overlay) · assets/ · data/ · debug/
 - Keep it simple and readable. No new libraries without asking.
 - After each milestone: build, tests, no console errors, then commit and push `main`
   to the private GitHub repo `vihuse/christmas-brawl`.
+- Push to `release` only when the user says "release": bring it up to `main` then. Normal work
+  goes to `main`.
 - Keep this file's Status section up to date at the end of each milestone.
