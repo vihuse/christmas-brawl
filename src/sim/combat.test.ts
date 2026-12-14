@@ -20,28 +20,28 @@ describe('AttackState', () => {
   it('fires once, after the windup', () => {
     const s = new AttackState(bow);
     expect(s.tryStart()).toBe(true);
-    expect(s.update(0.05)).toBe(false);
-    expect(s.update(0.06)).toBe(true);
-    expect(s.update(0.06)).toBe(false);
+    expect(s.step(0.05)).toBe(false);
+    expect(s.step(0.06)).toBe(true);
+    expect(s.step(0.06)).toBe(false);
   });
   it('waits for the cooldown', () => {
     const s = new AttackState(sword);
     s.tryStart();
-    s.update(0.4);
+    s.step(0.4);
     expect(s.tryStart()).toBe(false);
-    s.update(0.11);
+    s.step(0.11);
     expect(s.tryStart()).toBe(true);
   });
   it('runs out of ammo and recharges one shot at a time', () => {
     const s = new AttackState({ ...bow, cooldown: 0 });
     for (let i = 0; i < 3; i++) expect(s.tryStart()).toBe(true);
     expect(s.tryStart()).toBe(false);
-    s.update(1.01);
+    s.step(1.01);
     expect(s.ammo).toBe(1);
-    s.update(1);
+    s.step(1);
     expect(s.ammo).toBe(2);
-    s.update(5);
-    s.update(5);
+    s.step(5);
+    s.step(5);
     expect(s.ammo).toBe(3);
   });
 });

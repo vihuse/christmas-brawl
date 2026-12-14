@@ -1,0 +1,61 @@
+.touch-controls { display: none; }
+body.touch .touch-controls { display: block; }
+
+/* Sizes are the visible circles; all are above the 64 px minimum for thumbs. */
+.stick {
+  position: absolute;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 3px solid #ffffff99;
+  background: #2b254044;
+  opacity: 0.6;
+}
+.stick.active { opacity: 0.9; }
+.stick .knob {
+  width: 46%;
+  height: 46%;
+  border-radius: 50%;
+  background: #ffffffaa;
+}
+.stick.move {
+  width: 124px;
+  height: 124px;
+  left: calc(36px + env(safe-area-inset-left));
+  bottom: calc(28px + env(safe-area-inset-bottom));
+}
+.stick.move:not(.active) { opacity: 0.35; }
+.stick.attack {
+  width: 124px;
+  height: 124px;
+  right: calc(32px + env(safe-area-inset-right));
+  bottom: calc(28px + env(safe-area-inset-bottom));
+}
+.stick.attack .knob { background: #ff6a55dd; }
+.stick.skill {
+  width: 84px;
+  height: 84px;
+  right: calc(168px + env(safe-area-inset-right));
+  bottom: calc(104px + env(safe-area-inset-bottom));
+}
+.stick.skill .knob { background: #ffd23fdd; }
+.stick.skill.cooling .knob { background: #ffffff44; }
+
+/* Cooldown ring: the dark part shrinks as the skill gets ready. */
+.stick.skill::before {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  border-radius: 50%;
+  background: conic-gradient(#1b1728cc var(--cooldown, 0deg), #ffd23f 0deg);
+  -webkit-mask: radial-gradient(closest-side, transparent calc(100% - 7px), #000 calc(100% - 6px));
+  mask: radial-gradient(closest-side, transparent calc(100% - 7px), #000 calc(100% - 6px));
+}
+.stick.skill span {
+  position: absolute;
+  color: #fff;
+  font-weight: 700;
+  font-size: 24px;
+  text-shadow: 0 1px 4px #000;
+}

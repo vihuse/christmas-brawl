@@ -4,46 +4,67 @@
 - **M1 done** (`292534a`): asset inspection and manifest.
 - **M2 done** (`42652be`): arena, top-down camera, Archer moving with idle/run.
 - **M2.5 done** (`a941593`): ASCII maps, box collisions, only rocks and bushes.
-- **M3 done**: mouse aim, basic attacks, projectiles, HP, death, restart.
+- **M3 done** (`3476310`): mouse aim, basic attacks, projectiles, HP, death, restart.
+- **M3.5 done**: touch controls, sim split from rendering, wider camera, sand look, indestructible walls.
 - **Next: M4.** Do not start it until the user says so.
+
+**The target is mobile, landscape.** Design for touch first; keyboard and mouse are
+for development. Long-term vision, not to build yet but not to design against
+either: [docs/roadmap.md](docs/roadmap.md).
+
+### Architecture rule
+- `src/sim` is the game: `World.step(intents, dt)` updates the state and returns events.
+  It never imports three.js, the DOM, rendering or input; `world.test.ts` checks this.
+- `src/render` and `src/ui` only read the world and its events. No game logic there.
+- `src/input` turns devices into an `Intent`. `src/game.ts` connects the parts;
+  `src/main.ts` sets up the renderer and the loop.
 
 ### Map and arena
 - Maps are ASCII grids in `src/data/maps/`, one character per tile:
-  `#` rock, `B` bush, `.` floor, `P` player spawn, `E` enemy spawn.
-  `src/systems/map.ts` parses them and reports the row of any mistake. A small
-  in-browser editor that writes this format may come later; keep it easy to edit by hand.
-- A tile is 2 x 2 units. `arena01` is 21 x 17 tiles with a rock border, 4 bush
-  patches and mirror symmetry on both axes.
-- Only two obstacle types. ROCK: solid, light brown stone, blocks movement,
-  projectiles and swings; touching tiles merge into bigger boxes. BUSH: walkable,
-  bright yellow-green, waist-high, goes semi-transparent and sways with the player
-  inside. The floor is plain, dark and desaturated so both stand out.
-- Bushes do not hide units from each other yet (M5). `bushAt()` says which patch a unit is in.
+  `X` wall, `#` rock, `B` bush, `.` floor, `P` player spawn, `E` enemy spawn.
+  `src/sim/map.ts` parses them and reports the row of any mistake. The border must be all `X`.
+- A tile is 2 x 2 units. `arena01` is 21 x 17 tiles, 4 bush patches, mirror symmetry on both axes.
+- WALL: regular dark purple blocks, indestructible. ROCK: grey boulders with HP in
+  `World.rocks`; nothing damages them yet. Both block movement, projectiles and swings.
+- `World.solids` merges walls and rocks into few boxes. Rebuild it when a rock breaks.
+- BUSH: walkable, green, waist-high. The player's patch goes see-through and squashes
+  once on entering; no other movement, because sway hid projectiles. Units inside are
+  see-through and darker.
+- Bushes already hide units from auto-aim (`src/sim/targeting.ts`), but enemies in them
+  are still drawn (M5).
+- The floor is light sand. Player bolts and aim shapes are blue, enemy bolts red;
+  pale colours disappear on the sand.
 
-### Code and controls
-- `src/game.ts` owns the match and the update order; `src/main.ts` only sets up
-  rendering and the loop. Collision maths is in `src/systems/collision.ts`.
-- `/?champion=tank` plays the Tank until the select screen exists (M5).
-  `/?assets` plays every animation and combat slot.
-- Camera: 38-degree field of view, 55-degree tilt, smooth follow, shifts up to about
-  2 units towards the cursor. The sideways limit depends on the window shape, so
-  the player stays in view in narrow windows.
-- The mouse aims on a plane at weapon height, not on the floor, so shots go to
-  what is under the cursor.
+### Controls
+- Touch: floating move stick on the left half; attack stick takes any touch on the right
+  half except on the skill stick. Tap = auto-aim at the nearest visible enemy, drag and
+  release = fire, back to the centre = cancel. Rules are in `src/input/stick.ts`.
+- Mouse: left click attacks; hold E or the right button to see the skill's aim, release to use it.
+- Each skill has an `aim` shape (line, cone, circle, self) in its data, drawn by
+  `src/render/aimIndicator.ts`. Basic attacks derive theirs. Skills only start their
+  cooldown for now; the effects are M4.
+- An attack keeps the direction it started with, and one asked for up to 0.25 s too early still happens.
+- The mouse aims on a plane at weapon height, so shots go to what is under the cursor.
+- URL options: `?champion=tank`, `?touch` (sticks on a computer), `?perf`, `?assets`.
+
+### Camera and performance
+- All camera and quality values are in `src/render/config.ts`.
+- Phones: pixel ratio capped at 1.75 and a 1024 shadow map. Computers: 2 and 2048.
+- Walls, rocks and bushes are instanced, materials are Lambert. About 65 to 100 draw
+  calls and 100k triangles.
+- All shaders compile while loading. Do not toggle a material's `transparent` during play:
+  it compiles a new shader and stutters.
 - Frame step is capped at 0.05 s, so below 20 fps the game slows down instead of skipping.
+- The match waits while the turn-your-phone prompt shows.
 
 ### Combat
-- Stats are data in `src/data/champions.ts` and `src/data/enemies.ts`. Skills, tint
-  and the skill fields are not there yet (M4, M6).
-- Every unit, player or bot, is driven by an `Intent` (move, aim, attack). Enemies
-  stand still as practice targets until M5.
+- Stats are data in `src/data/champions.ts` and `src/data/enemies.ts`.
+- Enemies stand still as practice targets until M5.
 - Attacks have a windup, then land. Units face the aim while attacking or standing,
   and their running direction otherwise.
-- Projectiles sweep their whole path each frame, so they cannot skip through walls,
-  and their meshes are pooled.
-- `src/entities/animator.ts` splits clips into upper and lower body, so units attack
+- Projectiles sweep their whole path each step, so they cannot skip through walls.
+- `src/render/animator.ts` splits clips into upper and lower body, so units attack
   while running. Attack clips turn the hips, so that turn is moved to the spine.
-
 ### Animation choices
 - Crossbows are mounted turned 90 degrees (`rotY` in the manifest); without it the 2H
   clips aim sideways.
@@ -65,7 +86,7 @@ Original game: NEVER use Supercell names, characters or art.
 - Vite + TypeScript + three.js, GLTFLoader + SkeletonUtils for cloning animated
   models. No game engine, no physics library: circle-vs-circle and circle-vs-box
   collisions only.
-- `npm run dev` to play. No backend, no multiplayer (bots only for now).
+- `npm run dev` to play, `npm run dev:phone` to also open it from a phone on the same Wi-Fi. No backend, no multiplayer (bots only for now).
 
 ## Local tooling
 - Use native Windows Node and Git, not WSL. Do not run git or npm on this folder
@@ -88,10 +109,11 @@ propose the closest substitute.
 - Arena with Forest pack cover (blocks movement and projectiles) and 3–4 bush
   patches. Bushes: a unit inside is hidden from enemies (semi-transparent to the
   player) unless an enemy is within 2.5 units.
-- Camera: top-down ~55° tilt, smooth follow, slight look-ahead toward the aim.
-- Controls: WASD/arrows to move, mouse to aim (raycast to ground), left click =
-  basic attack, right click or E = skill (cooldown), R = restart.
-- Match: player vs 2 skeleton bots. Win/lose screen + restart.
+- Camera: top-down ~55° tilt, framed for landscape phones (16:9 to 20:9), smooth
+  follow, slight look-ahead toward the aim.
+- Controls, touch first: floating move stick (left), attack and skill sticks (right)
+  with tap to auto-aim and drag to aim. For development: WASD/arrows, mouse aim,
+  left click = attack, right click or E = skill, R = restart.- Match: player vs 2 skeleton bots. Win/lose screen + restart.
 - Champion select screen before the match.
 
 ## Champions (data-driven: src/data/champions.ts)
@@ -110,7 +132,7 @@ Planned (don't build yet, keep the systems ready): Support (root), Healer
 Rogue (map traps + poison). Animation slots already reserved: spellcast_shoot,
 spellcast_charge, 2h_spin, dualwield_stab, throw.
 
-## Status effect system (src/systems/status.ts)
+## Status effect system (src/sim/status.ts)
 Generic, unit-tested: stun, root (can't move, can attack), sleep (broken by
 damage), poison (DoT), shield (damage reduction), frenzy (attack + move speed),
 slow, heal. Each status has a visual hook.
@@ -131,18 +153,20 @@ kite/retreat under 30% HP (archer). They respect bushes, cover and statuses.
   pool projectiles and particles, share materials.
 
 ## Code structure
-src/ main.ts, game.ts · assets/ · data/ · entities/ · systems/
-(input, camera, combat, status, ai, collision, vfx) · ui/ (HTML/CSS overlay)
+src/ main.ts, game.ts · sim/ (rules: world, unit, combat, collision, map, targeting; later status, ai) ·
+render/ (three.js views, camera, config; later vfx) · input/ (touch, keyboard, controls) ·
+ui/ (HTML/CSS overlay) · assets/ · data/ · debug/
 
 ## Milestones (commit after each; show it in the Browser pane; wait for OK)
 - M1 asset inspection + manifest — DONE
 - M2 arena + camera + Archer movement — DONE
 - M2.5 ASCII maps, rocks and bushes only — DONE
 - M3 basic attacks, projectiles, collisions, HP, death — DONE
-- M4 status system + both skills + VFX hooks
-- M5 bots + bushes hiding + match flow + select screen
-- M6 polish: toon shading, outlines, hit feedback, perf check
-
+- M3.5 mobile controls, sim/render split, camera, look, walls — DONE
+- M4 status system + both skills, aimed with the skill stick's indicators + VFX hooks
+- M5 bots + bush hiding + match flow + select screen (touch-friendly)
+- M6 polish: toon shading, outlines, hit feedback + mobile perf + deploy the vs-bots version to Netlify
+- M7+ multiplayer, later, from docs/roadmap.md
 ## Working rules
 - Keep it simple and readable. No new libraries without asking.
 - After each milestone: build, tests, no console errors, then commit.

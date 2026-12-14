@@ -1,43 +1,42 @@
-import * as THREE from 'three';
+import type * as THREE from 'three';
 import type { AssetLibrary } from './assets/loader';
 import { CHAMPIONS, type ChampionKey } from './data/champions';
 import { ENEMY_UNITS } from './data/enemies';
 import { arena01 } from './data/maps/arena01';
-import { ArenaView } from './entities/arena';
-import { Unit, type Intent } from './entities/unit';
-import { TopDownCamera } from './systems/camera';
-import { meleeHits } from './systems/combat';
-import type { Input } from './systems/input';
-import { parseMap } from './systems/map';
-import { Projectiles, shotHeight } from './systems/projectiles';
+import { Controls } from './input/controls';
+import { MatchView } from './render/matchView';
+import { parseMap } from './sim/map';
+import { World } from './sim/world';
 import { Hud } from './ui/hud';
 
-const CONTROLS = 'Move: <b>WASD</b> | Aim: <b>mouse</b> | Attack: <b>left click</b> | Restart: <b>R</b>';
+const KEYS =
+  'Move: <b>WASD</b> | Aim: <b>mouse</b> | Attack: <b>left click</b> | Skill: <b>E</b> or <b>right click</b> | Restart: <b>R</b>';
 
-/** One match: owns the units and runs every system once per frame. */
+/**
+ * Connects the three parts of the client: Controls make an Intent, the World
+ * applies it, MatchView and Hud show the result. Rules belong in src/sim.
+ */
 export class Game {
   private readonly map = parseMap(arena01);
-  private readonly arena: ArenaView;
-  private readonly view: TopDownCamera;
-  private readonly projectiles: Projectiles;
+  private readonly controls: Controls;
+  private readonly view: MatchView;
   private readonly hud: Hud;
-  private units: Unit[] = [];
-  private player!: Unit;
+  private world: World;
+  private status?: string;
 
   constructor(
-    private readonly lib: AssetLibrary,
-    private readonly scene: THREE.Scene,
-    private readonly input: Input,
-    private readonly champion: ChampionKey,
-    private readonly setStatus: (html: string) => void,
+    lib: AssetLibrary,
+    scene: THREE.Scene,
+    surface: HTMLElement,
     overlay: HTMLElement,
+    private readonly champion: ChampionKey,
+    forceTouch: boolean,
+    private readonly setStatus: (html: string) => void,
   ) {
-    this.arena = new ArenaView(lib, this.map);
-    this.projectiles = new Projectiles(lib, (target, damage) => this.damage(target, damage));
+    this.world = this.newWorld();
+    this.controls = new Controls(surface, overlay, CHAMPIONS[champion], forceTouch);
+    this.view = new MatchView(lib, scene, this.world);
     this.hud = new Hud(overlay);
-    this.view = new TopDownCamera(this.map.playerSpawn, this.map.halfWidth, this.map.halfDepth);
-    scene.add(this.arena.group, this.projectiles.group);
-    this.restart();
   }
 
   get camera(): THREE.PerspectiveCamera {
@@ -45,71 +44,29 @@ export class Game {
   }
 
   restart(): void {
-    this.units.forEach((u) => u.dispose());
-    this.projectiles.clear();
-    this.player = new Unit(this.lib, CHAMPIONS[this.champion], 'player', this.map.playerSpawn, { x: 0, z: -1 });
-    const enemies = this.map.enemySpawns.map(
-      (spawn, i) => new Unit(this.lib, ENEMY_UNITS[i % ENEMY_UNITS.length], 'enemy', spawn, { x: 0, z: 1 }),
-    );
-    this.units = [this.player, ...enemies];
-    this.scene.add(...this.units.map((u) => u.root));
-    this.setStatus(CONTROLS);
+    this.world = this.newWorld();
+    this.view.show(this.world);
   }
 
   update(dt: number): void {
-    if (this.input.takeRestart()) this.restart();
-    const { rocks } = this.map;
-    for (const unit of this.units) {
-      const others = this.units.filter((u) => u !== unit && u.alive).map((u) => u.body);
-      const intent = unit === this.player ? this.playerIntent() : this.enemyIntent(unit);
-      if (unit.update(intent, rocks, others, dt)) this.strike(unit);
-    }
-    this.projectiles.update(dt, rocks, this.units);
-    this.units = this.units.filter((u) => {
-      if (u.gone) u.dispose();
-      return !u.gone;
-    });
-    this.arena.update(this.player.position, dt);
-    this.view.follow(this.player.position, this.input.cursor, dt);
-    this.hud.update(this.units, this.camera);
+    if (this.controls.takeRestart()) this.restart();
+    const input = this.controls.read(this.world, (cursor) => this.view.aimPoint(cursor));
+    const events = this.world.step(new Map([[this.world.player.id, input.intent]]), dt);
+    this.view.update(events, input.look, input.aiming, dt);
+    this.hud.update(this.world.units, this.camera);
+    this.updateStatus();
   }
 
-  private playerIntent(): Intent {
-    // Aim at weapon height, not at the floor, so shots go to what is under the cursor.
-    const point = this.view.pointUnder(this.input.cursor, shotHeight(this.player));
-    let aim = this.player.aim;
-    if (point) {
-      const dx = point.x - this.player.position.x;
-      const dz = point.z - this.player.position.z;
-      const len = Math.hypot(dx, dz);
-      if (len > 0.1) aim = { x: dx / len, z: dz / len };
-    }
-    return { move: this.input.move(), aim, attack: this.input.takeAttack() };
+  private newWorld(): World {
+    return new World(this.map, CHAMPIONS[this.champion], ENEMY_UNITS);
   }
 
-  /** Enemies are practice targets until the bots arrive in M5. */
-  private enemyIntent(unit: Unit): Intent {
-    return { move: { x: 0, z: 0 }, aim: unit.aim, attack: false };
-  }
-
-  private strike(attacker: Unit): void {
-    const attack = attacker.def.basic;
-    if (attack.kind === 'projectile') {
-      this.projectiles.fire(attacker, attack, this.map.rocks, this.units);
-      return;
-    }
-    for (const target of this.units) {
-      if (target.team === attacker.team || !target.alive) continue;
-      if (meleeHits(attacker.body, attacker.aim, target.body, attack, this.map.rocks)) {
-        this.damage(target, attack.damage);
-      }
-    }
-  }
-
-  private damage(target: Unit, amount: number): void {
-    target.takeDamage(amount);
-    if (!this.units.some((u) => u.team === 'enemy' && u.alive)) {
-      this.setStatus('Both targets down. Press <b>R</b> to restart.');
-    }
+  private updateStatus(): void {
+    const touch = this.controls.isTouch;
+    let html = touch ? '' : KEYS;
+    if (this.world.result === 'won') html = `Both targets down. ${touch ? 'Tap ↻' : 'Press <b>R</b>'} to restart.`;
+    if (html === this.status) return;
+    this.status = html;
+    this.setStatus(html);
   }
 }

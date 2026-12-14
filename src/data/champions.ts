@@ -21,6 +21,7 @@ export const CHAMPIONS = {
       animSpeed: 1,
       ammo: { max: 3, rechargeTime: 1.3 },
     },
+    skill: { name: 'Heavy Arrow', cooldown: 8, aim: { kind: 'line', length: 16, width: 1.4 } },
   },
   tank: {
     name: 'Tank',
@@ -39,6 +40,7 @@ export const CHAMPIONS = {
       animFrom: 0.16,
       animSpeed: 1.3,
     },
+    skill: { name: 'Bulwark', cooldown: 10, aim: { kind: 'self', radius: 1.7 } },
   },
 } satisfies Record<string, UnitDef>;
 export type ChampionKey = keyof typeof CHAMPIONS;

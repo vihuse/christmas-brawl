@@ -1,5 +1,6 @@
-import type { Vec2 } from './collision';
-import { clampLength } from './movement';
+import type { ScreenPoint } from '../render/camera';
+import type { Vec2 } from '../sim/collision';
+import { clampLength } from '../sim/movement';
 
 /** Physical key positions, so WASD also works on non-QWERTY layouts. */
 const MOVE_KEYS: Record<string, Vec2> = {
@@ -13,42 +14,46 @@ const MOVE_KEYS: Record<string, Vec2> = {
   ArrowRight: { x: 1, z: 0 },
 };
 
-/** Cursor from -1 to 1 on both axes, y up, as three.js raycasting expects. */
-export interface Cursor {
-  x: number;
-  y: number;
-}
-
-export class Input {
-  readonly cursor: Cursor = { x: 0, y: 0 };
+/** Raw keyboard and mouse state. Controls turns it into an Intent. */
+export class KeyboardMouse {
+  readonly cursor: ScreenPoint = { x: 0, y: 0 };
+  /** E or the right button is down: show the skill's aim. Letting go uses the skill. */
+  skillHeld = false;
   private readonly held = new Set<string>();
   private attackHeld = false;
   /** Remembers a click shorter than one frame. */
   private attackClicked = false;
+  private skillReleased = false;
   private restartPressed = false;
 
   constructor(surface: HTMLElement) {
     window.addEventListener('keydown', (e) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.code === 'KeyR' && !e.repeat) this.restartPressed = true;
+      if (e.code === 'KeyE') this.skillHeld = true;
       if (!(e.code in MOVE_KEYS)) return;
       e.preventDefault();
       this.held.add(e.code);
     });
-    window.addEventListener('keyup', (e) => this.held.delete(e.code));
-    window.addEventListener('pointermove', (e) => this.moveCursor(e));
-    surface.addEventListener('pointerdown', (e) => {
-      this.moveCursor(e);
-      if (e.button === 0) this.attackHeld = this.attackClicked = true;
+    window.addEventListener('keyup', (e) => {
+      this.held.delete(e.code);
+      if (e.code === 'KeyE') this.releaseSkill();
     });
-    window.addEventListener('pointerup', (e) => {
+    window.addEventListener('pointermove', (e) => this.moveCursor(e));
+    // Mouse events, because pointerdown fires only for the first button that goes down.
+    surface.addEventListener('mousedown', (e) => {
+      if (e.button === 0) this.attackHeld = this.attackClicked = true;
+      if (e.button === 2) this.skillHeld = true;
+    });
+    window.addEventListener('mouseup', (e) => {
       if (e.button === 0) this.attackHeld = false;
+      if (e.button === 2) this.releaseSkill();
     });
     surface.addEventListener('contextmenu', (e) => e.preventDefault());
     // Release events never arrive if the window loses focus mid-press.
     window.addEventListener('blur', () => {
       this.held.clear();
-      this.attackHeld = false;
+      this.attackHeld = this.skillHeld = false;
     });
   }
 
@@ -70,13 +75,25 @@ export class Input {
     return wanted;
   }
 
+  takeSkill(): boolean {
+    const wanted = this.skillReleased;
+    this.skillReleased = false;
+    return wanted;
+  }
+
   takeRestart(): boolean {
     const wanted = this.restartPressed;
     this.restartPressed = false;
     return wanted;
   }
 
+  private releaseSkill(): void {
+    if (this.skillHeld) this.skillReleased = true;
+    this.skillHeld = false;
+  }
+
   private moveCursor(e: PointerEvent): void {
+    if (e.pointerType !== 'mouse') return;
     this.cursor.x = (e.clientX / window.innerWidth) * 2 - 1;
     this.cursor.y = 1 - (e.clientY / window.innerHeight) * 2;
   }

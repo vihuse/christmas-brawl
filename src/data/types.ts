@@ -1,5 +1,14 @@
 import type { CharacterAsset } from '../assets/manifest';
 
+/** Ground shape shown while aiming. Each attack and skill picks one. */
+export type AimShape =
+  | { kind: 'line'; length: number; width: number }
+  | { kind: 'cone'; range: number; arc: number }
+  /** A spot on the ground up to `castRange` away. */
+  | { kind: 'circle'; castRange: number; radius: number }
+  /** Around the unit itself; the aim direction does not matter. */
+  | { kind: 'self'; radius: number };
+
 interface AttackBase {
   damage: number;
   /** How far the attack reaches from the attacker's centre. */
@@ -26,6 +35,12 @@ export interface MeleeAttack extends AttackBase {
 }
 export type BasicAttack = ProjectileAttack | MeleeAttack;
 
+export interface SkillDef {
+  name: string;
+  cooldown: number;
+  aim: AimShape;
+}
+
 export interface UnitDef {
   name: string;
   asset: CharacterAsset;
@@ -34,4 +49,12 @@ export interface UnitDef {
   radius: number;
   scale: number;
   basic: BasicAttack;
+  skill?: SkillDef;
+}
+
+/** The aim shape of a basic attack follows from its stats. */
+export function basicAim(attack: BasicAttack): AimShape {
+  return attack.kind === 'projectile'
+    ? { kind: 'line', length: attack.range, width: 0.7 }
+    : { kind: 'cone', range: attack.range, arc: attack.arc };
 }

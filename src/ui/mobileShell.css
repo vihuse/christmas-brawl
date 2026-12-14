@@ -1,0 +1,65 @@
+.mobile-shell { display: none; }
+body.touch .mobile-shell { display: block; }
+
+.mobile-shell button {
+  pointer-events: auto;
+  touch-action: manipulation;
+  border: 0;
+  color: #fff;
+  font: inherit;
+}
+.mobile-shell .corner {
+  position: absolute;
+  top: calc(8px + env(safe-area-inset-top));
+  right: calc(8px + env(safe-area-inset-right));
+  display: flex;
+  gap: 8px;
+}
+.mobile-shell .corner button {
+  width: 64px;
+  height: 64px;
+  border-radius: 16px;
+  background: #2b254055;
+  font-size: 28px;
+  opacity: 0.8;
+}
+
+.mobile-shell .rotate { display: none; }
+@media (orientation: portrait) {
+  body.touch .mobile-shell .rotate {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 20px;
+    padding: 24px;
+    background: #2b2540;
+    color: #fff;
+    font-size: 20px;
+    text-align: center;
+    pointer-events: auto;
+  }
+}
+.mobile-shell .rotate p { margin: 0; }
+.mobile-shell .rotate button {
+  min-height: 64px;
+  padding: 0 28px;
+  border-radius: 32px;
+  background: #ffd23f;
+  color: #2b2540;
+  font-size: 18px;
+  font-weight: 700;
+}
+.mobile-shell .phone {
+  width: 54px;
+  height: 96px;
+  border: 4px solid #fff;
+  border-radius: 12px;
+  animation: turn-phone 2.4s ease-in-out infinite;
+}
+@keyframes turn-phone {
+  0%, 25% { transform: rotate(0); }
+  60%, 100% { transform: rotate(-90deg); }
+}

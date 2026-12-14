@@ -24,7 +24,7 @@ export class AttackState {
   }
 
   /** Returns true on the frame the attack lands or the shot leaves. */
-  update(dt: number): boolean {
+  step(dt: number): boolean {
     this.cooldown = Math.max(0, this.cooldown - dt);
     const { ammo } = this.attack;
     if (ammo && this.ammo < ammo.max) {

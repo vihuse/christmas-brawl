@@ -5,6 +5,7 @@ Top-down arena brawler demo. Vite + TypeScript + three.js.
 ```
 npm install
 npm run dev      # play at http://localhost:5173 (/?champion=tank for the Tank, /?assets for the animation viewer)
+npm run dev:phone  # also reachable from a phone on the same Wi-Fi, at the Network URL it prints
 npm test         # unit tests (vitest)
 npm run inspect-assets   # regenerate docs/assets.md from ./assets_raw + docs/assets-notes.md
 ```

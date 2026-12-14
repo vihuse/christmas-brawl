@@ -1,3 +1,14 @@
+.status {
+  position: absolute;
+  left: calc(12px + env(safe-area-inset-left));
+  top: calc(12px + env(safe-area-inset-top));
+  padding: 8px 12px;
+  background: #0009;
+  color: #fff;
+  border-radius: 8px;
+  font-size: 14px;
+  line-height: 1.5;
+}
 .unit-bar {
   position: absolute;
   left: 0;

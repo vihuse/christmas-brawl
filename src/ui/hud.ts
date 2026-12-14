@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { Unit } from '../entities/unit';
+import type { Unit } from '../sim/unit';
 import './hud.css';
 
 /** Height above the ground of a normal-size unit's bar. */
@@ -27,7 +27,7 @@ export class Hud {
     for (const unit of units) {
       if (!unit.alive) continue;
       const bar = this.bars.get(unit) ?? this.create(unit);
-      this.point.copy(unit.position).setY(BAR_HEIGHT * unit.def.scale).project(camera);
+      this.point.set(unit.x, BAR_HEIGHT * unit.def.scale, unit.z).project(camera);
       const x = ((this.point.x + 1) / 2) * window.innerWidth;
       const y = ((1 - this.point.y) / 2) * window.innerHeight;
       bar.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translateY(-100%)`;
