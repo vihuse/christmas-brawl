@@ -169,5 +169,6 @@ ui/ (HTML/CSS overlay) · assets/ · data/ · debug/
 - M7+ multiplayer, later, from docs/roadmap.md
 ## Working rules
 - Keep it simple and readable. No new libraries without asking.
-- After each milestone: build, tests, no console errors, then commit.
+- After each milestone: build, tests, no console errors, then commit and push `main`
+  to the private GitHub repo `vihuse/christmas-brawl`.
 - Keep this file's Status section up to date at the end of each milestone.
