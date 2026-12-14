@@ -7,7 +7,7 @@
 | Archer: rogue, hooded, crossbow | `Rogue_Hooded.glb`, `crossbow_2handed.gltf`, bolt `arrow_crossbow.gltf`. | 2-handed crossbow on `handslot.r`, to match the 2H ranged clips. |
 | Knight with a shield | Knight.glb has no shield mesh; shields are separate props. | `shield_badge_color` on `handslot.l`, `sword_1handed` on `handslot.r`. |
 | Skeleton Archer | No archer model. Skeletons: Mage, Minion, Rogue, Warrior. | `Skeleton_Rogue.glb` + `Skeleton_Crossbow` (bolt: `Skeleton_Arrow`). |
-| Arena cover and bushes | KayKit Forest Nature Pack 1.0 (bushes, rocks, trees, grass). | 15 models in `public/assets/forest`. |
+| Arena cover and bushes | KayKit Forest Nature Pack 1.0 (bushes, rocks, trees, grass). | `Rock_1_G`, `Rock_1_H` and `Bush_1_F` only, resized to one tile and recoloured in `src/entities/arena.ts`. |
 | Kenney Particle Pack | `PNG (Transparent)`, 80 sprites. | 14 sprites in `public/assets/vfx`. |
 | Brackeys VFX Bundle | Flipbooks are .tga, predrawn sheets are .png. | Not used yet. |
 

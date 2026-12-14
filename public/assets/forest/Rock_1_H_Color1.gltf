@@ -15,7 +15,7 @@
     "nodes" : [
         {
             "mesh" : 0,
-            "name" : "Tree_3_A_Color1"
+            "name" : "Rock_1_H_Color1"
         }
     ],
     "materials" : [
@@ -32,7 +32,7 @@
     ],
     "meshes" : [
         {
-            "name" : "Tree_3_A_Color1",
+            "name" : "Rock_1_H_Color1",
             "primitives" : [
                 {
                     "attributes" : {
@@ -63,61 +63,61 @@
         {
             "bufferView" : 0,
             "componentType" : 5126,
-            "count" : 746,
+            "count" : 140,
             "max" : [
-                1.5410791635513306,
-                3.245279550552368,
-                1.5465989112854004
+                0.7659637331962585,
+                1.8677520751953125,
+                0.7659637331962585
             ],
             "min" : [
-                -1.552119255065918,
-                -0.26131799817085266,
-                -1.5465991497039795
+                -0.7659637331962585,
+                0,
+                -0.7659637331962585
             ],
             "type" : "VEC3"
         },
         {
             "bufferView" : 1,
             "componentType" : 5126,
-            "count" : 746,
+            "count" : 140,
             "type" : "VEC2"
         },
         {
             "bufferView" : 2,
             "componentType" : 5126,
-            "count" : 746,
+            "count" : 140,
             "type" : "VEC3"
         },
         {
             "bufferView" : 3,
             "componentType" : 5123,
-            "count" : 2934,
+            "count" : 312,
             "type" : "SCALAR"
         }
     ],
     "bufferViews" : [
         {
             "buffer" : 0,
-            "byteLength" : 8952,
+            "byteLength" : 1680,
             "byteOffset" : 0,
             "target" : 34962
         },
         {
             "buffer" : 0,
-            "byteLength" : 5968,
-            "byteOffset" : 8952,
+            "byteLength" : 1120,
+            "byteOffset" : 1680,
             "target" : 34962
         },
         {
             "buffer" : 0,
-            "byteLength" : 8952,
-            "byteOffset" : 14920,
+            "byteLength" : 1680,
+            "byteOffset" : 2800,
             "target" : 34962
         },
         {
             "buffer" : 0,
-            "byteLength" : 5868,
-            "byteOffset" : 23872,
+            "byteLength" : 624,
+            "byteOffset" : 4480,
             "target" : 34963
         }
     ],
@@ -129,8 +129,8 @@
     ],
     "buffers" : [
         {
-            "byteLength" : 29740,
-            "uri" : "Tree_3_A_Color1.bin"
+            "byteLength" : 5104,
+            "uri" : "Rock_1_H_Color1.bin"
         }
     ]
 }

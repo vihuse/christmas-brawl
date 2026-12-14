@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { getClip, instantiateCharacter, type AssetLibrary, type CharacterInstance } from '../assets/loader';
 import { animName, type AnimKey, type CharacterAsset } from '../assets/manifest';
-import { ARENA, COVER } from '../data/arena';
-import { dampAngle, resolveCollisions, type Vec2 } from '../systems/movement';
+import { resolveCollisions, type Box, type Vec2 } from '../systems/collision';
+import { dampAngle } from '../systems/movement';
 
 const FADE = 0.15;
 const TURN_RATE = 14;
@@ -48,15 +48,13 @@ export class Unit {
   }
 
   /** @param dir movement direction, length 0 to 1 */
-  update(dir: Vec2, dt: number): void {
+  update(dir: Vec2, walls: readonly Box[], dt: number): void {
     const { speed, radius } = this.stats;
     const amount = Math.hypot(dir.x, dir.z);
     if (amount > 0) {
       const moved = resolveCollisions(
         { x: this.position.x + dir.x * speed * dt, z: this.position.z + dir.z * speed * dt, r: radius },
-        COVER,
-        ARENA.halfWidth,
-        ARENA.halfDepth,
+        walls,
       );
       this.position.x = moved.x;
       this.position.z = moved.z;

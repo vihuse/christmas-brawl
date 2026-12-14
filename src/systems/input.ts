@@ -1,4 +1,5 @@
-import { clampLength, type Vec2 } from './movement';
+import type { Vec2 } from './collision';
+import { clampLength } from './movement';
 
 /** Physical key positions, so WASD also works on non-QWERTY layouts. */
 const MOVE_KEYS: Record<string, Vec2> = {

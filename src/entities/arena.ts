@@ -1,100 +1,119 @@
 import * as THREE from 'three';
 import type { AssetLibrary } from '../assets/loader';
 import type { ForestKey } from '../assets/manifest';
-import { ARENA, BUSHES, COVER, type Prop } from '../data/arena';
+import type { Vec2 } from '../systems/collision';
+import { bushAt, TILE, type ArenaMap, type BushPatch } from '../systems/map';
+import { damp } from '../systems/movement';
 
-const GRASS_LIGHT = 0x8fc46a;
-const GRASS_DARK = 0x84ba61;
-const OUTSIDE = 0x5f9650;
-const TILE = 2;
+// The floor is dull and darker on purpose, so rocks and bushes stand out.
+const FLOOR = 0x5a6b62;
+const OUTSIDE = 0x3a4640;
+const ROCK_COLOR = 0xb3a798;
+const BUSH_COLOR = 0xb4e02e;
 
-function placeProp(lib: AssetLibrary, p: Prop): THREE.Object3D {
-  const o = lib.forest.get(p.model)!.clone();
-  o.position.set(p.x, 0, p.z);
-  o.rotation.y = p.rot ?? 0;
-  o.scale.setScalar(p.scale ?? 1);
-  o.traverse((c) => {
-    if ((c as THREE.Mesh).isMesh) c.castShadow = c.receiveShadow = true;
+/** Models are wider than their tile, so a wall shows no gaps that look passable. */
+const ROCK_FILL = 1.14;
+const BUSH_FILL = 1.25;
+const ROCK_HEIGHT = 1.6;
+/** Slightly above the waist of a normal-size character (about 0.65). */
+const BUSH_HEIGHT = 0.85;
+
+const HIDDEN_OPACITY = 0.4;
+const FADE_RATE = 10;
+const SWAY_ANGLE = 0.09;
+const SWAY_SPEED = 7;
+
+/** The model's geometry, resized to one tile (times `fill`) and standing on y = 0. */
+function tileGeometry(lib: AssetLibrary, key: ForestKey, height: number, fill: number): THREE.BufferGeometry {
+  let mesh: THREE.Mesh | undefined;
+  lib.forest.get(key)!.traverse((o) => {
+    if ((o as THREE.Mesh).isMesh) mesh = o as THREE.Mesh;
   });
-  return o;
+  if (!mesh) throw new Error(`No mesh in ${key}`);
+  const geometry = mesh.geometry.clone();
+  geometry.computeBoundingBox();
+  const box = geometry.boundingBox!;
+  const size = box.getSize(new THREE.Vector3());
+  const mid = box.getCenter(new THREE.Vector3());
+  geometry.translate(-mid.x, -box.min.y, -mid.z);
+  geometry.scale((TILE * fill) / size.x, height / size.y, (TILE * fill) / size.z);
+  return geometry;
 }
 
-/** Faint checker, so movement is easy to read on an open floor. */
-function floorTexture(): THREE.Texture {
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 2;
-  const ctx = canvas.getContext('2d')!;
-  for (let i = 0; i < 4; i++) {
-    ctx.fillStyle = `#${((i + (i >> 1)) % 2 ? GRASS_DARK : GRASS_LIGHT).toString(16)}`;
-    ctx.fillRect(i % 2, i >> 1, 1, 1);
-  }
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.magFilter = THREE.NearestFilter;
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(ARENA.halfWidth / TILE, ARENA.halfDepth / TILE);
-  return tex;
+/** Repeatable number per tile, so neighbours differ but every load looks the same. */
+const tileHash = (p: Vec2) => Math.abs(Math.round(p.x * 7 + p.z * 13));
+
+function buildRocks(lib: AssetLibrary, tiles: Vec2[]): THREE.Object3D[] {
+  const keys: ForestKey[] = ['rockA', 'rockB'];
+  const stone = new THREE.MeshStandardMaterial({ color: ROCK_COLOR, roughness: 0.9 });
+  return keys.map((key, k) => {
+    const geometry = tileGeometry(lib, key, ROCK_HEIGHT, ROCK_FILL);
+    const mine = tiles.filter((t) => tileHash(t) % 2 === k);
+    const mesh = new THREE.InstancedMesh(geometry, stone, mine.length);
+    const place = new THREE.Object3D();
+    mine.forEach((t, i) => {
+      place.position.set(t.x, 0, t.z);
+      place.rotation.y = ((tileHash(t) >> 1) % 4) * (Math.PI / 2);
+      place.updateMatrix();
+      mesh.setMatrixAt(i, place.matrix);
+    });
+    mesh.castShadow = mesh.receiveShadow = true;
+    return mesh;
+  });
 }
 
-/** Repeatable pseudo-random numbers: the border looks the same on every load. */
-function seededRandom(seed: number): () => number {
-  let s = seed;
-  return () => (s = (s * 16807) % 2147483647) / 2147483647;
-}
+/** One patch on screen: its own material, so it can fade without the others. */
+class BushView {
+  readonly group = new THREE.Group();
+  private readonly material = new THREE.MeshStandardMaterial({ color: BUSH_COLOR, roughness: 0.8, transparent: true });
+  private sway = 0;
 
-/** Trees and rocks just outside the walkable area. */
-function borderProps(): Prop[] {
-  const rnd = seededRandom(7);
-  const pick = (keys: ForestKey[]) => keys[Math.floor(rnd() * keys.length)];
-  const tall: ForestKey[] = ['treeA', 'treeB', 'treeC', 'treeD'];
-  // Only low models on the near side, where trees would hide the player.
-  const low: ForestKey[] = ['bushA', 'bushC', 'bushD', 'boulder', 'rockRound'];
-  const out: Prop[] = [];
-  const add = (keys: ForestKey[], x: number, z: number) =>
-    out.push({ model: pick(keys), x: x + (rnd() - 0.5) * 0.8, z: z + (rnd() - 0.5) * 0.8, rot: rnd() * Math.PI * 2 });
-
-  const { halfWidth: w, halfDepth: d } = ARENA;
-  for (let x = -w - 2; x <= w + 2; x += 2.8) {
-    add(tall, x, -d - 2.2);
-    add(tall, x + 1.4, -d - 5);
-    add(low, x, d + 2);
-  }
-  for (let z = -d; z <= d; z += 2.8) {
-    for (const side of [-1, 1]) {
-      add(z > d - 5 ? low : tall, side * (w + 2.4), z);
-      add(tall, side * (w + 5.4), z + 1.4);
+  constructor(readonly patch: BushPatch, geometry: THREE.BufferGeometry) {
+    for (const t of patch.tiles) {
+      const mesh = new THREE.Mesh(geometry, this.material);
+      mesh.position.set(t.x, 0, t.z);
+      mesh.rotation.y = (tileHash(t) % 4) * (Math.PI / 2);
+      mesh.castShadow = mesh.receiveShadow = true;
+      this.group.add(mesh);
     }
   }
-  return out;
+
+  update(occupied: boolean, time: number, dt: number): void {
+    const t = damp(FADE_RATE, dt);
+    this.material.opacity += ((occupied ? HIDDEN_OPACITY : 1) - this.material.opacity) * t;
+    this.sway += ((occupied ? 1 : 0) - this.sway) * t;
+    for (const m of this.group.children) {
+      const phase = time * SWAY_SPEED + m.position.x + m.position.z;
+      m.rotation.x = Math.sin(phase) * SWAY_ANGLE * this.sway;
+      m.rotation.z = Math.cos(phase * 0.8) * SWAY_ANGLE * this.sway;
+    }
+  }
 }
 
-function grassTufts(): Prop[] {
-  const rnd = seededRandom(21);
-  return Array.from({ length: 70 }, () => ({
-    model: rnd() < 0.5 ? 'grassA' : 'grassB',
-    x: (rnd() * 2 - 1) * (ARENA.halfWidth - 0.5),
-    z: (rnd() * 2 - 1) * (ARENA.halfDepth - 0.5),
-    rot: rnd() * Math.PI * 2,
-  }));
-}
+/** Draws a map: plain floor, rocks and bushes. */
+export class ArenaView {
+  readonly group = new THREE.Group();
+  private readonly bushes: BushView[];
+  private time = 0;
 
-export function buildArena(lib: AssetLibrary): THREE.Group {
-  const group = new THREE.Group();
+  constructor(lib: AssetLibrary, private readonly map: ArenaMap) {
+    const plane = (w: number, d: number, color: number, y: number) => {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshStandardMaterial({ color }));
+      m.rotation.x = -Math.PI / 2;
+      m.position.y = y;
+      m.receiveShadow = true;
+      return m;
+    };
+    this.group.add(plane(160, 160, OUTSIDE, -0.03), plane(map.halfWidth * 2, map.halfDepth * 2, FLOOR, 0));
+    this.group.add(...buildRocks(lib, map.rockTiles));
+    const geometry = tileGeometry(lib, 'bush', BUSH_HEIGHT, BUSH_FILL);
+    this.bushes = map.bushes.map((p) => new BushView(p, geometry));
+    this.group.add(...this.bushes.map((b) => b.group));
+  }
 
-  const outside = new THREE.Mesh(new THREE.PlaneGeometry(140, 140), new THREE.MeshStandardMaterial({ color: OUTSIDE }));
-  outside.rotation.x = -Math.PI / 2;
-  outside.position.y = -0.03;
-  const floor = new THREE.Mesh(
-    new THREE.PlaneGeometry(ARENA.halfWidth * 2, ARENA.halfDepth * 2),
-    new THREE.MeshStandardMaterial({ map: floorTexture() }),
-  );
-  floor.rotation.x = -Math.PI / 2;
-  outside.receiveShadow = floor.receiveShadow = true;
-  group.add(outside, floor);
-
-  for (const p of [...COVER, ...BUSHES, ...borderProps(), ...grassTufts()]) group.add(placeProp(lib, p));
-  // Nothing in here moves: compute matrices once.
-  group.updateMatrixWorld(true);
-  group.traverse((o) => (o.matrixAutoUpdate = o.matrixWorldAutoUpdate = false));
-  return group;
+  update(player: Vec2, dt: number): void {
+    this.time += dt;
+    const inside = bushAt(this.map, player);
+    for (const b of this.bushes) b.update(b.patch === inside, this.time, dt);
+  }
 }

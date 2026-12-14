@@ -1,14 +1,15 @@
-// M2: arena, top-down camera and the Archer moving with idle/run.
+// Arena, top-down camera and the Archer moving with idle/run.
 // Open /?assets for the asset and animation check scene.
 import * as THREE from 'three';
 import { loadAssets } from './assets/loader';
 import { CHARACTERS } from './assets/manifest';
-import { PLAYER_SPAWN } from './data/arena';
+import { arena01 } from './data/maps/arena01';
 import { startAssetCheck } from './debug/assetCheck';
-import { buildArena } from './entities/arena';
+import { ArenaView } from './entities/arena';
 import { Unit } from './entities/unit';
 import { TopDownCamera } from './systems/camera';
 import { Input } from './systems/input';
+import { parseMap } from './systems/map';
 
 const app = document.getElementById('app')!;
 const overlay = document.getElementById('overlay')!;
@@ -36,16 +37,19 @@ function setStatus(html: string) {
 }
 
 function startGame(lib: Awaited<ReturnType<typeof loadAssets>>) {
-  scene.add(buildArena(lib));
-  const player = new Unit(lib, CHARACTERS.archer, { speed: 6, radius: 0.5 }, PLAYER_SPAWN);
+  const map = parseMap(arena01);
+  const arena = new ArenaView(lib, map);
+  scene.add(arena.group);
+  const player = new Unit(lib, CHARACTERS.archer, { speed: 6, radius: 0.5 }, map.playerSpawn);
   scene.add(player.root);
   const input = new Input();
-  const view = new TopDownCamera(player.position);
+  const view = new TopDownCamera(player.position, map.halfWidth, map.halfDepth);
   setStatus('Move: <b>WASD</b> or arrow keys');
   return {
     camera: view.camera,
     update: (dt: number) => {
-      player.update(input.move(), dt);
+      player.update(input.move(), map.rocks, dt);
+      arena.update(player.position, dt);
       view.follow(player.position, dt);
     },
   };

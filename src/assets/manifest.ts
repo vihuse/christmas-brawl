@@ -141,21 +141,9 @@ export type EnemyKey = keyof typeof ENEMIES;
 
 /** KayKit Forest Nature Pack models for the arena. */
 export const FOREST = {
-  bushA: `${BASE}/forest/Bush_1_F_Color1.gltf`,
-  bushB: `${BASE}/forest/Bush_2_E_Color1.gltf`,
-  bushC: `${BASE}/forest/Bush_4_E_Color1.gltf`,
-  bushD: `${BASE}/forest/Bush_4_F_Color1.gltf`,
-  rockTall: `${BASE}/forest/Rock_1_G_Color1.gltf`,
-  rockWide: `${BASE}/forest/Rock_1_I_Color1.gltf`,
-  rockRound: `${BASE}/forest/Rock_2_D_Color1.gltf`,
-  boulder: `${BASE}/forest/Rock_3_G_Color1.gltf`,
-  boulderBig: `${BASE}/forest/Rock_3_K_Color1.gltf`,
-  treeA: `${BASE}/forest/Tree_1_A_Color1.gltf`,
-  treeB: `${BASE}/forest/Tree_2_A_Color1.gltf`,
-  treeC: `${BASE}/forest/Tree_3_A_Color1.gltf`,
-  treeD: `${BASE}/forest/Tree_4_A_Color1.gltf`,
-  grassA: `${BASE}/forest/Grass_1_B_Color1.gltf`,
-  grassB: `${BASE}/forest/Grass_2_B_Color1.gltf`,
+  rockA: `${BASE}/forest/Rock_1_G_Color1.gltf`,
+  rockB: `${BASE}/forest/Rock_1_H_Color1.gltf`,
+  bush: `${BASE}/forest/Bush_1_F_Color1.gltf`,
 } as const;
 export type ForestKey = keyof typeof FOREST;
 
