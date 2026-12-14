@@ -4,11 +4,14 @@ import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import {
   ANIMATION_FILES,
   CHARACTERS,
+  COMBAT,
   DEFAULT_ANIMS,
   ENEMIES,
+  FOREST,
   VFX,
   WEAPONS,
   type CharacterAsset,
+  type ForestKey,
   type VfxKey,
   type WeaponKey,
 } from './manifest';
@@ -21,21 +24,25 @@ export interface AssetLibrary {
   clips: Map<string, THREE.AnimationClip>;
   models: Map<string, GLTF>; // keyed by url
   weapons: Map<WeaponKey, THREE.Object3D>;
+  forest: Map<ForestKey, THREE.Object3D>;
   textures: Map<VfxKey, THREE.Texture>;
 }
 
 export async function loadAssets(onProgress?: (done: number, total: number) => void): Promise<AssetLibrary> {
   const characterUrls = [...Object.values(CHARACTERS), ...Object.values(ENEMIES)].map((c) => c.url);
   const weaponEntries = Object.entries(WEAPONS) as [WeaponKey, string][];
+  const forestEntries = Object.entries(FOREST) as [ForestKey, string][];
   const vfxEntries = Object.entries(VFX) as [VfxKey, string][];
-  const total = ANIMATION_FILES.length + characterUrls.length + weaponEntries.length + vfxEntries.length;
+  const total =
+    ANIMATION_FILES.length + characterUrls.length + weaponEntries.length + forestEntries.length + vfxEntries.length;
   let done = 0;
   const tick = <T>(p: Promise<T>) => p.then((v) => (onProgress?.(++done, total), v));
 
-  const [animGltfs, charGltfs, weaponGltfs, textures] = await Promise.all([
+  const [animGltfs, charGltfs, weaponGltfs, forestGltfs, textures] = await Promise.all([
     Promise.all(ANIMATION_FILES.map((u) => tick(gltfLoader.loadAsync(u)))),
     Promise.all(characterUrls.map((u) => tick(gltfLoader.loadAsync(u)))),
     Promise.all(weaponEntries.map(([, u]) => tick(gltfLoader.loadAsync(u)))),
+    Promise.all(forestEntries.map(([, u]) => tick(gltfLoader.loadAsync(u)))),
     Promise.all(vfxEntries.map(([, u]) => tick(textureLoader.loadAsync(u)))),
   ]);
 
@@ -48,13 +55,16 @@ export async function loadAssets(onProgress?: (done: number, total: number) => v
   const weapons = new Map<WeaponKey, THREE.Object3D>();
   weaponEntries.forEach(([k], i) => weapons.set(k, weaponGltfs[i].scene));
 
+  const forest = new Map<ForestKey, THREE.Object3D>();
+  forestEntries.forEach(([k], i) => forest.set(k, forestGltfs[i].scene));
+
   const tex = new Map<VfxKey, THREE.Texture>();
   vfxEntries.forEach(([k], i) => {
     textures[i].colorSpace = THREE.SRGBColorSpace;
     tex.set(k, textures[i]);
   });
 
-  const lib = { clips, models, weapons, textures: tex };
+  const lib = { clips, models, weapons, forest, textures: tex };
   validateManifest(lib);
   return lib;
 }
@@ -64,6 +74,7 @@ function validateManifest(lib: AssetLibrary): void {
   const missing: string[] = [];
   const assets: CharacterAsset[] = [...Object.values(CHARACTERS), ...Object.values(ENEMIES)];
   const clipNames = new Set<string>(Object.values(DEFAULT_ANIMS));
+  for (const steps of Object.values(COMBAT)) for (const s of steps) clipNames.add(s.clip);
   for (const a of assets) for (const n of Object.values(a.anims ?? {})) clipNames.add(n);
   for (const n of clipNames) if (!lib.clips.has(n)) missing.push(`clip "${n}"`);
   for (const a of assets) {
@@ -100,6 +111,7 @@ export function instantiateCharacter(lib: AssetLibrary, asset: CharacterAsset): 
     const weapon = lib.weapons.get(att.weapon);
     if (!bone || !weapon) throw new Error(`Cannot attach ${att.weapon} to ${att.bone}`);
     const w = weapon.clone();
+    w.rotation.y = att.rotY ?? 0;
     w.traverse((o) => {
       if ((o as THREE.Mesh).isMesh) o.castShadow = true;
     });

@@ -4,9 +4,9 @@ Top-down arena brawler demo. Vite + TypeScript + three.js.
 
 ```
 npm install
-npm run dev      # play at http://localhost:5173
+npm run dev      # play at http://localhost:5173 (add /?assets for the animation viewer)
 npm test         # unit tests (vitest)
-npm run inspect-assets   # regenerate docs/assets.md from ./assets_raw
+npm run inspect-assets   # regenerate docs/assets.md from ./assets_raw + docs/assets-notes.md
 ```
 
 `assets_raw/` holds the original packs and is git-ignored. Only the files the

@@ -4,8 +4,8 @@
 
 const BASE = '/assets';
 
-/** Logical animations every unit can play. */
-export type AnimKey = 'idle' | 'run' | 'walk' | 'attack' | 'skill' | 'hit' | 'death' | 'spawn';
+/** Logical animations every unit has. Attacks and skills are set per character. */
+export type AnimKey = 'idle' | 'run' | 'walk' | 'hit' | 'death' | 'spawn';
 
 /**
  * KayKit 2.0 characters ship without clips. All clips live in shared
@@ -15,27 +15,47 @@ export type AnimKey = 'idle' | 'run' | 'walk' | 'attack' | 'skill' | 'hit' | 'de
 export const ANIMATION_FILES = [
   `${BASE}/animations/Rig_Medium_General.glb`,
   `${BASE}/animations/Rig_Medium_MovementBasic.glb`,
+  `${BASE}/animations/Rig_Medium_MovementAdvanced.glb`,
+  `${BASE}/animations/Rig_Medium_CombatMelee.glb`,
+  `${BASE}/animations/Rig_Medium_CombatRanged.glb`,
 ] as const;
 
-/**
- * Default logical -> real clip mapping.
- * The FREE packs contain no attack or skill clips (no melee/ranged combat
- * sets), so `attack` and `skill` use the closest existing clips for now:
- * - attack: `Throw`    (arm swing forward)
- * - skill:  `Use_Item` (raise and use)
- * Swap these once the KayKit Character Animations pack is added.
- */
+/** Default logical -> real clip mapping. */
 export const DEFAULT_ANIMS: Record<AnimKey, string> = {
   idle: 'Idle_A',
   run: 'Running_A',
   walk: 'Walking_A',
-  attack: 'Throw',
-  skill: 'Use_Item',
   hit: 'Hit_A',
   death: 'Death_A',
   spawn: 'Spawn_Ground',
 };
 
+/** One step of a combat animation. Steps play in order. */
+export interface AnimStep {
+  clip: string;
+  /** Repeat until the game moves on. */
+  loop?: boolean;
+  /** Play once, then freeze on the last pose until the game moves on. */
+  hold?: boolean;
+  /** Start this many seconds into the clip. */
+  from?: number;
+}
+
+/** Combat clips. Slots without a user yet are reserved for future champions. */
+export const COMBAT = {
+  shoot_2h: [{ clip: 'Ranged_2H_Shoot' }],
+  // The shoot clip raises the weapon for its first 0.3 s; after aiming it is already up.
+  aim_shoot_2h: [{ clip: 'Ranged_2H_Aiming', hold: true }, { clip: 'Ranged_2H_Shoot', from: 0.3 }],
+  melee_1h: [{ clip: 'Melee_1H_Attack_Chop' }],
+  block: [{ clip: 'Melee_Blocking', loop: true }],
+  // Future champions:
+  spellcast_shoot: [{ clip: 'Ranged_Magic_Shoot' }],
+  spellcast_charge: [{ clip: 'Ranged_Magic_Spellcasting', loop: true }],
+  '2h_spin': [{ clip: 'Melee_2H_Attack_Spin' }],
+  dualwield_stab: [{ clip: 'Melee_Dualwield_Attack_Stab' }],
+  throw: [{ clip: 'Throw' }],
+} satisfies Record<string, AnimStep[]>;
+export type CombatKey = keyof typeof COMBAT;
 /** Bones used as attachment points (real names; the loader sanitizes them). */
 export const BONES = {
   handRight: 'handslot.r',
@@ -44,9 +64,17 @@ export const BONES = {
   chest: 'chest',
 } as const;
 
+/**
+ * Crossbow models point along z, but the 2H ranged clips aim the hand's x axis
+ * forward. Without this turn they would shoot sideways.
+ */
+const CROSSBOW_ROT_Y = Math.PI / 2;
+
 export interface WeaponAttachment {
   weapon: WeaponKey;
   bone: string;
+  /** Extra rotation around the bone's y axis, radians. */
+  rotY?: number;
 }
 
 export interface CharacterAsset {
@@ -54,10 +82,12 @@ export interface CharacterAsset {
   attachments: WeaponAttachment[];
   /** Per-character clip overrides on top of DEFAULT_ANIMS. */
   anims?: Partial<Record<AnimKey, string>>;
+  basic: CombatKey;
+  skill?: CombatKey;
 }
 
 export const WEAPONS = {
-  crossbow: `${BASE}/weapons/crossbow_1handed.gltf`,
+  crossbow: `${BASE}/weapons/crossbow_2handed.gltf`,
   crossbowBolt: `${BASE}/weapons/arrow_crossbow.gltf`,
   knightShield: `${BASE}/weapons/shield_badge_color.gltf`,
   knightSword: `${BASE}/weapons/sword_1handed.gltf`,
@@ -72,7 +102,10 @@ export const CHARACTERS = {
   /** Archer champion. Hooded variant exists in the pack. */
   archer: {
     url: `${BASE}/characters/Rogue_Hooded.glb`,
-    attachments: [{ weapon: 'crossbow', bone: BONES.handRight }],
+    attachments: [{ weapon: 'crossbow', bone: BONES.handRight, rotY: CROSSBOW_ROT_Y }],
+    anims: { idle: 'Melee_2H_Idle', run: 'Running_HoldingRifle' },
+    basic: 'shoot_2h',
+    skill: 'aim_shoot_2h',
   },
   /** Tank champion. */
   tank: {
@@ -81,6 +114,8 @@ export const CHARACTERS = {
       { weapon: 'knightSword', bone: BONES.handRight },
       { weapon: 'knightShield', bone: BONES.handLeft },
     ],
+    basic: 'melee_1h',
+    skill: 'block',
   },
 } satisfies Record<string, CharacterAsset>;
 export type CharacterKey = keyof typeof CHARACTERS;
@@ -92,14 +127,37 @@ export const ENEMIES = {
       { weapon: 'skeletonBlade', bone: BONES.handRight },
       { weapon: 'skeletonShield', bone: BONES.handLeft },
     ],
+    basic: 'melee_1h',
   },
   /** No "Skeleton Archer" model in the free pack: Skeleton_Rogue + crossbow. */
   skeletonArcher: {
     url: `${BASE}/enemies/Skeleton_Rogue.glb`,
-    attachments: [{ weapon: 'skeletonCrossbow', bone: BONES.handRight }],
+    attachments: [{ weapon: 'skeletonCrossbow', bone: BONES.handRight, rotY: CROSSBOW_ROT_Y }],
+    anims: { idle: 'Melee_2H_Idle', run: 'Running_HoldingRifle' },
+    basic: 'shoot_2h',
   },
 } satisfies Record<string, CharacterAsset>;
 export type EnemyKey = keyof typeof ENEMIES;
+
+/** KayKit Forest Nature Pack models for the arena. */
+export const FOREST = {
+  bushA: `${BASE}/forest/Bush_1_F_Color1.gltf`,
+  bushB: `${BASE}/forest/Bush_2_E_Color1.gltf`,
+  bushC: `${BASE}/forest/Bush_4_E_Color1.gltf`,
+  bushD: `${BASE}/forest/Bush_4_F_Color1.gltf`,
+  rockTall: `${BASE}/forest/Rock_1_G_Color1.gltf`,
+  rockWide: `${BASE}/forest/Rock_1_I_Color1.gltf`,
+  rockRound: `${BASE}/forest/Rock_2_D_Color1.gltf`,
+  boulder: `${BASE}/forest/Rock_3_G_Color1.gltf`,
+  boulderBig: `${BASE}/forest/Rock_3_K_Color1.gltf`,
+  treeA: `${BASE}/forest/Tree_1_A_Color1.gltf`,
+  treeB: `${BASE}/forest/Tree_2_A_Color1.gltf`,
+  treeC: `${BASE}/forest/Tree_3_A_Color1.gltf`,
+  treeD: `${BASE}/forest/Tree_4_A_Color1.gltf`,
+  grassA: `${BASE}/forest/Grass_1_B_Color1.gltf`,
+  grassB: `${BASE}/forest/Grass_2_B_Color1.gltf`,
+} as const;
+export type ForestKey = keyof typeof FOREST;
 
 /** Kenney Particle Pack sprites (transparent PNGs). */
 export const VFX = {
