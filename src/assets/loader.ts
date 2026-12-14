@@ -1,0 +1,115 @@
+import * as THREE from 'three';
+import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
+import {
+  ANIMATION_FILES,
+  CHARACTERS,
+  DEFAULT_ANIMS,
+  ENEMIES,
+  VFX,
+  WEAPONS,
+  type CharacterAsset,
+  type VfxKey,
+  type WeaponKey,
+} from './manifest';
+
+const gltfLoader = new GLTFLoader();
+const textureLoader = new THREE.TextureLoader();
+
+/** Everything loaded once at startup; instances are cloned from here. */
+export interface AssetLibrary {
+  clips: Map<string, THREE.AnimationClip>;
+  models: Map<string, GLTF>; // keyed by url
+  weapons: Map<WeaponKey, THREE.Object3D>;
+  textures: Map<VfxKey, THREE.Texture>;
+}
+
+export async function loadAssets(onProgress?: (done: number, total: number) => void): Promise<AssetLibrary> {
+  const characterUrls = [...Object.values(CHARACTERS), ...Object.values(ENEMIES)].map((c) => c.url);
+  const weaponEntries = Object.entries(WEAPONS) as [WeaponKey, string][];
+  const vfxEntries = Object.entries(VFX) as [VfxKey, string][];
+  const total = ANIMATION_FILES.length + characterUrls.length + weaponEntries.length + vfxEntries.length;
+  let done = 0;
+  const tick = <T>(p: Promise<T>) => p.then((v) => (onProgress?.(++done, total), v));
+
+  const [animGltfs, charGltfs, weaponGltfs, textures] = await Promise.all([
+    Promise.all(ANIMATION_FILES.map((u) => tick(gltfLoader.loadAsync(u)))),
+    Promise.all(characterUrls.map((u) => tick(gltfLoader.loadAsync(u)))),
+    Promise.all(weaponEntries.map(([, u]) => tick(gltfLoader.loadAsync(u)))),
+    Promise.all(vfxEntries.map(([, u]) => tick(textureLoader.loadAsync(u)))),
+  ]);
+
+  const clips = new Map<string, THREE.AnimationClip>();
+  for (const g of animGltfs) for (const c of g.animations) clips.set(c.name, c);
+
+  const models = new Map<string, GLTF>();
+  characterUrls.forEach((u, i) => models.set(u, charGltfs[i]));
+
+  const weapons = new Map<WeaponKey, THREE.Object3D>();
+  weaponEntries.forEach(([k], i) => weapons.set(k, weaponGltfs[i].scene));
+
+  const tex = new Map<VfxKey, THREE.Texture>();
+  vfxEntries.forEach(([k], i) => {
+    textures[i].colorSpace = THREE.SRGBColorSpace;
+    tex.set(k, textures[i]);
+  });
+
+  const lib = { clips, models, weapons, textures: tex };
+  validateManifest(lib);
+  return lib;
+}
+
+/** Fail loudly if the manifest names a clip or bone the files don't have. */
+function validateManifest(lib: AssetLibrary): void {
+  const missing: string[] = [];
+  const assets: CharacterAsset[] = [...Object.values(CHARACTERS), ...Object.values(ENEMIES)];
+  const clipNames = new Set<string>(Object.values(DEFAULT_ANIMS));
+  for (const a of assets) for (const n of Object.values(a.anims ?? {})) clipNames.add(n);
+  for (const n of clipNames) if (!lib.clips.has(n)) missing.push(`clip "${n}"`);
+  for (const a of assets) {
+    const scene = lib.models.get(a.url)!.scene;
+    for (const att of a.attachments) {
+      if (!findBone(scene, att.bone)) missing.push(`bone "${att.bone}" in ${a.url}`);
+    }
+  }
+  if (missing.length) throw new Error(`Asset manifest mismatch: ${missing.join(', ')}`);
+}
+
+/** GLTFLoader sanitizes node names ("handslot.r" -> "handslotr"), so look up both. */
+export function findBone(root: THREE.Object3D, name: string): THREE.Object3D | undefined {
+  return (
+    root.getObjectByName(name) ?? root.getObjectByName(THREE.PropertyBinding.sanitizeNodeName(name))
+  );
+}
+
+/** A ready-to-use animated instance of a character asset. */
+export interface CharacterInstance {
+  root: THREE.Object3D;
+  mixer: THREE.AnimationMixer;
+}
+
+export function instantiateCharacter(lib: AssetLibrary, asset: CharacterAsset): CharacterInstance {
+  const src = lib.models.get(asset.url);
+  if (!src) throw new Error(`Model not loaded: ${asset.url}`);
+  const root = SkeletonUtils.clone(src.scene);
+  root.traverse((o) => {
+    if ((o as THREE.Mesh).isMesh) o.castShadow = true;
+  });
+  for (const att of asset.attachments) {
+    const bone = findBone(root, att.bone);
+    const weapon = lib.weapons.get(att.weapon);
+    if (!bone || !weapon) throw new Error(`Cannot attach ${att.weapon} to ${att.bone}`);
+    const w = weapon.clone();
+    w.traverse((o) => {
+      if ((o as THREE.Mesh).isMesh) o.castShadow = true;
+    });
+    bone.add(w);
+  }
+  return { root, mixer: new THREE.AnimationMixer(root) };
+}
+
+export function getClip(lib: AssetLibrary, name: string): THREE.AnimationClip {
+  const c = lib.clips.get(name);
+  if (!c) throw new Error(`Clip not found: ${name}`);
+  return c;
+}

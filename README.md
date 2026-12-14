@@ -1,0 +1,14 @@
+# Christmas Brawl (prototype)
+
+Top-down arena brawler demo. Vite + TypeScript + three.js.
+
+```
+npm install
+npm run dev      # play at http://localhost:5173
+npm test         # unit tests (vitest)
+npm run inspect-assets   # regenerate docs/assets.md from ./assets_raw
+```
+
+`assets_raw/` holds the original packs and is git-ignored. Only the files the
+game uses live in `public/assets/`. Asset licenses: KayKit (CC0, Kay Lousberg),
+Kenney Particle Pack (CC0).
