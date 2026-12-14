@@ -4,7 +4,7 @@ import { resolveCollisions, type Box, type Circle, type Vec2 } from './collision
 import { AttackState } from './combat';
 import type { BushPatch } from './map';
 import { dampAngle } from './movement';
-import { StatusSet, type StatusSource } from './status';
+import { StatusSet } from './status';
 
 const TURN_RATE = 14;
 const ATTACK_TURN_RATE = 35;
@@ -12,7 +12,7 @@ const ATTACK_TURN_RATE = 35;
 const ATTACK_FACING_TIME = 0.45;
 /** An attack asked for slightly too early still happens if it gets ready within this time. */
 const ATTACK_BUFFER = 0.25;
-/** Attacking from a bush shows the unit to everyone for this long. */
+/** Attacking from a bush or getting hurt in it shows the unit to everyone for this long. */
 const REVEAL_TIME = 1;
 /** How long a body stays in the world. */
 export const CORPSE_TIME = 2.2;
@@ -67,7 +67,7 @@ export class Unit {
   /** The bush patch the unit stands in. Kept up to date by the World. */
   bush: BushPatch | undefined;
   deadTime = 0;
-  /** Seconds it stays visible in a bush after attacking. */
+  /** Seconds it stays visible in a bush after attacking or getting hurt. */
   revealed = 0;
   private buffered: { aim: Vec2; left: number } | null = null;
   /** Seconds until the skill goes off, or null when not casting. */
@@ -112,16 +112,21 @@ export class Unit {
     return this.alive && this.calmFor >= REGEN.delay && this.hp < this.def.hp;
   }
 
+  /** Can be seen in a bush for a moment. */
+  reveal(): void {
+    this.revealed = REVEAL_TIME;
+  }
+
   /** Took or dealt damage: healing stops and has to wait again. */
   enterCombat(): void {
     this.calmFor = 0;
   }
 
-  /** @param damage what a basic attack of this unit really took from an enemy */
-  charge(damage: number): void {
+  /** A basic attack of this unit hit an enemy. Call it once per enemy. */
+  charge(): void {
     const { skill } = this.def;
     if (!skill || !this.alive) return;
-    const charge = this.superCharge + damage / skill.chargeDamage;
+    const charge = this.superCharge + 1 / skill.chargeHits;
     // Rounding must not leave it a hair short of full.
     this.superCharge = charge > 1 - 1e-6 ? 1 : charge;
   }
@@ -133,7 +138,7 @@ export class Unit {
     this.superCharge = 0;
   }
 
-  addStatus(effect: StatusEffect, source?: StatusSource): void {
+  addStatus(effect: StatusEffect, source?: Unit): void {
     this.status.add(effect, source);
     if (!this.status.canAct) this.interrupt();
   }
@@ -155,7 +160,7 @@ export class Unit {
       this.stepAttack(intent.attack, aim, dt, actions);
     }
     actions.attackLanded = this.attack.step(dt * attackRate);
-    if (Object.values(actions).some(Boolean)) this.revealed = REVEAL_TIME;
+    if (Object.values(actions).some(Boolean)) this.reveal();
 
     if (this.focus && (this.focus.left -= dt) <= 0) this.focus = null;
     this.move(intent.move, canAct ? intent.aim : null, solids, others, dt);

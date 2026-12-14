@@ -153,11 +153,21 @@ describe('super charge', () => {
       expect(player.skillReady).toBe(true);
     }
   });
-  it('counts only the damage that gets through a shield', () => {
+  it('counts a hit on a shield like any other', () => {
     const { world, run, player, enemy } = duel('tank', []);
-    world.applyStatus(enemy, { kind: 'shield', time: 5, amount: 0.5 });
+    world.applyStatus(enemy, { kind: 'shield', time: 5, amount: 1 });
     run(0.5, { aim: UP, attack: true });
-    expect(player.superCharge).toBeCloseTo(1 / 6);
+    expect(enemy.hp).toBe(enemy.def.hp);
+    expect(player.superCharge).toBeCloseTo(1 / 3);
+  });
+  it('counts every enemy that one swing hits', () => {
+    const map = parseMap(['XXXXX', 'X2.3X', 'X.1.X', 'XXXXX'].join('\n'));
+    const world = new World(map, [CHAMPIONS.tank, CHAMPIONS.archer, CHAMPIONS.archer].map((def, i) => ({ team: i + 1, def })));
+    const [player, ...enemies] = world.units;
+    enemies.forEach((e, i) => Object.assign(e, { x: player.x + (i ? 0.8 : -0.8), z: player.z - 1.6 }));
+    for (let i = 0; i < 0.5 / DT; i++) world.step(new Map([[player.id, { ...IDLE, aim: UP, attack: true }]]));
+    for (const e of enemies) expect(e.hp).toBeLessThan(e.def.hp);
+    expect(player.superCharge).toBeCloseTo(2 / 3);
   });
   it('does not charge from damage taken or from the skill', () => {
     const { world, run, player, enemy } = duel('archer', ['.']);
@@ -176,27 +186,18 @@ describe('super charge', () => {
     run(REGEN.delay + 0.5, {});
     expect(player.regenerating).toBe(true);
 
-    world.applyStatus(enemy, poison, { unit: player, basic: true });
-    run(0.6, {});
+    world.applyStatus(enemy, { ...poison, amount: 1000 }, player);
+    expect(run(0.6, {})).toContainEqual({ type: 'death', unit: enemy.id, by: player.id });
     expect(player.regenerating).toBe(false);
-    expect(player.superCharge).toBeCloseTo(10 / player.def.skill!.chargeDamage);
-    expect(enemy.superCharge).toBe(0);
-
-    // From a skill it is still the player's damage, but it does not charge.
-    enemy.status.clear();
-    player.superCharge = 0;
-    world.applyStatus(enemy, { ...poison, amount: 1000 }, { unit: player, basic: false });
-    expect(run(1, {})).toContainEqual({ type: 'death', unit: enemy.id, by: player.id });
-    expect(player.superCharge).toBe(0);
   });
-  it('charges from the poison of a basic shot', () => {
+  it('counts the basic hit that poisons, not the poison ticks', () => {
     const { world, run, player, enemy } = duel('archer', ['.']);
-    const shot = { ...CHAMPIONS.archer.basic, damage: 0, onHit: { kind: 'poison', time: 1, amount: 20 } } as const;
+    const shot = { ...CHAMPIONS.archer.basic, onHit: { kind: 'poison', time: 1, amount: 20 } } as const;
     Object.assign(player, { def: { ...player.def, basic: shot } });
     world.fire(player, shot, UP);
     run(2, {});
-    expect(enemy.def.hp - enemy.hp).toBeCloseTo(20);
-    expect(player.superCharge).toBeCloseTo(20 / player.def.skill!.chargeDamage);
+    expect(enemy.def.hp - enemy.hp).toBeCloseTo(shot.damage + 20);
+    expect(player.superCharge).toBeCloseTo(1 / 4);
   });
   it('is lost on death', () => {
     const { world, player } = duel('archer', ['.']);
@@ -320,6 +321,28 @@ describe('bushes', () => {
     expect(seen()).toBe(false);
     player.z = enemy.z + 2;
     expect(seen()).toBe(true);
+  });
+  it('stop hiding a unit for 1 s after any damage', () => {
+    const { world, run, player, enemy } = duel('archer', ['B', '.', '.']);
+    enemy.z += 2;
+    run(DT, {});
+    const seen = () => canSee(1, enemy, world.units);
+    const hurt = [
+      () => world.damage(enemy, 1, player),
+      () => {
+        world.applyStatus(enemy, { kind: 'poison', time: 0.5, amount: 10 }, player);
+        run(0.5, {});
+      },
+    ];
+    for (const act of hurt) {
+      expect(seen()).toBe(false);
+      act();
+      expect(seen()).toBe(true);
+      run(0.9, {});
+      expect(seen()).toBe(true);
+      run(0.2, {});
+      expect(seen()).toBe(false);
+    }
   });
 });
 

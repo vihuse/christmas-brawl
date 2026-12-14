@@ -1,0 +1,66 @@
+// The text on a champion card, written from the champion's data so that it is always right.
+import type { BasicAttack, SkillDef, StatusEffect, StatusKind, UnitDef } from '../data/types';
+
+const percent = (share = 0) => `${Math.round(share * 100)}%`;
+/** 1 becomes "1.0", so that a column of numbers looks the same. */
+const decimal = (n: number) => (Number.isInteger(n) ? n.toFixed(1) : String(n));
+
+const STATUS_TEXT: Record<StatusKind, (status: StatusEffect) => string> = {
+  stun: ({ time }) => `stuns ${time} s`,
+  root: ({ time }) => `roots ${time} s`,
+  sleep: ({ time }) => `puts to sleep ${time} s`,
+  poison: ({ amount }) => `poison ${amount} dmg/s`,
+  heal: ({ amount }) => `heals ${amount} HP/s`,
+  shield: ({ amount }) => `blocks ${percent(amount)} damage`,
+  slow: ({ amount }) => `-${percent(amount)} speed`,
+  haste: ({ amount }) => `+${percent(amount)} speed`,
+  frenzy: ({ amount }) => `+${percent(amount)} speed and attack speed`,
+};
+/** These already say how long they last. */
+const TIMED: readonly StatusKind[] = ['stun', 'root', 'sleep'];
+
+/** Statuses that last equally long share one time at the end. */
+function statusTexts(statuses: readonly StatusEffect[]): string[] {
+  return statuses.flatMap((status, i) => {
+    const text = STATUS_TEXT[status.kind](status);
+    const next = statuses[i + 1];
+    const sharesTime = next && next.time === status.time && !TIMED.includes(next.kind);
+    return TIMED.includes(status.kind) || sharesTime ? [text] : [text, `${status.time} s`];
+  });
+}
+
+function specialText({ icon, effect, chargeHits }: SkillDef): string {
+  const parts =
+    effect.kind === 'shot'
+      ? [
+          `${effect.shot.pierce ? 'piercing ' : ''}${icon}`,
+          `${effect.shot.damage} dmg`,
+          ...statusTexts(effect.shot.onHit ? [effect.shot.onHit] : []),
+        ]
+      : statusTexts(effect.statuses);
+  return [...parts, `${chargeHits} hits to charge`].join(', ');
+}
+
+function attackRate({ ammo, cooldown }: BasicAttack): string {
+  return ammo ? `${ammo.max} shots, ${decimal(ammo.rechargeTime)} s reload` : `1 hit / ${decimal(cooldown)} s`;
+}
+
+export interface ChampionCard {
+  name: string;
+  stats: [label: string, value: string][];
+  special: string | null;
+}
+
+export function championCard({ name, hp, speed, basic, skill }: UnitDef): ChampionCard {
+  return {
+    name,
+    stats: [
+      ['HP', String(hp)],
+      ['Speed', decimal(speed)],
+      ['Damage', `${basic.damage} per hit`],
+      ['Attack', attackRate(basic)],
+      ['Range', decimal(basic.range)],
+    ],
+    special: skill ? specialText(skill) : null,
+  };
+}

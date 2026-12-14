@@ -17,7 +17,7 @@ import { Screens, type Portraits } from './ui/screens';
 import { SkillIcon } from './ui/skillIcon';
 
 const KEYS =
-  'Move: <b>WASD</b> | Aim: <b>mouse</b> | Attack: <b>left click</b> | Skill: <b>E</b> or <b>right click</b> | Restart: <b>R</b> | Menu: <b>Esc</b>';
+  'Move: <b>WASD</b> | Aim: <b>mouse</b> | Attack: <b>left click</b> | Special: <b>E</b> or <b>right click</b> | Restart: <b>R</b> | Menu: <b>Esc</b>';
 /** The player's team. The menu background also looks from here. */
 const TEAM = 1;
 /** Time to see the last unit fall before the result covers it. */

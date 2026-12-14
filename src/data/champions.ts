@@ -27,8 +27,10 @@ import type { UnitDef } from './types';
  *   animSpeed     speed of the clip, 1 = normal. Set both so the hit matches the windup
  *
  * skill
- *   chargeDamage  damage to deal with basic attacks for a full charge:
- *                 basic.damage x the number of hits you want it to take
+ *   name          what players see; the UI calls every skill the "Special"
+ *   chargeHits    hits with basic attacks for a full charge. Every enemy hit counts
+ *                 as one, so a swing that hits two counts twice. Shields do not matter,
+ *                 and poison ticks do not count
  *   windup        seconds from the release to the effect
  *   aim           the shape drawn while aiming: line, cone, circle or self
  *   effect 'shot'    a projectile: damage, range, speed, radius as above, and
@@ -39,6 +41,7 @@ import type { UnitDef } from './types';
  * blocked), slow (speed lost), haste (move speed gained) and frenzy (move and
  * attack speed gained), and HP per second for poison and heal.
  *
+ * The champion cards are written from these numbers (src/ui/championCard.ts).
  * After a change, `npm run balance` plays 200 bot duels and shows who wins.
  *
  * Healing outside combat is the same for everyone: src/data/rules.ts.
@@ -50,7 +53,6 @@ const HEAVY_ARROW_RANGE = 15;
 export const CHAMPIONS = {
   archer: {
     name: 'Archer',
-    about: 'Shoots from far away. Keep your distance.',
     asset: CHARACTERS.archer,
     hp: 140,
     speed: 5,
@@ -69,10 +71,9 @@ export const CHAMPIONS = {
       ammo: { max: 3, rechargeTime: 1 },
     },
     skill: {
-      name: 'Heavy Arrow',
-      about: 'Goes through enemies and stuns them.',
+      name: 'Stun Arrow',
       icon: 'arrow',
-      chargeDamage: 88, // 4 hits
+      chargeHits: 4,
       windup: 0.35,
       aim: { kind: 'line', length: HEAVY_ARROW_RANGE, width: 1.4 },
       effect: {
@@ -91,9 +92,8 @@ export const CHAMPIONS = {
   },
   tank: {
     name: 'Tank',
-    about: 'Tough, with a wide sword swing. Get close.',
     asset: CHARACTERS.tank,
-    hp: 260,
+    hp: 290,
     speed: 5.3,
     radius: 0.65,
     scale: 1.25,
@@ -108,10 +108,9 @@ export const CHAMPIONS = {
       animSpeed: 1.3,
     },
     skill: {
-      name: 'Bulwark',
-      about: 'Blocks most damage and runs faster for 3\u00a0s.',
+      name: 'Shield',
       icon: 'shield',
-      chargeDamage: 90, // 3 hits
+      chargeHits: 3,
       windup: 0,
       aim: { kind: 'self', radius: 1.7 },
       effect: {

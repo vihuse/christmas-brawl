@@ -2,7 +2,29 @@
 
 One entry per milestone, newest first. How things work now is in `CLAUDE.md`.
 
-## Balance pass 1 (2026-12-14)
+## Balance and feedback round 2 (2026-12-14)
+
+- Tank HP 290. The rest of balance pass 1 stays.
+- The special charges per hit, not per damage: `chargeHits`, Archer 4 and Tank 3. Every
+  enemy a basic attack hits counts as one, with or without a shield. Poison ticks do not count.
+- Any damage taken in a bush, poison included, shows the unit for 1 s, like attacking does.
+- The UI says "Special" everywhere. The names are now "Stun Arrow" and "Shield"; older
+  entries and some code say Heavy Arrow and Bulwark.
+- Champion cards show numbers only, written from `champions.ts` by `src/ui/championCard.ts`.
+
+`npm run balance` with these values: the Archer wins 61%, typical duel 14 s. With the old
+charge rule, 290 HP gave 48%. Shields no longer slow down the Archer's charge, which gives
+that back. Tried with 1000 duels per row, not applied:
+
+| Change | Archer wins | Typical duel |
+|---|---|---|
+| none | 63% | 14 s |
+| Archer recharge 1.1 s | 45% | 14 s |
+| Stun Arrow damage 30 | 52% | 15 s |
+| Archer special after 5 hits | 39% | 14 s |
+| Tank special after 2 hits | 39% | 14 s |
+
+## Balance pass 1 (2026-12-14, `2eb2c97`)
 
 The M5.5 playtest felt too fast, with a Tank that was too strong.
 - Archer: speed 5, 22 damage, a shot back every 1 s, bolt speed 18.

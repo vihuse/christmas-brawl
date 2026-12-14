@@ -7,7 +7,7 @@ export const REVEAL_DISTANCE = 2.5;
 const AUTO_AIM_RANGE = 18;
 
 /**
- * Whether a team sees a unit. Bushes hide it, unless it attacked a moment ago or
+ * Whether a team sees a unit. Bushes hide it, unless it attacked or got hurt a moment ago or
  * someone of that team is close. Drawing, auto-aim and bots all use this rule.
  */
 export function canSee(team: Team, target: Unit, units: readonly Unit[]): boolean {

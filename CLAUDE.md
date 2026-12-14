@@ -9,7 +9,7 @@
 - **M4 done** (`056f5db`): status system, Heavy Arrow, Bulwark, camera that shows the whole range while aiming.
 - **M5 done** (`e7e3f97`): numbered teams, fixed sim step, bots, three modes, menus, bush hiding.
 - **M5.5 done** (`478b76d`): super charge, healing outside combat, skill icon, calmer bots, balance pass.
-- **Balance pass 1 done**; the user goes on tuning with `npm run balance`.
+- **Balance passes 1 (`2eb2c97`) and 2 done**; the user goes on tuning with `npm run balance`.
 - **Next: M6.** Do not start it until the user says so. First the phone performance check
   in `docs/roadmap.md`, on a full battery.
 - History and reasons per milestone: [docs/progress.md](docs/progress.md). Add an entry at each milestone.
@@ -42,7 +42,7 @@ either: [docs/roadmap.md](docs/roadmap.md).
   `src/render/bushes.ts` draws them in two passes (depth, then colour), so overlaps do not
   add up. Units in them stay opaque, with a soft pale edge (`unitMaterial.ts`).
 - `canSee` in `src/sim/targeting.ts` is the only visibility rule: a bush hides a unit from
-  other teams unless one of them is within 2.5 units or it attacked in the last second.
+  other teams unless one of them is within 2.5 units or it attacked or took damage in the last second (`Unit.reveal`).
   Drawing, auto-aim and bots all use it. A team shares what it sees.
 - The floor is light sand. Player bolts and aim shapes are blue, enemy bolts red;
   pale colours disappear on the sand.
@@ -81,7 +81,6 @@ either: [docs/roadmap.md](docs/roadmap.md).
   tunes balance by hand: do not change those values unasked.
 - `npm run balance` plays 200 Archer against Tank bot duels; `npm run balance tank.hp=290`
   also tries that one change. Target: Archer wins 40 to 55%, typical duel 15 to 25 s.
-  `chargeDamage` is damage times hits, so change it together with the basic damage.
 - Healing: after 4 s without taking or dealing damage, 8% of max HP per second
   (`src/data/rules.ts`). Pass the attacker to `World.damage`, or dealing damage will not count.
 - "Duos" is reserved for 2v2v2v2. The 2 v 2 mode is `teams2v2`; `?mode=duos` is an old alias.
@@ -108,9 +107,10 @@ either: [docs/roadmap.md](docs/roadmap.md).
   same kind twice keeps the longer time and the higher amount. Poison and heal tick every 0.5 s.
 - `haste` speeds up running only, `frenzy` running and attacks.
 - Give `applyStatus` a source for anything that deals damage over time. The source counts as
-  fighting, gets the charge if a basic attack caused it, and is `by` in the `death` event.
-- Super charge, no cooldowns: `Unit.superCharge` goes from 0 to 1 with the damage basic
-  attacks really deal (`skill.chargeDamage` is a full charge). Using the skill empties it,
+  fighting and is `by` in the `death` event.
+- Super charge, no cooldowns: `Unit.superCharge` goes from 0 to 1 per hit.
+  `skill.chargeHits` is a full charge. Every enemy a basic attack hits counts as one, shield
+  or not; damage over time ticks do not count. Using the skill empties it,
   death resets it, and neither damage taken nor the skill itself charges it.
 - A skill is data: charge, windup, aim shape and an effect. `src/sim/skills.ts` has one function per
   effect kind (`shot`, `self`). Add a kind there for new sorts of skill.
@@ -118,6 +118,11 @@ either: [docs/roadmap.md](docs/roadmap.md).
 - `Shot.heavy` turns on the glow, the trail and the screen shake.
 - Effects are pooled particles in `src/render/vfx.ts`, drawn in two draw calls. They fade by
   shrinking. Soft glows use a generated disc, because the Kenney glow looks dirty on sand.
+
+### UI text
+- Players see "Special", never skill or super. Code names can stay.
+- Champion cards show a name, numbers and one "Special" line, all written from the data by
+  `src/ui/championCard.ts`. No descriptions or flavour text. A new status kind needs its words there.
 
 ### Animation choices
 - Crossbows are mounted turned 90 degrees (`rotY` in the manifest); without it the 2H
@@ -176,10 +181,10 @@ Stats and skills are data (hp, speed, radius, model, tint, scale, basic, skill)
 + one skill function each. Implemented now:
 1. ARCHER: hooded Rogue, 2H crossbow.
    Basic: fast bolt, medium range, 3 ammo recharging one by one (pips UI).
-   Skill "Heavy Arrow": big slow glowing bolt, pierces, high damage,
+   Special "Stun Arrow" (Heavy Arrow in some code): big slow glowing bolt, pierces, high damage,
    STUN 1.2 s, charged by 4 basic hits. Anims: 2H ranged shoot / aim → shoot.
 2. TANK: Knight, scale 1.25, shield (left hand) + 1H sword, high HP, faster than the Archer.
-   Basic: short melee arc. Skill "Bulwark": shield bubble 3 s, −60% damage
+   Basic: short melee arc. Special "Shield" (Bulwark in some code): shield bubble 3 s, −60% damage
    taken, +35% move speed, charged by 3 basic hits. Anims: 1H melee / block loop.
 
 Planned (don't build yet, keep the systems ready): Support (root), Healer

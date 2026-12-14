@@ -5,17 +5,11 @@ import type { Unit } from './unit';
 /** Poison and heal act in steps of this many seconds, not every frame. */
 export const TICK = 0.5;
 
-/** Who caused a status. Damage over time counts as theirs. */
-export interface StatusSource {
-  unit: Unit;
-  /** It came from a basic attack, so its damage charges the skill. */
-  basic: boolean;
-}
-
 interface Active {
   left: number;
   amount: number;
-  source?: StatusSource;
+  /** Who caused it. Damage over time counts as theirs. */
+  source?: Unit;
   sinceTick: number;
 }
 
@@ -26,7 +20,7 @@ export class StatusSet {
    * A second effect of the same kind never shortens or weakens the first.
    * The one who caused the stronger effect keeps the credit; the newer one if they are equal.
    */
-  add({ kind, time, amount = 0 }: StatusEffect, source?: StatusSource): void {
+  add({ kind, time, amount = 0 }: StatusEffect, source?: Unit): void {
     const old = this.active.get(kind);
     this.active.set(kind, {
       left: Math.max(time, old?.left ?? 0),
@@ -76,7 +70,7 @@ export class StatusSet {
   }
 
   /** Advances the timers. Returns the HP that poison takes and heal gives in this step, and who poisoned it. */
-  step(dt: number): { damage: number; healing: number; source?: StatusSource } {
+  step(dt: number): { damage: number; healing: number; source?: Unit } {
     const result = { damage: 0, healing: 0, source: this.active.get('poison')?.source };
     for (const [kind, s] of this.active) {
       const ticking = kind === 'poison' || kind === 'heal';

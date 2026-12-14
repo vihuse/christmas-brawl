@@ -85,10 +85,8 @@ export type SkillEffect = { kind: 'shot'; shot: Shot } | { kind: 'self'; statuse
 export interface SkillDef {
   name: string;
   icon: 'arrow' | 'shield';
-  /** One line for the champion card. */
-  about: string;
-  /** Damage to deal with basic attacks to charge it fully. Using it empties the charge. */
-  chargeDamage: number;
+  /** Enemies to hit with basic attacks to charge it fully. Using it empties the charge. */
+  chargeHits: number;
   /** Seconds between the release and the effect. */
   windup: number;
   aim: AimShape;
@@ -97,8 +95,6 @@ export interface SkillDef {
 
 export interface UnitDef {
   name: string;
-  /** One line for the champion card. */
-  about: string;
   asset: CharacterAsset;
   hp: number;
   speed: number;

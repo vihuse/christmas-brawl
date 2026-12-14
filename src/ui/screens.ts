@@ -1,6 +1,7 @@
 import { CHAMPIONS, type ChampionKey } from '../data/champions';
 import { MODES, type ModeDef, type ModeKey } from '../data/modes';
 import { teamColor } from '../render/teamColors';
+import { championCard } from './championCard';
 import './screens.css';
 
 export type Portraits = Record<ChampionKey, string>;
@@ -15,6 +16,9 @@ function dots({ teams }: ModeDef): string {
     .map((size, i) => `<span>${`<i style="background:${css(teamColor(i + 1, 1))}"></i>`.repeat(size)}</span>`)
     .join('');
 }
+
+/** Keeps a number and its unit on the same line. */
+const keepUnits = (text: string) => text.replace(/(\d) (?=s\b|dmg|hits)/g, '$1&nbsp;');
 
 /**
  * Everything around a match: pick a mode, pick a champion, see the result.
@@ -46,10 +50,11 @@ export class Screens {
 
   champions(mode: ModeKey, onPick: (champion: ChampionKey) => void, onBack: () => void): void {
     const cards = CHAMPION_KEYS.map((key) => {
-      const { name, about, skill } = CHAMPIONS[key];
+      const { name, stats, special } = championCard(CHAMPIONS[key]);
+      const rows = stats.map(([label, value]) => `<tr><th>${label}</th><td>${keepUnits(value)}</td></tr>`).join('');
       return `<button class="card champion">
         <img src="${this.portraits[key]}" alt="" draggable="false">
-        <div><b>${name}</b><p>${about}</p><p><em>${skill.name}</em> ${skill.about}</p></div>
+        <div><b>${name}</b><table>${rows}</table>${special ? `<p><em>Special:</em> ${keepUnits(special)}</p>` : ''}</div>
       </button>`;
     });
     this.show(`<header><button class="back">‹ Back</button><h2>${MODES[mode].name}: pick your champion</h2></header>
