@@ -14,7 +14,7 @@ const MODE_LIST: ModeDef[] = Object.values(MODES);
 
 /** Everything that matters about a match, to compare two of them. */
 const snapshot = ({ world }: Match) =>
-  JSON.stringify([world.units.map((u) => [u.id, u.x, u.z, u.hp, u.facing, u.skillCooldown]), world.projectiles]);
+  JSON.stringify([world.units.map((u) => [u.id, u.x, u.z, u.hp, u.facing, u.superCharge]), world.projectiles]);
 
 describe('Match', () => {
   it('fills every free place with a bot', () => {
@@ -25,7 +25,7 @@ describe('Match', () => {
     }
   });
   it('gives a team two different champions', () => {
-    const { world } = new Match(map, MODES.duos, [{ team: 1, champion: 'archer' }], 5);
+    const { world } = new Match(map, MODES.teams2v2, [{ team: 1, champion: 'archer' }], 5);
     expect(world.units.map((u) => u.def.name).slice(0, 2)).toEqual(['Archer', 'Tank']);
     expect(world.units[2].def).not.toBe(world.units[3].def);
   });
@@ -81,6 +81,31 @@ describe('FixedClock', () => {
   });
 });
 
+/** Left-right-left changes of more than 10 degrees, in the worst second. People stay well below this. */
+const MAX_ZIGZAGS = 7;
+
+/** Records how often a direction swings back and forth. */
+function zigzagMeter() {
+  const times: number[] = [];
+  let last: Intent['move'] | null = null;
+  let side = 0;
+  let step = 0;
+  return {
+    add({ move }: Intent) {
+      step++;
+      if (Math.hypot(move.x, move.z) < 0.1) return;
+      const turn = last ? Math.atan2(last.x * move.z - last.z * move.x, last.x * move.x + last.z * move.z) : 0;
+      last = move;
+      if (Math.abs(turn) < Math.PI / 18) return;
+      if (Math.sign(turn) === -side) times.push(step * STEP);
+      side = Math.sign(turn);
+    },
+    get worstSecond() {
+      return Math.max(0, ...times.map((t) => times.filter((o) => o > t - 1 && o <= t).length));
+    },
+  };
+}
+
 describe('Bot', () => {
   /** A bot of team 1 against a Tank of team 2 that stands still. */
   const setup = (champion: ChampionKey, rows: string[]) => {
@@ -102,13 +127,21 @@ describe('Bot', () => {
   };
   const OPEN = ['XXXXXXX', 'X..2..X', 'X.....X', 'X.....X', 'X..1..X', 'XXXXXXX'];
 
+  it('cannot use the skill before it is charged', () => {
+    const { run, me } = setup('archer', OPEN);
+    const intents = run(0.6);
+    expect(me.superCharge).toBeLessThan(1);
+    expect(intents.some((i) => i.skill)).toBe(false);
+  });
   it('stuns with the arrow when the target is in range', () => {
-    const { run, enemy } = setup('archer', OPEN);
+    const { run, me, enemy } = setup('archer', OPEN);
+    me.superCharge = 1;
     expect(run(1.5).some((i) => i.skill)).toBe(true);
     expect(enemy.status.has('stun')).toBe(true);
   });
   it('raises the shield only after taking damage', () => {
     const { world, run, me } = setup('tank', OPEN);
+    me.superCharge = 1;
     expect(run(1).some((i) => i.skill)).toBe(false);
     world.damage(me, 10);
     run(0.1);
@@ -120,6 +153,27 @@ describe('Bot', () => {
     enemy.x += 2;
     world.step(new Map());
     expect(run(0.6).some((i) => i.attack || i.skill)).toBe(false);
+  });
+  it('walks around a rock corner without shaking', () => {
+    const corner = ['XXXXXXXXX', 'X.....2.X', 'X.......X', 'X.###...X', 'X.###...X', 'X.......X', 'X1......X', 'XXXXXXXXX'];
+    for (const champion of ['archer', 'tank'] as const) {
+      const { run, me, enemy } = setup(champion, corner);
+      const meter = zigzagMeter();
+      run(6).forEach((i) => meter.add(i));
+      expect(enemy.hp, champion).toBeLessThan(enemy.def.hp);
+      expect(me.x, champion).toBeGreaterThan(-5);
+      expect(meter.worstSecond, champion).toBeLessThanOrEqual(3);
+    }
+  });
+  it('does not shake in whole matches either', () => {
+    for (let seed = 1; seed <= 10; seed++) {
+      const match = new Match(map, MODES.ffa, [], seed);
+      const meters = match.world.units.map(zigzagMeter);
+      for (let i = 0; i < 60 / STEP && !match.world.over; i++) {
+        match.step(new Map(), (id, intent) => meters[id].add(intent));
+      }
+      for (const m of meters) expect(m.worstSecond, `seed ${seed}`).toBeLessThanOrEqual(MAX_ZIGZAGS);
+    }
   });
   it('walks around rocks to reach an enemy', () => {
     const { run, enemy } = setup('tank', ['XXXXXXX', 'X..2..X', 'X.###.X', 'X.#...X', 'X.#1#.X', 'X.....X', 'XXXXXXX']);

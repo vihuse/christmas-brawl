@@ -2,10 +2,11 @@
 // Intent, like the touch controls do. It has no other way to act on the World.
 import { BOT } from '../data/bots';
 import { aimReach } from '../data/types';
-import type { Vec2 } from './collision';
+import { segmentHitsBox, type Vec2 } from './collision';
 import { meleeHits } from './combat';
 import { SHOT_CORE } from './projectiles';
 import { seededRandom, type Random } from './random';
+import { BODY_FIT, direction, Steering } from './steering';
 import { canSee } from './targeting';
 import { IDLE, type Intent, type Unit } from './unit';
 import { STEP, type World } from './world';
@@ -22,11 +23,6 @@ const between = ([min, max]: readonly [number, number], random: Random) => min +
 function turned(v: Vec2, degrees: number): Vec2 {
   const a = (degrees * Math.PI) / 180;
   return { x: v.x * Math.cos(a) - v.z * Math.sin(a), z: v.x * Math.sin(a) + v.z * Math.cos(a) };
-}
-
-function direction(from: Vec2, to: Vec2): Vec2 {
-  const d = Math.hypot(to.x - from.x, to.z - from.z);
-  return d > 1e-6 ? { x: (to.x - from.x) / d, z: (to.z - from.z) / d } : { x: 0, z: 1 };
 }
 
 /** The enemy it is fighting, as far as it has seen. */
@@ -46,8 +42,13 @@ export class Bot {
   private lastHp = 0;
   private hurtLeft = 0;
   private attackWait = 0;
+  private readonly steering = new Steering();
+  /** A melee unit that is close enough stands still until the enemy gets away again. */
+  private close = false;
   private strafe = 1;
   private strafeLeft = 0;
+  /** How far it turned away from a rock, in degrees. Kept until the next change of direction. */
+  private dodge = 0;
 
   constructor(readonly unitId: number, seed: number) {
     this.random = seededRandom(seed);
@@ -98,13 +99,13 @@ export class Bot {
     const { basic, skill } = me.def;
     const { unit: enemy, at } = target;
     const distance = Math.hypot(at.x - me.x, at.z - me.z);
-    const canShoot = world.paths.clear(me, at, SHOT_CORE);
+    const canShoot = world.solids.every((s) => segmentHitsBox(me, at, s, SHOT_CORE) === null);
     // The arrow leaves from where it stands then, so it stands still while casting.
     if (me.casting) return IDLE;
-    const intent: Intent = { ...IDLE, move: this.footwork(me, target, distance, canShoot, world) };
+    const intent: Intent = { ...IDLE, move: this.steering.move(me, this.footwork(me, target, distance, canShoot, world), world) };
     if (target.seenFor < BOT.reaction) return intent;
 
-    if (skill && me.skillCooldown === 0) {
+    if (skill && me.skillReady) {
       const { effect } = skill;
       if (effect.kind === 'self') {
         intent.skill = this.hurtLeft > 0;
@@ -134,23 +135,30 @@ export class Bot {
   }
 
   /** Melee units run at the enemy. Shooters keep their distance and move sideways. */
-  private footwork(me: Unit, { at }: Target, distance: number, canShoot: boolean, world: World): Vec2 {
+  private footwork(me: Unit, { at }: Target, distance: number, canShoot: boolean, world: World): Vec2 | null {
     const { basic } = me.def;
-    const approach = direction(me, world.paths.next(me, at, me.def.radius));
+    const approach = this.steering.towards(me, at, world);
     if (!canShoot) return approach;
-    if (basic.kind === 'melee') return distance < basic.range * 0.8 ? IDLE.move : approach;
+    if (basic.kind === 'melee') {
+      this.close = distance < basic.range * (this.close ? 0.9 : 0.7);
+      return this.close ? null : approach;
+    }
     this.strafeLeft -= STEP;
     if (this.strafeLeft <= 0) {
       this.strafeLeft = between(BOT.strafeTime, this.random);
       this.strafe = this.random() < 0.5 ? -1 : 1;
+      this.dodge = 0;
     }
     const wanted = basic.range * (me.hp < me.def.hp * BOT.lowHp ? BOT.shootFromWhenLow : BOT.shootFrom);
     // 0 degrees is towards the enemy, 90 sideways, 180 away.
     const angle = Math.max(25, Math.min(155, 90 - (distance - wanted) * 30));
     const dir = turned(direction(me, at), angle * this.strafe);
     const free = (d: Vec2) =>
-      world.paths.clear(me, { x: me.x + d.x * FEELER, z: me.z + d.z * FEELER }, me.def.radius * 0.9);
-    return TURNS.map((t) => turned(dir, t)).find(free) ?? approach;
+      world.paths.clear(me, { x: me.x + d.x * FEELER, z: me.z + d.z * FEELER }, me.def.radius * BODY_FIT);
+    const dodge = [this.dodge, ...TURNS].find((t) => free(turned(dir, t)));
+    if (dodge === undefined) return approach;
+    this.dodge = dodge;
+    return turned(dir, dodge);
   }
 
   /** Nobody in sight: walks from bush to bush, because that is where enemies hide. */
@@ -161,6 +169,6 @@ export class Bot {
       const tiles = bushes[Math.floor(this.random() * bushes.length)]?.tiles ?? [{ x: 0, z: 0 }];
       this.goal = tiles[Math.floor(this.random() * tiles.length)];
     }
-    return { ...IDLE, move: direction(me, world.paths.next(me, this.goal, me.def.radius)) };
+    return { ...IDLE, move: this.steering.move(me, this.steering.towards(me, this.goal, world), world) };
   }
 }

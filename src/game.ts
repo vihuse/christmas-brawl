@@ -14,6 +14,7 @@ import type { Unit } from './sim/unit';
 import type { SimEvent } from './sim/world';
 import { Hud } from './ui/hud';
 import { Screens, type Portraits } from './ui/screens';
+import { SkillIcon } from './ui/skillIcon';
 
 const KEYS =
   'Move: <b>WASD</b> | Aim: <b>mouse</b> | Attack: <b>left click</b> | Skill: <b>E</b> or <b>right click</b> | Restart: <b>R</b> | Menu: <b>Esc</b>';
@@ -36,6 +37,7 @@ export class Game {
   private readonly controls: Controls;
   private readonly view: MatchView;
   private readonly hud: Hud;
+  private readonly skillIcon: SkillIcon;
   private readonly screens: Screens;
   private phase: Phase = 'menu';
   private choice: { mode: ModeKey; champion: ChampionKey } = { mode: 'ffa', champion: 'archer' };
@@ -60,6 +62,7 @@ export class Game {
     this.controls = new Controls(surface, overlay, forceTouch);
     this.view = new MatchView(lib, scene, this.match.world, this.me.id);
     this.hud = new Hud(overlay);
+    this.skillIcon = new SkillIcon(overlay);
     this.screens = new Screens(overlay, portraits);
     window.addEventListener('keydown', (e) => {
       if (e.repeat || e.ctrlKey || e.metaKey || this.phase === 'menu') return;
@@ -110,6 +113,7 @@ export class Game {
     const { look, aiming } = this.controls.frame(this.me, aimPoint);
     this.view.update(events, look, aiming, dt, alpha);
     this.hud.update(this.phase === 'menu' ? [] : this.view.shown, this.camera);
+    this.skillIcon.update(this.phase === 'playing' && this.me.alive ? this.me : null);
     this.updateStatus();
   }
 

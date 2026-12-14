@@ -1,6 +1,47 @@
 import { CHARACTERS } from '../assets/manifest';
 import type { UnitDef } from './types';
 
+/*
+ * HOW TO TUNE A CHAMPION. Change a number, save, and the open game reloads.
+ * Distances are in world units: one map tile is 2, the arena is 46 x 40.
+ *
+ * Unit
+ *   hp            health points
+ *   speed         units per second at a full run
+ *   radius        body size against rocks, shots and other units, in units
+ *   scale         size of the model only, 1 = normal
+ *
+ * basic (basic attack)
+ *   kind          'projectile' flies in a line, 'melee' hits everything in an arc
+ *   damage        HP per hit
+ *   range         reach from the unit's centre, in units. Must fit on a phone
+ *                 (about 15 at most); the console warns if it does not
+ *   windup        seconds from the tap to the hit or shot
+ *   cooldown      seconds before the next attack can start
+ *   ammo.max      shots that can be saved up; leave ammo out for no limit
+ *   ammo.rechargeTime  seconds to get one shot back
+ *   speed         (projectile) flight speed, units per second
+ *   radius        (projectile) size against units, in units
+ *   arc           (melee) full width of the swing, in degrees
+ *   animFrom      seconds to skip at the start of the attack clip
+ *   animSpeed     speed of the clip, 1 = normal. Set both so the hit matches the windup
+ *
+ * skill
+ *   chargeDamage  damage to deal with basic attacks for a full charge:
+ *                 basic.damage x the number of hits you want it to take
+ *   windup        seconds from the release to the effect
+ *   aim           the shape drawn while aiming: line, cone, circle or self
+ *   effect 'shot'    a projectile: damage, range, speed, radius as above, and
+ *                    pierce (goes through units), onHit (a status), heavy (glow and shake)
+ *   effect 'self'    a status on the unit itself
+ *
+ * Statuses: time in seconds. amount is a share from 0 to 1 for shield (damage
+ * blocked), slow (speed lost) and frenzy (speed gained), and HP per second for
+ * poison and heal.
+ *
+ * Healing outside combat is the same for everyone: src/data/rules.ts.
+ */
+
 /** The game warns in the console if a range does not fit on a phone screen (src/render/framing.ts). */
 const HEAVY_ARROW_RANGE = 15;
 
@@ -9,8 +50,8 @@ export const CHAMPIONS = {
     name: 'Archer',
     about: 'Shoots from far away. Keep your distance.',
     asset: CHARACTERS.archer,
-    hp: 100,
-    speed: 6,
+    hp: 140,
+    speed: 5.6,
     radius: 0.5,
     scale: 1,
     basic: {
@@ -28,7 +69,8 @@ export const CHAMPIONS = {
     skill: {
       name: 'Heavy Arrow',
       about: 'Goes through enemies and stuns them.',
-      cooldown: 8,
+      icon: 'arrow',
+      chargeDamage: 80, // 4 hits
       windup: 0.35,
       aim: { kind: 'line', length: HEAVY_ARROW_RANGE, width: 1.4 },
       effect: {
@@ -49,8 +91,8 @@ export const CHAMPIONS = {
     name: 'Tank',
     about: 'Tough, with a wide sword swing. Get close.',
     asset: CHARACTERS.tank,
-    hp: 220,
-    speed: 4.6,
+    hp: 308,
+    speed: 6.2,
     radius: 0.65,
     scale: 1.25,
     basic: {
@@ -66,7 +108,8 @@ export const CHAMPIONS = {
     skill: {
       name: 'Bulwark',
       about: 'A shield that blocks most damage for 3\u00a0s.',
-      cooldown: 10,
+      icon: 'shield',
+      chargeDamage: 102, // 3 hits
       windup: 0,
       aim: { kind: 'self', radius: 1.7 },
       effect: { kind: 'self', status: { kind: 'shield', time: 3, amount: 0.6 } },

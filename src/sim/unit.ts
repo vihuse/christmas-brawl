@@ -1,3 +1,4 @@
+import { REGEN } from '../data/rules';
 import type { StatusEffect, UnitDef } from '../data/types';
 import { resolveCollisions, type Box, type Circle, type Vec2 } from './collision';
 import { AttackState } from './combat';
@@ -59,7 +60,10 @@ export class Unit {
   skillDir: Vec2;
   readonly attack: AttackState;
   readonly status = new StatusSet();
-  skillCooldown = 0;
+  /** 0 to 1. Basic attacks that hit fill it; the skill needs all of it. */
+  superCharge = 0;
+  /** Seconds since it last took or dealt damage. */
+  private calmFor = 0;
   /** The bush patch the unit stands in. Kept up to date by the World. */
   bush: BushPatch | undefined;
   deadTime = 0;
@@ -100,6 +104,35 @@ export class Unit {
     return { x: Math.sin(this.facing), z: Math.cos(this.facing) };
   }
 
+  get skillReady(): boolean {
+    return this.def.skill !== undefined && this.superCharge === 1 && !this.casting;
+  }
+  /** Healing because nothing happened for a while. */
+  get regenerating(): boolean {
+    return this.alive && this.calmFor >= REGEN.delay && this.hp < this.def.hp;
+  }
+
+  /** Took or dealt damage: healing stops and has to wait again. */
+  enterCombat(): void {
+    this.calmFor = 0;
+  }
+
+  /** @param damage what a basic attack of this unit really took from an enemy */
+  charge(damage: number): void {
+    const { skill } = this.def;
+    if (!skill || !this.alive) return;
+    const charge = this.superCharge + damage / skill.chargeDamage;
+    // Rounding must not leave it a hair short of full.
+    this.superCharge = charge > 1 - 1e-6 ? 1 : charge;
+  }
+
+  die(): void {
+    this.hp = 0;
+    this.interrupt();
+    this.status.clear();
+    this.superCharge = 0;
+  }
+
   addStatus(effect: StatusEffect): void {
     this.status.add(effect);
     if (!this.status.canAct) this.interrupt();
@@ -115,7 +148,8 @@ export class Unit {
     const { canAct, attackRate } = this.status;
     const aim = intent.aim ?? this.forward;
 
-    this.skillCooldown = Math.max(0, this.skillCooldown - dt);
+    this.calmFor += dt;
+    if (this.regenerating) this.hp = Math.min(this.def.hp, this.hp + this.def.hp * REGEN.rate * dt);
     if (canAct) {
       this.stepSkill(intent.skill, aim, dt, actions);
       this.stepAttack(intent.attack, aim, dt, actions);
@@ -131,8 +165,8 @@ export class Unit {
   private stepSkill(wanted: boolean, aim: Vec2, dt: number, actions: UnitActions): void {
     const { skill } = this.def;
     if (!skill) return;
-    if (wanted && this.skillCooldown === 0 && this.castLeft === null) {
-      this.skillCooldown = skill.cooldown;
+    if (wanted && this.skillReady) {
+      this.superCharge = 0;
       this.castLeft = skill.windup;
       this.skillDir = aim;
       if (skill.aim.kind !== 'self') this.focus = { dir: aim, left: skill.windup + ATTACK_FACING_TIME };
@@ -160,12 +194,12 @@ export class Unit {
     }
   }
 
-  /** Drops whatever the unit was about to do. A skill that never went off is ready again. */
+  /** Drops whatever the unit was about to do. A skill that never went off keeps its charge. */
   private interrupt(): void {
     this.attack.interrupt();
     this.buffered = null;
     this.focus = null;
-    if (this.castLeft !== null) this.skillCooldown = 0;
+    if (this.castLeft !== null) this.superCharge = 1;
     this.castLeft = null;
   }
 

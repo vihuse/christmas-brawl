@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CHAMPIONS, type ChampionKey } from '../data/champions';
+import { REGEN } from '../data/rules';
 import { parseMap } from './map';
 import { autoAim, canSee } from './targeting';
 import { IDLE, type Intent } from './unit';
@@ -28,7 +29,7 @@ describe('World', () => {
     const { world, run, player, enemy } = duel('archer', ['.', '.']);
     run(0.5, { aim: UP, attack: true });
     expect(enemy.hp).toBeLessThan(enemy.def.hp);
-    const events = run(16, { aim: UP, attack: true });
+    const events = run(25, { aim: UP, attack: true });
     expect(events.filter((e) => e.type === 'death')).toEqual([{ type: 'death', unit: enemy.id }]);
     expect(world.units).toEqual([player]);
     expect(world.resultFor(1)).toBe('won');
@@ -62,10 +63,14 @@ describe('World', () => {
     run(DT, { aim: UP, attack: true });
     expect(run(0.3, {}).filter((e) => e.type === 'attack')).toHaveLength(1);
   });
-  it('puts skills on cooldown', () => {
+  it('needs a full charge for the skill, and empties it', () => {
     const { run, player } = duel('archer', ['.']);
-    expect(run(1, { aim: UP, skill: true }).filter((e) => e.type === 'skill')).toHaveLength(1);
-    expect(player.skillCooldown).toBeGreaterThan(0);
+    const uses = () => run(1, { aim: UP, skill: true }).filter((e) => e.type === 'skill').length;
+    player.superCharge = 0.99;
+    expect(uses()).toBe(0);
+    player.superCharge = 1;
+    expect(uses()).toBe(1);
+    expect(player.superCharge).toBe(0);
   });
   it('gives rocks HP', () => {
     expect(duel('archer', ['#']).world.rocks[0].hp).toBeGreaterThan(0);
@@ -79,7 +84,8 @@ describe('World', () => {
 
 describe('skills', () => {
   it('Heavy Arrow pierces, hits each enemy once and stuns for 1.2 s', () => {
-    const { world, run, enemy } = duel('archer', ['2', '.']);
+    const { world, run, player, enemy } = duel('archer', ['2', '.']);
+    player.superCharge = 1;
     const other = world.units[2];
     run(DT, { aim: UP, skill: true });
     const events = run(1.1, {});
@@ -92,23 +98,26 @@ describe('skills', () => {
     expect(enemy.status.has('stun')).toBe(false);
   });
   it('Heavy Arrow stops at rocks', () => {
-    const { run, enemy } = duel('archer', ['#', '.']);
+    const { run, player, enemy } = duel('archer', ['#', '.']);
+    player.superCharge = 1;
     run(DT, { aim: UP, skill: true });
     run(2, {});
     expect(enemy.hp).toBe(enemy.def.hp);
   });
   it('a stunned unit cannot move or attack, and an interrupted skill is ready again', () => {
     const { world, run, player } = duel('archer', ['.']);
+    player.superCharge = 1;
     run(DT, { aim: UP, skill: true });
     world.applyStatus(player, { kind: 'stun', time: 1 });
     const before = { x: player.x, ammo: player.attack.ammo };
     const events = run(0.9, { move: { x: 1, z: 0 }, aim: UP, attack: true });
     expect(events.filter((e) => e.type === 'attack' || e.type === 'skillLanded')).toEqual([]);
     expect({ x: player.x, ammo: player.attack.ammo }).toEqual(before);
-    expect(player.skillCooldown).toBe(0);
+    expect(player.superCharge).toBe(1);
   });
   it('Bulwark blocks 60% of damage for 3 s', () => {
     const { world, run, player } = duel('tank', ['.']);
+    player.superCharge = 1;
     run(DT, { skill: true });
     world.damage(player, 50);
     expect(player.def.hp - player.hp).toBeCloseTo(20);
@@ -128,6 +137,80 @@ describe('skills', () => {
     run(1, {});
     expect(player.hp).toBe(player.def.hp);
     expect(enemy.alive).toBe(false);
+  });
+});
+
+describe('super charge', () => {
+  it('fills after 4 hits of the Archer and 3 of the Tank', () => {
+    for (const [champion, hits] of [['archer', 4], ['tank', 3]] as const) {
+      const { run, player } = duel(champion, []);
+      let landed = 0;
+      while (landed < hits) {
+        expect(player.superCharge).toBeLessThan(1);
+        landed += run(DT, { aim: UP, attack: true }).filter((e) => e.type === 'hit').length;
+      }
+      expect(player.superCharge).toBe(1);
+      expect(player.skillReady).toBe(true);
+    }
+  });
+  it('counts only the damage that gets through a shield', () => {
+    const { world, run, player, enemy } = duel('tank', []);
+    world.applyStatus(enemy, { kind: 'shield', time: 5, amount: 0.5 });
+    run(0.5, { aim: UP, attack: true });
+    expect(player.superCharge).toBeCloseTo(1 / 6);
+  });
+  it('does not charge from damage taken or from the skill', () => {
+    const { world, run, player, enemy } = duel('archer', ['.']);
+    world.damage(player, 50, enemy);
+    expect([player.superCharge, enemy.superCharge]).toEqual([0, 0]);
+    player.superCharge = 1;
+    run(DT, { aim: UP, skill: true });
+    run(1.5, {});
+    expect(enemy.hp).toBeLessThan(enemy.def.hp);
+    expect(player.superCharge).toBe(0);
+  });
+  it('is lost on death', () => {
+    const { world, player } = duel('archer', ['.']);
+    player.superCharge = 1;
+    world.damage(player, 1000);
+    expect(player.superCharge).toBe(0);
+    expect(player.skillReady).toBe(false);
+  });
+});
+
+describe('healing outside combat', () => {
+  const { delay, rate } = REGEN;
+  it('starts after the delay, at the given rate, and stops at full HP', () => {
+    const { world, run, player } = duel('archer', ['.']);
+    world.damage(player, 100);
+    run(delay - 0.1, {});
+    expect(player.hp).toBe(player.def.hp - 100);
+    run(1.1, {});
+    expect(player.regenerating).toBe(true);
+    expect(player.hp - (player.def.hp - 100)).toBeCloseTo(player.def.hp * rate, 0);
+    run(20, {});
+    expect(player.hp).toBe(player.def.hp);
+    expect(player.regenerating).toBe(false);
+  });
+  it('waits again after taking damage, and after dealing it', () => {
+    const { world, run, player, enemy } = duel('archer', ['.']);
+    world.damage(player, 100);
+    for (const fight of [() => world.damage(player, 1), () => world.damage(enemy, 1, player)]) {
+      run(delay + 0.5, {});
+      expect(player.regenerating).toBe(true);
+      fight();
+      expect(player.regenerating).toBe(false);
+      const { hp } = player;
+      run(delay - 0.1, {});
+      expect(player.hp).toBe(hp);
+    }
+  });
+  it('does not bring back the dead', () => {
+    const { world, run, player } = duel('archer', ['.']);
+    world.damage(player, 1000);
+    run(1, {});
+    expect(player.regenerating).toBe(false);
+    expect(player.hp).toBe(0);
   });
 });
 

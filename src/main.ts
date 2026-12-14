@@ -1,5 +1,5 @@
 // Sets up the renderer and runs the game loop.
-//   /?mode=duos       skip the menu: duel, duos or ffa
+//   /?mode=teams2v2   skip the menu: duel, teams2v2 or ffa
 //   /?champion=tank   the same, as the Tank
 //   /?touch           show the touch sticks on a computer, usable with the mouse
 //   /?perf            frame rate, draw calls and triangles
@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { loadAssets } from './assets/loader';
 import { CHAMPIONS, type ChampionKey } from './data/champions';
-import { MODES, type ModeKey } from './data/modes';
+import { MODE_ALIASES, MODES, type ModeKey } from './data/modes';
 import { startAssetCheck } from './debug/assetCheck';
 import { Game } from './game';
 import { QUALITY } from './render/config';
@@ -60,7 +60,8 @@ async function start() {
   } else {
     const portraits = takePortraits(renderer, lib);
     const game = new Game(lib, scene, renderer.domElement, overlay, portraits, params.has('touch'), setStatus);
-    const mode = choice<ModeKey>('mode', MODES);
+    const alias = choice('mode', MODE_ALIASES);
+    const mode = alias ? MODE_ALIASES[alias] : choice<ModeKey>('mode', MODES);
     const champion = choice<ChampionKey>('champion', CHAMPIONS);
     if (mode || champion) game.start(mode ?? 'duel', champion ?? 'archer');
     else game.menu();

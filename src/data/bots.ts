@@ -18,4 +18,11 @@ export const BOT = {
   hurtTime: 0.5,
   /** Seconds between changes of direction while shooting. */
   strafeTime: [0.5, 1.3],
+  /** Seconds it stays with a new direction, and the least if a rock is in the way. */
+  keepDirection: 0.3,
+  keepBlocked: 0.15,
+  /** Fastest it changes direction, degrees per second. */
+  turnSpeed: 720,
+  /** Seconds between searches for a path: 0.2 is 5 per second. */
+  repathTime: 0.2,
 } as const;

@@ -5,8 +5,29 @@ get in its way. The current milestones are in `CLAUDE.md`.
 
 ## The game
 - Mobile-first, landscape, played with friends on phones.
-- Modes: 3v3, 2v2 teams, free-for-all, and duos (teams of two against everyone).
+- Modes: 3v3, 2v2 teams, free-for-all, and Duos (2v2v2v2, a mode of its own).
 - Lobby with room codes, to create a match with friends.
+
+## Match rules
+- **Respawn in team modes.** Dead players come back after a few seconds at their team's
+  spawn. Team modes then need another way to win than "last team standing": first to N
+  kills, or most kills when the time is up. Elimination modes (free-for-all, Duos) have
+  no respawn.
+- **Shrinking zone in elimination modes.** Needed before real multiplayer, or players hide
+  in bushes forever and matches never end. It deals damage over time and pushes everyone
+  to the centre in about 60 to 90 s.
+- **Power-up boxes.** Breakable boxes on the map that drop power-ups (more max HP, more
+  damage, maybe speed), so players leave the bushes and take risks. Fits with rocks that break.
+- **Free-for-all is winner-takes-all.** Later, against teaming up in it: a "truce breaker".
+  Enemies who stay close for about 6 s without hurting each other get revealed, or the
+  zone puts pressure on them.
+
+## Bots
+Personalities by role. Today they all rush straight in, which makes matches short and predictable.
+- Aggressive: rushes.
+- Kiter: keeps its maximum range.
+- Ambusher: waits in bushes.
+- Support: stays near a team mate.
 
 ## Champions
 | Champion | Skill |
@@ -31,6 +52,11 @@ get in its way. The current milestones are in `CLAUDE.md`.
 ## Look and presentation
 - Possible art upgrade to a more serious medieval-fantasy style.
 - A website or landing page for the game.
+
+## Checks still to do
+- **Phone performance, before M6 adds toon shading and outlines.** A first test on a
+  OnePlus Nord 2 at 10% battery showed some lag in 2v2, probably from the battery saver.
+  Test again with a full battery and `?perf`.
 
 ## What this means for today's code
 - `src/sim` takes Intents and a time step and updates the state. It never touches

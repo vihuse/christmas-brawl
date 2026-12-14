@@ -24,7 +24,7 @@ export interface Projectile {
   hit: Set<number>;
 }
 
-type OnHit = (target: Unit, shot: Shot, dir: Vec2) => void;
+type OnHit = (target: Unit, projectile: Projectile) => void;
 
 /** Flies every shot in a straight line until something stops it or it runs out of range. */
 export class Projectiles {
@@ -71,7 +71,7 @@ function advance(p: Projectile, distance: number, solids: readonly Box[], units:
   targets.sort((a, b) => a.t - b.t);
   for (const { unit } of targets) {
     p.hit.add(unit.id);
-    onHit(unit, shot, p.dir);
+    onHit(unit, p);
     if (!shot.pierce) return false;
   }
   if (wall <= 1) return false;

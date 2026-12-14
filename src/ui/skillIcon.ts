@@ -1,0 +1,42 @@
+import type { SkillDef } from '../data/types';
+import type { Unit } from '../sim/unit';
+import './skillIcon.css';
+
+const ICONS: Record<SkillDef['icon'], string> = {
+  arrow: '<path d="M13 35 39 9M26 9h13v13M13 35H5M13 35v8M19 29h-8M19 29v8"/>',
+  shield: '<path d="M24 6 40 12v12c0 10-7 15-16 18C15 39 8 34 8 24V12z"/>',
+};
+
+/**
+ * The player's skill in the bottom right corner. It fills with the super charge
+ * and glows when ready. On touch it sits under the skill stick, as its face.
+ */
+export class SkillIcon {
+  private readonly el = document.createElement('div');
+  private readonly picture: SVGElement;
+  private icon?: SkillDef['icon'];
+  private charge = -1;
+
+  constructor(overlay: HTMLElement) {
+    this.el.className = 'skill-icon';
+    this.el.innerHTML = '<div class="fill"></div><svg viewBox="0 0 48 48"></svg><b>READY</b>';
+    this.picture = this.el.querySelector('svg')!;
+    // First, so the sticks are drawn on top of it.
+    overlay.prepend(this.el);
+  }
+
+  /** @param unit the player's unit, or null outside a match and after death */
+  update(unit: Unit | null): void {
+    const skill = unit?.def.skill;
+    this.el.hidden = !skill;
+    if (!unit || !skill) return;
+    if (skill.icon !== this.icon) {
+      this.icon = skill.icon;
+      this.picture.innerHTML = ICONS[skill.icon];
+    }
+    if (unit.superCharge === this.charge) return;
+    this.charge = unit.superCharge;
+    this.el.style.setProperty('--charge', String(this.charge));
+    this.el.classList.toggle('ready', this.charge === 1);
+  }
+}

@@ -1,5 +1,5 @@
 // Finds the way around rocks and walls, on the map's tiles.
-import { segmentHitsBox, type Box, type Vec2 } from './collision';
+import { sweepMissesBox, type Box, type Vec2 } from './collision';
 import { TILE, type ArenaMap } from './map';
 
 const SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1]];
@@ -20,14 +20,12 @@ export class PathFinder {
 
   /** Whether a circle of this radius can go from a to b in a straight line. */
   clear(a: Vec2, b: Vec2, radius: number): boolean {
-    return this.solids.every((s) => segmentHitsBox(a, b, s, radius) === null);
+    return this.solids.every((s) => sweepMissesBox(a, b, s, radius));
   }
 
-  /** The point to walk to next on the shortest way from one place to another. */
+  /** The point to walk to next on the shortest way from one place to another; `to` itself if it is in the clear. */
   next(from: Vec2, to: Vec2, radius: number): Vec2 {
-    // A unit touching a rock is already within its radius, so ask for a bit less.
-    const body = radius * 0.9;
-    if (this.clear(from, to, body)) return to;
+    if (this.clear(from, to, radius)) return to;
     const start = this.index(from);
     // Searching backwards from the goal leaves, in each tile, the step towards it.
     const goal = this.index(to);
@@ -43,14 +41,14 @@ export class PathFinder {
       }
     }
     if (!towards.has(start)) return to;
-    // Cut corners: walk to the furthest tile on the way that is in the clear. At the
-    // corner of a rock none is; the middle of the unit's own tile always gets it loose.
+    // Cut corners: walk to the furthest tile on the way that is in the clear. If
+    // none is, the middle of the unit's own tile always gets it loose.
     let tile = start;
     let best = this.centre(start);
     while (tile !== goal) {
       tile = towards.get(tile)!;
       const p = this.centre(tile);
-      if (!this.clear(from, p, body)) break;
+      if (!this.clear(from, p, radius)) break;
       best = p;
     }
     return best;

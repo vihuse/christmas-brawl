@@ -7,8 +7,10 @@
 - **M3 done** (`3476310`): mouse aim, basic attacks, projectiles, HP, death, restart.
 - **M3.5 done** (`c422195`): touch controls, sim split from rendering, wider camera, sand look, indestructible walls.
 - **M4 done** (`056f5db`): status system, Heavy Arrow, Bulwark, camera that shows the whole range while aiming.
-- **M5 done**: numbered teams, fixed sim step, bots, three modes, menus, bush hiding.
-- **Next: M6.** Do not start it until the user says so.
+- **M5 done** (`e7e3f97`): numbered teams, fixed sim step, bots, three modes, menus, bush hiding.
+- **M5.5 done**: super charge, healing outside combat, skill icon, calmer bots, balance pass.
+- **Next: M6.** Do not start it until the user says so. First the phone performance check
+  in `docs/roadmap.md`, on a full battery.
 - History and reasons per milestone: [docs/progress.md](docs/progress.md). Add an entry at each milestone.
 
 **The target is mobile, landscape.** Design for touch first; keyboard and mouse are
@@ -54,7 +56,9 @@ either: [docs/roadmap.md](docs/roadmap.md).
 - An attack keeps the direction it started with, and one asked for up to 0.25 s too early still happens.
 - The mouse aims on a plane at weapon height, so shots go to what is under the cursor.
 - R restarts, Esc goes to the menu.
-- URL options: `?mode=duel|duos|ffa` and `?champion=tank` skip the menu, `?touch` (sticks on a computer), `?perf`, `?assets`.
+- `src/ui/skillIcon.ts` shows the super charge on computers and phones. On touch it lies
+  exactly under the skill stick, so keep the sizes in `skillIcon.css` and `touch.css` equal.
+- URL options: `?mode=duel|teams2v2|ffa` and `?champion=tank` skip the menu, `?touch` (sticks on a computer), `?perf`, `?assets`.
 
 ### Camera and performance
 - All camera, shake and quality values are in `src/render/config.ts`.
@@ -72,7 +76,11 @@ either: [docs/roadmap.md](docs/roadmap.md).
 - The match waits while the turn-your-phone prompt shows.
 
 ### Combat
-- Stats are data in `src/data/champions.ts`.
+- Stats are data in `src/data/champions.ts`; its top comment explains each one. The user
+  tunes balance by hand: do not change those values unasked.
+- Healing: after 4 s without taking or dealing damage, 8% of max HP per second
+  (`src/data/rules.ts`). Pass the attacker to `World.damage`, or dealing damage will not count.
+- "Duos" is reserved for 2v2v2v2. The 2 v 2 mode is `teams2v2`; `?mode=duos` is an old alias.
 - Teams are numbers. `teamColors.ts` gives colours as the viewer sees them: own team blue,
   each other team its own warm colour. Enemy shots are red.
 - Modes are lists of team sizes in `src/data/modes.ts`. The last team standing wins;
@@ -87,14 +95,19 @@ either: [docs/roadmap.md](docs/roadmap.md).
 - `src/sim/bot.ts` returns an Intent per step from what its team can see. No other access.
 - They play champions, not skeletons. Shot skills: when a target is in range and in the
   clear. Self skills: after taking damage. Skill level is data in `src/data/bots.ts`.
+- `src/sim/steering.ts` keeps movement calm: send every bot direction through `Steering.move`.
+  Tests limit how often it may swing left and right.
 - `src/sim/path.ts` finds the way around rocks. A test checks that bot matches always end.
 
 ### Statuses and skills
 - `src/sim/status.ts` holds the statuses of one unit. Values are data (`StatusEffect`); the
   same kind twice keeps the longer time and the higher amount. Poison and heal tick every 0.5 s.
-- A skill is data: windup, aim shape and an effect. `src/sim/skills.ts` has one function per
+- Super charge, no cooldowns: `Unit.superCharge` goes from 0 to 1 with the damage basic
+  attacks really deal (`skill.chargeDamage` is a full charge). Using the skill empties it,
+  death resets it, and neither damage taken nor the skill itself charges it.
+- A skill is data: charge, windup, aim shape and an effect. `src/sim/skills.ts` has one function per
   effect kind (`shot`, `self`). Add a kind there for new sorts of skill.
-- Being stunned cancels a skill that has not gone off yet and gives it back.
+- Being stunned cancels a skill that has not gone off yet and gives the charge back.
 - `Shot.heavy` turns on the glow, the trail and the screen shake.
 - Effects are pooled particles in `src/render/vfx.ts`, drawn in two draw calls. They fade by
   shrinking. Soft glows use a generated disc, because the Kenney glow looks dirty on sand.
@@ -157,10 +170,10 @@ Stats and skills are data (hp, speed, radius, model, tint, scale, basic, skill)
 1. ARCHER: hooded Rogue, 2H crossbow.
    Basic: fast bolt, medium range, 3 ammo recharging one by one (pips UI).
    Skill "Heavy Arrow": big slow glowing bolt, pierces, high damage,
-   STUN 1.2 s, cooldown 8 s. Anims: 2H ranged shoot / aim → shoot.
-2. TANK: Knight, scale 1.25, shield (left hand) + 1H sword, high HP, slow.
+   STUN 1.2 s, charged by 4 basic hits. Anims: 2H ranged shoot / aim → shoot.
+2. TANK: Knight, scale 1.25, shield (left hand) + 1H sword, high HP, faster than the Archer.
    Basic: short melee arc. Skill "Bulwark": shield bubble 3 s, −60% damage
-   taken, cooldown 10 s. Anims: 1H melee / block loop.
+   taken, charged by 3 basic hits. Anims: 1H melee / block loop.
 
 Planned (don't build yet, keep the systems ready): Support (root), Healer
 (heal), Phantom (summons skeleton minions), Mage (sleep), Knight (frenzy aura),
@@ -200,6 +213,7 @@ ui/ (HTML/CSS overlay) · assets/ · data/ · debug/
 - M3.5 mobile controls, sim/render split, camera, look, walls — DONE
 - M4 status system + both skills, aimed with the skill stick's indicators + VFX hooks — DONE
 - M5 bots + bush hiding + numbered teams + fixed step + modes and screens — DONE
+- M5.5 super charge, healing, skill icon, calmer bots, balance — DONE
 - M6 polish: toon shading, outlines, hit feedback + mobile perf + deploy the vs-bots version to Netlify
 - M7+ multiplayer, later, from docs/roadmap.md
 ## Working rules

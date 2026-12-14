@@ -67,7 +67,6 @@ export class Controls {
   frame(player: Unit, aimPoint: AimPoint): InputFrame {
     const { shapes } = this;
     if (!shapes) return { look: CENTRE, aiming: null };
-    if (player.def.skill) this.touch.showCooldown(player.skillCooldown, player.def.skill.cooldown);
     if (!this.touchMode) {
       const { aim, reach } = this.mouseAim(player, aimPoint);
       const shape = shapes.skill;

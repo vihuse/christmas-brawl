@@ -86,6 +86,17 @@ export function segmentHitsBox(a: Vec2, b: Vec2, box: Box, pad = 0): number | nu
   return enter;
 }
 
+/** Whether a circle of this radius can move from a to b without touching the box. */
+export function sweepMissesBox(a: Vec2, b: Vec2, box: Box, r: number): boolean {
+  if (segmentHitsBox(a, b, box) !== null) return false;
+  const toBox = (p: Vec2) => Math.hypot(Math.max(0, Math.abs(p.x - box.x) - box.hx), Math.max(0, Math.abs(p.z - box.z) - box.hz));
+  if (toBox(a) < r || toBox(b) < r) return false;
+  // Otherwise the closest point of the box is one of its corners.
+  return [-1, 1].every((sx) =>
+    [-1, 1].every((sz) => segmentHitsCircle(a, b, { x: box.x + sx * box.hx, z: box.z + sz * box.hz, r }) === null),
+  );
+}
+
 /** First contact of the segment a-b with a circle, as a 0 to 1 fraction, or null. */
 export function segmentHitsCircle(a: Vec2, b: Vec2, c: Circle, pad = 0): number | null {
   const r = c.r + pad;

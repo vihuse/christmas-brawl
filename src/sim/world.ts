@@ -6,7 +6,7 @@ import type { Box, Vec2 } from './collision';
 import { meleeHits } from './combat';
 import { bushAt, mergeTiles, type ArenaMap } from './map';
 import { PathFinder } from './path';
-import { Projectiles } from './projectiles';
+import { Projectiles, type Projectile } from './projectiles';
 import { castSkill, type SkillApi } from './skills';
 import { CORPSE_TIME, IDLE, Unit, type Intent, type Team } from './unit';
 
@@ -118,17 +118,26 @@ export class World implements SkillApi {
     this.events.push({ type: 'status', unit: target.id, kind: status.kind });
   }
 
-  damage(target: Unit, amount: number): void {
-    if (!target.alive) return;
-    const taken = amount * target.status.damageRate;
-    target.hp = Math.max(0, target.hp - taken);
+  /**
+   * @param from who did it, if it was a unit
+   * @returns the HP it really took, after shields
+   */
+  damage(target: Unit, amount: number, from?: Unit): number {
+    if (!target.alive) return 0;
+    const taken = Math.min(target.hp, amount * target.status.damageRate);
+    target.hp -= taken;
     target.status.onDamaged();
+    if (taken > 0) {
+      target.enterCombat();
+      from?.enterCombat();
+    }
     if (target.alive) {
       this.events.push({ type: 'hit', unit: target.id, amount: taken });
     } else {
-      target.status.clear();
+      target.die();
       this.events.push({ type: 'death', unit: target.id });
     }
+    return taken;
   }
 
   private rankTeams(): void {
@@ -154,13 +163,17 @@ export class World implements SkillApi {
     }
     for (const target of this.units) {
       if (target.team === attacker.team || !target.alive) continue;
-      if (meleeHits(attacker, attacker.attackDir, target.body, attack, this.solids)) this.damage(target, attack.damage);
+      if (!meleeHits(attacker, attacker.attackDir, target.body, attack, this.solids)) continue;
+      attacker.charge(this.damage(target, attack.damage, attacker));
     }
   }
 
-  private readonly onShotHit = (target: Unit, shot: Shot, dir: Vec2): void => {
+  private readonly onShotHit = (target: Unit, { shot, dir, owner }: Projectile): void => {
+    const from = this.units.find((u) => u.id === owner);
     this.events.push({ type: 'shotHit', unit: target.id, heavy: shot.heavy ?? false, dir });
-    this.damage(target, shot.damage);
+    const taken = this.damage(target, shot.damage, from);
+    // Only basic attacks charge the skill, not the skill itself.
+    if (from && shot === from.def.basic) from.charge(taken);
     if (shot.onHit) this.applyStatus(target, shot.onHit);
   };
 }

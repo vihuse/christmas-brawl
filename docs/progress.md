@@ -2,7 +2,30 @@
 
 One entry per milestone, newest first. How things work now is in `CLAUDE.md`.
 
-## M5: bots, teams and the full match flow (2026-12-14)
+## M5.5: super charge, healing and calmer bots (2026-12-14)
+
+From the M5 playtest:
+- Bots no longer shake at rocks. They used to change direction up to 31 times per second.
+  Now they keep a direction for 0.3 s, turn smoothly, look for a path 5 times per second
+  and keep the side they chose to dodge to. Left-right changes went from about 3 to 0.4
+  per second. Tests check a rock corner and whole matches.
+- A skill icon in the bottom right on computers and phones. On touch it is the face of the
+  skill stick. It fills up, then glows and pulses with "READY".
+- The 2 v 2 mode is now `teams2v2`. `?mode=duos` still works, but the name is reserved.
+
+New rules:
+- Super charge replaces skill cooldowns. Damage dealt with basic attacks fills it (Archer 4
+  hits, Tank 3), the skill empties it and death resets it. A hit on a shield charges less.
+- After 4 s without taking or dealing damage, units heal 8% of their HP per second, with
+  green plus signs. Values are in `src/data/rules.ts`.
+- Archer 140 HP and speed 5.6, Tank 308 HP and speed 6.2. Every stat is explained at the
+  top of `champions.ts`.
+
+Known, for the hand tuning: between bots, the Tank now wins 99% of 200 duels against the
+Archer, and they last about 11 s. With the old speeds (6 and 4.6) and the new HP the Archer
+won 40%, in 18 s. Catching the Archer matters much more than HP.
+
+## M5: bots, teams and the full match flow (2026-12-14, `e7e3f97`)
 
 From the second phone playtest (M4 feels great):
 - Bushes fade evenly. They are drawn once into the depth buffer and once in colour, so

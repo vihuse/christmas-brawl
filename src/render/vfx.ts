@@ -23,6 +23,9 @@ const PUFFS: Partial<Record<StatusKind, THREE.Color>> = {
   heal: color(0x2fd05f),
 };
 const PUFF_EVERY = 0.15;
+const HEAL = color(0x35d86a);
+/** Time between two plus signs over a unit that heals outside combat. */
+const PLUS_EVERY = 0.25;
 
 /** A soft white disc. The Kenney glow has grey rings in it, which look dirty on the light sand. */
 function softDisc(): THREE.Texture {
@@ -51,14 +54,24 @@ function starGeometry(): THREE.BufferGeometry {
   return new THREE.ShapeGeometry(shape);
 }
 
+/** A plus sign, 1 unit wide. */
+function plusGeometry(): THREE.BufferGeometry {
+  const [a, b] = [0.17, 0.5];
+  const corners = [[-a, -b], [a, -b], [a, -a], [b, -a], [b, a], [a, a], [a, b], [-a, b], [-a, a], [-b, a], [-b, -a], [-a, -a]];
+  return new THREE.ShapeGeometry(new THREE.Shape(corners.map(([x, y]) => new THREE.Vector2(x, y))));
+}
+
 /** All particle effects. Pooled: nothing is created during play. */
 export class Vfx {
   readonly group = new THREE.Group();
   private readonly glow: ParticlePool;
   private readonly stars: ParticlePool;
+  private readonly pluses: ParticlePool;
   private time = 0;
   private puffTimer = 0;
   private puffNow = false;
+  private plusTimer = 0;
+  private plusNow = false;
 
   constructor() {
     const flat = { transparent: true, depthWrite: false };
@@ -68,7 +81,8 @@ export class Vfx {
       256,
     );
     this.stars = new ParticlePool(starGeometry(), new THREE.MeshBasicMaterial({ ...flat, depthTest: false }), 96);
-    this.group.add(this.glow.mesh, this.stars.mesh);
+    this.pluses = new ParticlePool(plusGeometry(), new THREE.MeshBasicMaterial({ ...flat, depthTest: false }), 64);
+    this.group.add(this.glow.mesh, this.stars.mesh, this.pluses.mesh);
   }
 
   /** Call first in a frame, then add effects, then draw(). */
@@ -77,18 +91,24 @@ export class Vfx {
     this.puffTimer += dt;
     this.puffNow = this.puffTimer >= PUFF_EVERY;
     if (this.puffNow) this.puffTimer = 0;
+    this.plusTimer += dt;
+    this.plusNow = this.plusTimer >= PLUS_EVERY;
+    if (this.plusNow) this.plusTimer = 0;
     this.glow.age(dt);
     this.stars.age(dt);
+    this.pluses.age(dt);
   }
 
   draw(camera: THREE.Camera): void {
     this.glow.draw(camera.quaternion);
     this.stars.draw(camera.quaternion);
+    this.pluses.draw(camera.quaternion);
   }
 
   clear(): void {
     this.glow.clear();
     this.stars.clear();
+    this.pluses.clear();
   }
 
   /** One puff of a heavy shot's trail. */
@@ -136,6 +156,10 @@ export class Vfx {
         this.stars.add({ ...star, size: 0.78, color: STAR_EDGE });
         this.stars.add({ ...star, size: 0.55, color: STAR });
       }
+    }
+    if (unit.regenerating && this.plusNow) {
+      const side = () => (Math.random() - 0.5) * 1.3;
+      this.pluses.add({ x: at.x + side(), y: 0.9, z: at.z + side(), vy: 1.7, size: 0.75, color: HEAL, life: 1.1 });
     }
     if (!this.puffNow) return;
     for (const kind of unit.status.kinds) {

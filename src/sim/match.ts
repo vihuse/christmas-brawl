@@ -46,11 +46,20 @@ export class Match {
     });
   }
 
-  /** @param intents of the people, by unit id. Bots add their own. */
-  step(intents: ReadonlyMap<number, Intent>): SimEvent[] {
+  /**
+   * @param intents of the people, by unit id. Bots add their own.
+   * @param onBot sees what every bot decided, for tests and debugging
+   */
+  step(intents: ReadonlyMap<number, Intent>, onBot?: (unitId: number, intent: Intent) => void): SimEvent[] {
     const all = new Map(intents);
     // All bots look at the same moment, before anyone moves.
-    if (!this.world.over) for (const bot of this.bots) all.set(bot.unitId, bot.think(this.world));
+    if (!this.world.over) {
+      for (const bot of this.bots) {
+        const intent = bot.think(this.world);
+        onBot?.(bot.unitId, intent);
+        all.set(bot.unitId, intent);
+      }
+    }
     return this.world.step(all);
   }
 }

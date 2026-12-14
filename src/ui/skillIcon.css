@@ -1,0 +1,72 @@
+.skill-icon {
+  --charge: 0;
+  position: absolute;
+  right: calc(28px + env(safe-area-inset-right));
+  bottom: calc(28px + env(safe-area-inset-bottom));
+  width: 92px;
+  height: 92px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: #2b2540cc;
+}
+/* The same place and size as .stick.skill in touch.css. */
+body.touch .skill-icon {
+  right: calc(168px + env(safe-area-inset-right));
+  bottom: calc(104px + env(safe-area-inset-bottom));
+  width: 84px;
+  height: 84px;
+}
+.skill-icon[hidden] { display: none; }
+
+/* The charge, as a ring around the edge. */
+.skill-icon::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(#ffd23f calc(var(--charge) * 360deg), #ffffff40 0deg);
+  -webkit-mask: radial-gradient(closest-side, transparent calc(100% - 9px), #000 calc(100% - 8px));
+  mask: radial-gradient(closest-side, transparent calc(100% - 9px), #000 calc(100% - 8px));
+}
+/* And as a level that rises behind the picture. */
+.skill-icon .fill {
+  position: absolute;
+  inset: 11px;
+  border-radius: 50%;
+  background: linear-gradient(to top, #c98a12 calc(var(--charge) * 100%), transparent 0);
+}
+.skill-icon svg {
+  position: relative;
+  width: 52%;
+  fill: none;
+  stroke: #fff;
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.6;
+}
+.skill-icon b {
+  position: absolute;
+  bottom: -9px;
+  padding: 1px 8px;
+  border-radius: 9px;
+  background: #ffd23f;
+  color: #2b2540;
+  font-size: 13px;
+  letter-spacing: 0.5px;
+  visibility: hidden;
+}
+
+.skill-icon.ready { animation: skill-ready 1.1s ease-in-out infinite; }
+.skill-icon.ready .fill { background: #f2a900; }
+.skill-icon.ready svg { opacity: 1; }
+.skill-icon.ready b { visibility: visible; }
+/* A still glow with a moving size: animating the shadow itself is slow on phones. */
+.skill-icon.ready { box-shadow: 0 0 10px 4px #ffc400, 0 0 26px 10px #ffb30088; }
+@keyframes skill-ready {
+  50% { transform: scale(1.07); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .skill-icon.ready { animation: none; }
+}

@@ -23,7 +23,6 @@ export class TouchControls {
   private readonly root = document.createElement('div');
   private readonly move: View;
   private readonly slots: Record<Slot, View>;
-  private readonly cooldownText: HTMLElement;
   private readonly releases: Partial<Record<Slot, Release>> = {};
 
   /** @param acceptMouse lets a mouse drag the sticks, to try them on a computer */
@@ -32,8 +31,6 @@ export class TouchControls {
     overlay.append(this.root);
     this.move = this.createView('move', new Stick(true));
     this.slots = { attack: this.createView('attack', new Stick()), skill: this.createView('skill', new Stick()) };
-    this.cooldownText = document.createElement('span');
-    this.slots.skill.base.append(this.cooldownText);
 
     window.addEventListener('pointerdown', (e) => this.onDown(e));
     window.addEventListener('pointermove', (e) => this.onMove(e));
@@ -73,14 +70,6 @@ export class TouchControls {
     const release = this.releases[slot];
     delete this.releases[slot];
     return release;
-  }
-
-  showCooldown(left: number, total: number): void {
-    const { base } = this.slots.skill;
-    base.style.setProperty('--cooldown', `${((left / total) * 360).toFixed(0)}deg`);
-    base.classList.toggle('cooling', left > 0);
-    const text = left > 0 ? String(Math.ceil(left)) : '';
-    if (this.cooldownText.textContent !== text) this.cooldownText.textContent = text;
   }
 
   private get views(): View[] {
