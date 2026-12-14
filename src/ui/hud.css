@@ -1,0 +1,39 @@
+.unit-bar {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 64px;
+  margin-left: -32px;
+}
+.unit-bar .hp {
+  height: 8px;
+  background: #1b1f1ecc;
+  border: 2px solid #1b1f1e;
+  border-radius: 4px;
+  overflow: hidden;
+}
+.unit-bar .hp > div {
+  height: 100%;
+  transform-origin: left;
+  transition: transform 0.12s;
+}
+.unit-bar.player .hp > div { background: #5fe07a; }
+.unit-bar.enemy .hp > div { background: #ff5a4d; }
+.unit-bar .ammo {
+  display: flex;
+  gap: 2px;
+  margin-top: 2px;
+}
+.unit-bar .ammo > div {
+  flex: 1;
+  height: 5px;
+  background: #1b1f1ecc;
+  border: 1px solid #1b1f1e;
+  border-radius: 2px;
+  overflow: hidden;
+}
+.unit-bar .ammo > div > div {
+  height: 100%;
+  transform-origin: left;
+  background: #ffb13d;
+}

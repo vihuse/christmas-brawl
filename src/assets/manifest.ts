@@ -46,7 +46,7 @@ export const COMBAT = {
   shoot_2h: [{ clip: 'Ranged_2H_Shoot' }],
   // The shoot clip raises the weapon for its first 0.3 s; after aiming it is already up.
   aim_shoot_2h: [{ clip: 'Ranged_2H_Aiming', hold: true }, { clip: 'Ranged_2H_Shoot', from: 0.3 }],
-  melee_1h: [{ clip: 'Melee_1H_Attack_Chop' }],
+  melee_1h: [{ clip: 'Melee_1H_Attack_Slice_Diagonal' }],
   block: [{ clip: 'Melee_Blocking', loop: true }],
   // Future champions:
   spellcast_shoot: [{ clip: 'Ranged_Magic_Shoot' }],

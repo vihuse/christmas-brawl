@@ -59,3 +59,46 @@ export function resolveCollisions(body: Circle, boxes: readonly Box[], circles: 
 }
 
 const pick = ({ x, z }: Vec2): Vec2 => ({ x, z });
+
+/**
+ * First contact of the segment a-b with a box, as a 0 to 1 fraction, or null.
+ * `pad` grows the box, to sweep a circle of that radius. Sweeping means fast
+ * projectiles cannot skip through thin walls.
+ */
+export function segmentHitsBox(a: Vec2, b: Vec2, box: Box, pad = 0): number | null {
+  let enter = 0;
+  let exit = 1;
+  const axes = [
+    [a.x - box.x, b.x - a.x, box.hx + pad],
+    [a.z - box.z, b.z - a.z, box.hz + pad],
+  ];
+  for (const [start, delta, half] of axes) {
+    if (Math.abs(delta) < 1e-9) {
+      if (Math.abs(start) > half) return null;
+      continue;
+    }
+    const t1 = (-half - start) / delta;
+    const t2 = (half - start) / delta;
+    enter = Math.max(enter, Math.min(t1, t2));
+    exit = Math.min(exit, Math.max(t1, t2));
+    if (enter > exit) return null;
+  }
+  return enter;
+}
+
+/** First contact of the segment a-b with a circle, as a 0 to 1 fraction, or null. */
+export function segmentHitsCircle(a: Vec2, b: Vec2, c: Circle, pad = 0): number | null {
+  const r = c.r + pad;
+  const fx = a.x - c.x;
+  const fz = a.z - c.z;
+  const inside = fx * fx + fz * fz - r * r;
+  if (inside <= 0) return 0;
+  const dx = b.x - a.x;
+  const dz = b.z - a.z;
+  const len2 = dx * dx + dz * dz;
+  const half = fx * dx + fz * dz;
+  const disc = half * half - len2 * inside;
+  if (len2 < 1e-12 || disc < 0) return null;
+  const t = (-half - Math.sqrt(disc)) / len2;
+  return t >= 0 && t <= 1 ? t : null;
+}

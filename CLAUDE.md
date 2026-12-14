@@ -3,42 +3,58 @@
 ## Status
 - **M1 done** (`292534a`): asset inspection and manifest.
 - **M2 done** (`42652be`): arena, top-down camera, Archer moving with idle/run.
-- **Next: M3.** Do not start it until the user says so.
+- **M2.5 done** (`a941593`): ASCII maps, box collisions, only rocks and bushes.
+- **M3 done**: mouse aim, basic attacks, projectiles, HP, death, restart.
+- **Next: M4.** Do not start it until the user says so.
 
-### Decisions made in M2
-- **Arena:** 36 x 28 units, layout as pure data in `src/data/arena.ts`, mirrored
-  by a half turn so both sides are equal. Cover uses circle colliders. Low
-  props only on the near border, so trees do not hide the player.
-- **Movement:** Archer speed 6, radius 0.5 (set in `src/main.ts` until
-  `champions.ts` exists). Units slide along cover and face their movement
-  direction. Collision maths is pure and unit-tested in `src/systems/movement.ts`.
-- **Camera:** perspective, 38° field of view, smooth follow, clamped near the
-  arena edges. The sideways limit depends on the window shape, so the player
-  stays in view in narrow windows.
-- **Frame step** is capped at 0.05 s, so below 20 fps the game slows down instead
-  of skipping.
-- **Archer weapon:** `crossbow_2handed`, to match the 2H ranged clips.
-- **Crossbow mount:** turned 90° around y (`rotY` in the manifest). Without it the
-  2H clips aim sideways.
-- **Crossbow users** idle with `Melee_2H_Idle` and run with `Running_HoldingRifle`;
-  in `Idle_A` the crossbow goes through the floor.
-- **Archer skill clips:** `Ranged_2H_Aiming` plays once and holds, then
-  `Ranged_2H_Shoot` starts at 0.3 s, where the weapon is already up.
-  `Ranged_2H_Shooting` is rapid fire, not a single shot.
-- **Tank skill clip:** `Melee_Blocking`, which loops seamlessly.
-- **Combat clips** are named slots in `COMBAT` in the manifest; the loader fails at
-  startup if a clip or bone is missing.
-- **Asset viewer:** `/?assets` plays every animation and combat slot.
-- **Docs:** `docs/assets.md` is generated. Edit `docs/assets-notes.md`, then run
-  `npm run inspect-assets`.
+### Map and arena
+- Maps are ASCII grids in `src/data/maps/`, one character per tile:
+  `#` rock, `B` bush, `.` floor, `P` player spawn, `E` enemy spawn.
+  `src/systems/map.ts` parses them and reports the row of any mistake. A small
+  in-browser editor that writes this format may come later; keep it easy to edit by hand.
+- A tile is 2 x 2 units. `arena01` is 21 x 17 tiles with a rock border, 4 bush
+  patches and mirror symmetry on both axes.
+- Only two obstacle types. ROCK: solid, light brown stone, blocks movement,
+  projectiles and swings; touching tiles merge into bigger boxes. BUSH: walkable,
+  bright yellow-green, waist-high, goes semi-transparent and sways with the player
+  inside. The floor is plain, dark and desaturated so both stand out.
+- Bushes do not hide units from each other yet (M5). `bushAt()` says which patch a unit is in.
 
-### M2 differs from the spec below (the spec arrived after M2 was built)
-- Camera tilt is about 58°, not ~55°, and there is no look-ahead (needs mouse aim).
-- There are 8 bush patches, not 3-4. They are walkable but do not hide units yet (M5).
-- Only circle-vs-circle and arena-edge collisions exist; no circle-vs-box yet.
-- `game.ts` does not exist yet; the loop is in `src/main.ts`. Collision code is in
-  `systems/movement.ts`, not `systems/collision.ts`.
+### Code and controls
+- `src/game.ts` owns the match and the update order; `src/main.ts` only sets up
+  rendering and the loop. Collision maths is in `src/systems/collision.ts`.
+- `/?champion=tank` plays the Tank until the select screen exists (M5).
+  `/?assets` plays every animation and combat slot.
+- Camera: 38-degree field of view, 55-degree tilt, smooth follow, shifts up to about
+  2 units towards the cursor. The sideways limit depends on the window shape, so
+  the player stays in view in narrow windows.
+- The mouse aims on a plane at weapon height, not on the floor, so shots go to
+  what is under the cursor.
+- Frame step is capped at 0.05 s, so below 20 fps the game slows down instead of skipping.
 
+### Combat
+- Stats are data in `src/data/champions.ts` and `src/data/enemies.ts`. Skills, tint
+  and the skill fields are not there yet (M4, M6).
+- Every unit, player or bot, is driven by an `Intent` (move, aim, attack). Enemies
+  stand still as practice targets until M5.
+- Attacks have a windup, then land. Units face the aim while attacking or standing,
+  and their running direction otherwise.
+- Projectiles sweep their whole path each frame, so they cannot skip through walls,
+  and their meshes are pooled.
+- `src/entities/animator.ts` splits clips into upper and lower body, so units attack
+  while running. Attack clips turn the hips, so that turn is moved to the spine.
+
+### Animation choices
+- Crossbows are mounted turned 90 degrees (`rotY` in the manifest); without it the 2H
+  clips aim sideways.
+- Crossbow users idle with `Melee_2H_Idle` and run with `Running_HoldingRifle`; in
+  `Idle_A` the crossbow goes through the floor.
+- 1H melee is `Melee_1H_Attack_Slice_Diagonal`, because a sideways swing matches the hit arc.
+- Archer skill: `Ranged_2H_Aiming` plays once and holds, then `Ranged_2H_Shoot` from
+  0.3 s. `Ranged_2H_Shooting` is rapid fire, not a single shot.
+- Tank skill: `Melee_Blocking`, which loops seamlessly.
+- The loader fails at startup if a clip or bone in the manifest is missing.
+- `docs/assets.md` is generated. Edit `docs/assets-notes.md`, then run `npm run inspect-assets`.
 ## Goal
 Playable browser prototype of a top-down, Brawl-Stars-style arena brawler:
 short matches, twin-stick controls, stylised low-poly 3D characters with
@@ -121,7 +137,8 @@ src/ main.ts, game.ts · assets/ · data/ · entities/ · systems/
 ## Milestones (commit after each; show it in the Browser pane; wait for OK)
 - M1 asset inspection + manifest — DONE
 - M2 arena + camera + Archer movement — DONE
-- M3 basic attacks, projectiles, collisions, HP, death
+- M2.5 ASCII maps, rocks and bushes only — DONE
+- M3 basic attacks, projectiles, collisions, HP, death — DONE
 - M4 status system + both skills + VFX hooks
 - M5 bots + bushes hiding + match flow + select screen
 - M6 polish: toon shading, outlines, hit feedback, perf check

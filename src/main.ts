@@ -1,15 +1,12 @@
-// Arena, top-down camera and the Archer moving with idle/run.
-// Open /?assets for the asset and animation check scene.
+// Sets up the renderer and runs the game loop.
+//   /?champion=tank   play as the Tank
+//   /?assets          asset and animation check scene
 import * as THREE from 'three';
 import { loadAssets } from './assets/loader';
-import { CHARACTERS } from './assets/manifest';
-import { arena01 } from './data/maps/arena01';
+import { CHAMPIONS, type ChampionKey } from './data/champions';
 import { startAssetCheck } from './debug/assetCheck';
-import { ArenaView } from './entities/arena';
-import { Unit } from './entities/unit';
-import { TopDownCamera } from './systems/camera';
+import { Game } from './game';
 import { Input } from './systems/input';
-import { parseMap } from './systems/map';
 
 const app = document.getElementById('app')!;
 const overlay = document.getElementById('overlay')!;
@@ -32,34 +29,22 @@ sun.shadow.normalBias = 0.04;
 Object.assign(sun.shadow.camera, { left: -26, right: 26, top: 24, bottom: -24, near: 1, far: 70 });
 scene.add(sun);
 
-function setStatus(html: string) {
-  overlay.innerHTML = `<div style="position:absolute;left:16px;top:16px;padding:10px 14px;background:#0009;color:#fff;border-radius:8px;font-size:14px;line-height:1.5">${html}</div>`;
-}
-
-function startGame(lib: Awaited<ReturnType<typeof loadAssets>>) {
-  const map = parseMap(arena01);
-  const arena = new ArenaView(lib, map);
-  scene.add(arena.group);
-  const player = new Unit(lib, CHARACTERS.archer, { speed: 6, radius: 0.5 }, map.playerSpawn);
-  scene.add(player.root);
-  const input = new Input();
-  const view = new TopDownCamera(player.position, map.halfWidth, map.halfDepth);
-  setStatus('Move: <b>WASD</b> or arrow keys');
-  return {
-    camera: view.camera,
-    update: (dt: number) => {
-      player.update(input.move(), map.rocks, dt);
-      arena.update(player.position, dt);
-      view.follow(player.position, dt);
-    },
-  };
-}
+const status = document.createElement('div');
+status.style.cssText =
+  'position:absolute;left:16px;top:16px;padding:10px 14px;background:#0009;color:#fff;border-radius:8px;font-size:14px;line-height:1.5';
+overlay.append(status);
+const setStatus = (html: string) => {
+  status.innerHTML = html;
+};
 
 async function start() {
-  const lib = await loadAssets((d, t) => setStatus(`Loading assets… ${d}/${t}`));
-  const view = new URLSearchParams(location.search).has('assets')
+  const lib = await loadAssets((d, t) => setStatus(`Loading assets: ${d}/${t}`));
+  const params = new URLSearchParams(location.search);
+  const wanted = params.get('champion') ?? '';
+  const champion = Object.hasOwn(CHAMPIONS, wanted) ? (wanted as ChampionKey) : 'archer';
+  const view = params.has('assets')
     ? startAssetCheck(lib, scene, setStatus)
-    : startGame(lib);
+    : new Game(lib, scene, new Input(renderer.domElement), champion, setStatus, overlay);
 
   const resize = () => {
     view.camera.aspect = window.innerWidth / window.innerHeight;
