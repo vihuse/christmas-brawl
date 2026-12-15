@@ -173,7 +173,8 @@ Original game: NEVER use Supercell names, characters or art.
   collisions only.
 - `npm run dev` to play, `npm run dev:phone` to also open it from a phone on the same Wi-Fi. No backend, no multiplayer (bots only for now).
 - Deploy: Netlify builds from Git with `netlify.toml`. `release` is the public site, `main` gets
-  a test address, `main--<site>.netlify.app`. The build uses relative links, so any address works.
+  a test address: https://capable-cocada.netlify.app and https://main--capable-cocada.netlify.app.
+  The build uses relative links, so any address works.
 
 ## Local tooling
 - Use native Windows Node and Git, not WSL. Do not run git or npm on this folder
