@@ -56,7 +56,7 @@ export const CHAMPIONS = {
   archer: {
     name: 'Archer',
     asset: CHARACTERS.archer,
-    hp: 140,
+    hp: 160,
     speed: 5,
     radius: 0.5,
     scale: 1,

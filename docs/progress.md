@@ -20,7 +20,8 @@ Fixes first:
 - The Tank's special is immunity for 1.5 s, without the speed. Statuses still work on it.
 - The big numbers of the fps line close in the menus.
 
-Balance, 1000 duels per row. Only the first row is in the game:
+Balance, 1000 duels per row. The Archer had 140 HP here; since 2026-12-16 it has the 160 that
+was suggested, and no other row is in the game:
 
 | Change | Archer wins | Typical duel |
 |---|---|---|
@@ -53,8 +54,8 @@ different now, so the counts are close but not exactly comparable:
 
 **Still to measure: the frame rate on the phone.** Targets are 60 on low and about 90 on high.
 
-Deployed to Netlify from `dist`. The first upload was anonymous and has to be claimed within
-an hour, or it disappears.
+Netlify builds from Git: `release` is https://capable-cocada.netlify.app, `main` is
+https://main--capable-cocada.netlify.app for testing.
 
 ## M6 part 1: performance first (2026-12-14, `1cc2244`)
 
