@@ -43,7 +43,7 @@ Personalities by role. Today they all rush straight in, which makes matches shor
 
 ## Online multiplayer
 - An authoritative server over WebSockets, for example Colyseus on Fly.io or Render.
-- The client is static files, hosted on Netlify or similar.
+- The client is static files on Netlify, already running. Only the server is missing.
 
 ## Maps
 - Rocks (`#`) break under some skills. Boundary walls (`X`) never do.
@@ -55,7 +55,8 @@ Personalities by role. Today they all rush straight in, which makes matches shor
 
 ## Checks still to do
 - **Phone performance with toon shading and outlines.** Before them a OnePlus Nord 2 ran at
-  89 fps on high. The targets are 60 on low and about 90 on high.
+  89 fps on high. The targets are 60 on low and about 90 on high. Test on `main`, see the
+  open list in `docs/progress.md`. M7 starts after this.
 
 ## What this means for today's code
 - `src/sim` takes Intents and a time step and updates the state. It never touches

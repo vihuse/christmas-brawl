@@ -11,8 +11,13 @@
 - **M5.5 done** (`478b76d`): super charge, healing outside combat, skill icon, calmer bots, balance pass.
 - **Balance passes 1 (`2eb2c97`), 2 (`76ec2e2`) and 3 done**; the user goes on tuning with `npm run balance`.
 - **M6 part 1 done** (`1cc2244`): performance, quality setting, fps line.
-- **M6 part 2 done**: cartoon look, hit feedback, new touch layout, fullscreen, Netlify.
-- **Waiting for the user**: phone frame rate with the new look, and what comes next.
+- **M6 part 2 done** (`f7ea0ec`): cartoon look, hit feedback, new touch layout, fullscreen. Netlify since `ccafc77`.
+- **Now: the user tests `main` on their phone** (OnePlus Nord 2) at https://main--capable-cocada.netlify.app/?perf:
+  "Copy stats" on high and on low (targets: about 90 and 60 fps; it was 89 on high before the
+  new look), fullscreen (the prompt and "Add to Home screen") and the touch layout. None of
+  these has been seen on a real phone yet. Fix what they report first.
+- **Then M7, multiplayer**, after [docs/roadmap.md](docs/roadmap.md). Do not start it until the user says so.
+- The public site is behind `main`: `release` still has the Archer at 140 HP.
 - History and reasons per milestone: [docs/progress.md](docs/progress.md). Add an entry at each milestone.
 
 **The target is mobile, landscape.** Design for touch first; keyboard and mouse are
@@ -94,13 +99,18 @@ either: [docs/roadmap.md](docs/roadmap.md).
   it compiles a new shader and stutters.
 - Do not dispose unit materials between matches: that drops the shader and stutters too.
 - Frame time is capped at 0.1 s, so below 10 fps the game slows down instead of skipping.
-- The match waits while the turn-your-phone prompt shows.
+- The match waits while the turn-your-phone or the fullscreen prompt shows.
+- The Browser pane draws about 1 frame per second while it is covered, so its frame rate means
+  nothing. Compare draw calls, triangles and JS time there; real fps comes from the phone.
 
 ### Combat
 - Stats are data in `src/data/champions.ts`; its top comment explains each one. The user
   tunes balance by hand: do not change those values unasked.
 - `npm run balance` plays 200 Archer against Tank bot duels; `npm run balance tank.hp=290`
   also tries that one change, `a=1+b=2` tries two at once. Target: Archer wins 40 to 55%, typical duel 15 to 25 s.
+- Balance on 2026-12-16: Archer 160 HP, 22 per bolt, 1.1 s reload; Tank 290 HP, 30 per swing,
+  0.8 s reload, special immune for 1.5 s without any speed. 1000 duels: Archer wins 41%,
+  typical duel just under 15 s. `champions.ts` has the truth if this line is old.
 - Healing: after 4 s without attacking and without taking damage, 8% of max HP per second
   (`src/data/rules.ts`). Using a basic attack or the special resets it, hit or miss; dealing
   damage does not.
@@ -172,9 +182,11 @@ Original game: NEVER use Supercell names, characters or art.
   models. No game engine, no physics library: circle-vs-circle and circle-vs-box
   collisions only.
 - `npm run dev` to play, `npm run dev:phone` to also open it from a phone on the same Wi-Fi. No backend, no multiplayer (bots only for now).
-- Deploy: Netlify builds from Git with `netlify.toml`. `release` is the public site, `main` gets
-  a test address: https://capable-cocada.netlify.app and https://main--capable-cocada.netlify.app.
-  The build uses relative links, so any address works.
+- Deploy: Netlify builds from Git with `netlify.toml`, less than a minute after a push.
+  - `release` is production, the public site: https://capable-cocada.netlify.app. Only when the
+    user says "release".
+  - `main` is a free branch deploy, for testing: https://main--capable-cocada.netlify.app.
+  - The build uses relative links, so any address works.
 
 ## Local tooling
 - Use native Windows Node and Git, not WSL. Do not run git or npm on this folder
@@ -257,11 +269,13 @@ ui/ (HTML/CSS overlay) · assets/ · data/ · debug/
 - M5.5 super charge, healing, skill icon, calmer bots, balance — DONE
 - M6 part 1: mobile performance, quality setting, fps line — DONE
 - M6 part 2: toon shading, outlines, hit feedback + the vs-bots version on Netlify — DONE
-- M7+ multiplayer, later, from docs/roadmap.md
+- M7 multiplayer, from docs/roadmap.md — NEXT, after the phone test and the user's OK
 ## Working rules
 - Keep it simple and readable. No new libraries without asking.
 - After each milestone: build, tests, no console errors, then commit and push `main`
-  to the private GitHub repo `vihuse/christmas-brawl`.
+  to the GitHub repo `vihuse/christmas-brawl`.
+- **The repo is public** since 2026-12-16 (Netlify blocked builds of the private one). Never
+  commit secrets, tokens, personal data or local addresses. `assets_raw/` stays ignored.
 - Push to `release` only when the user says "release": bring it up to `main` then. Normal work
   goes to `main`.
 - Keep this file's Status section up to date at the end of each milestone.

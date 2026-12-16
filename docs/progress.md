@@ -2,7 +2,25 @@
 
 One entry per milestone, newest first. How things work now is in `CLAUDE.md`.
 
-## M6 part 2: cartoon look, hit feedback, public build (2026-12-14)
+## After M6: Netlify, public repo, Archer HP (2026-12-16)
+
+- Netlify builds from Git: `release` is production (https://capable-cocada.netlify.app), `main`
+  is a free branch deploy for testing (https://main--capable-cocada.netlify.app). `release` only
+  moves when the user says "release"; it is at `ccafc77`, with the Archer at 140 HP.
+- Netlify blocked `main` at first: its plan does not build private repos for commits by
+  unrecognised authors. The repo is public now. A scan of the whole history before that
+  found no secrets.
+- Archer HP 140 to 160 (`627392d`). 1000 duels: Archer wins 41%, typical duel just under 15 s.
+- Rules as they are now: the Tank's special is immunity to damage for 1.5 s, no speed. Healing
+  starts after 4 s; attacking (hit or miss, special included) or taking damage resets it.
+
+Open, in this order:
+1. Phone test of `main` on the OnePlus Nord 2: "Copy stats" on high (about 90 fps wanted) and on
+   low (60), the fullscreen prompt, "Add to Home screen", and the new touch layout.
+2. Fixes from that test, then "release" if the user says so.
+3. M7, multiplayer, after `docs/roadmap.md`. Not before the user's OK.
+
+## M6 part 2: cartoon look, hit feedback, public build (2026-12-14, `f7ea0ec`)
 
 **Phone result of part 1** (OnePlus Nord 2, full battery, 90 Hz screen): 89 fps, at least 87,
 slowest frame 16.9 ms, JS 2.6 ms, 20 draw calls, 83k triangles, quality high.
@@ -52,10 +70,7 @@ different now, so the counts are close but not exactly comparable:
 | JS per frame, middle / slowest 5% | 0.3 / 0.5 ms | 0.3 / 0.5 ms | 0.2 / 0.4 ms |
 | Waiting for the GPU, middle | 0.8 ms | 0.6 to 1.0 ms | 0.4 ms |
 
-**Still to measure: the frame rate on the phone.** Targets are 60 on low and about 90 on high.
-
-Netlify builds from Git: `release` is https://capable-cocada.netlify.app, `main` is
-https://main--capable-cocada.netlify.app for testing.
+**Still to measure: the frame rate on the phone.** See the entry above.
 
 ## M6 part 1: performance first (2026-12-14, `1cc2244`)
 

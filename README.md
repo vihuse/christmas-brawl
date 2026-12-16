@@ -2,6 +2,8 @@
 
 Top-down arena brawler demo. Vite + TypeScript + three.js.
 
+Play it: https://capable-cocada.netlify.app (phone, held sideways, or computer)
+
 ```
 npm install
 npm run dev      # play at http://localhost:5173 (/?champion=tank for the Tank, /?assets for the animation viewer)
