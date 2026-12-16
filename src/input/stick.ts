@@ -12,6 +12,25 @@ export interface StickVector {
 /** What letting go means: tap = auto-aim, aimed = fire where it points. */
 export type Release = { kind: 'tap' } | { kind: 'aimed'; value: StickVector } | { kind: 'cancel' };
 
+/** Thumbs miss: the skill stick also reacts this much outside its circle. */
+const SKILL_REACH = 1.2;
+
+/**
+ * Which stick a touch takes hold of. Move has the left half, attack everything on the
+ * right except the skill stick. Without a charge the skill stick is part of attack.
+ * @param skill circle of the skill stick on the screen
+ */
+export function pickStick(
+  x: number,
+  y: number,
+  screenWidth: number,
+  skill: { x: number; y: number; r: number },
+  skillReady: boolean,
+): 'move' | 'attack' | 'skill' {
+  if (x < screenWidth / 2) return 'move';
+  return skillReady && Math.hypot(x - skill.x, y - skill.y) <= skill.r * SKILL_REACH ? 'skill' : 'attack';
+}
+
 export class Stick {
   /** The finger that holds it, or null. */
   pointer: number | null = null;

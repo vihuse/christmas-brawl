@@ -14,8 +14,8 @@
 - **M6 part 2 done** (`f7ea0ec`): cartoon look, hit feedback, new touch layout, fullscreen. Netlify since `ccafc77`.
 - **Now: the user tests `main` on their phone** (OnePlus Nord 2) at https://main--capable-cocada.netlify.app/?perf:
   "Copy stats" on high and on low (targets: about 90 and 60 fps; it was 89 on high before the
-  new look), fullscreen (the prompt and "Add to Home screen") and the touch layout. None of
-  these has been seen on a real phone yet. Fix what they report first.
+  new look), fullscreen (the prompt and "Add to Home screen") and the touch layout, which changed after
+  their first playtest. No fps numbers from them yet. Fix what they report first.
 - **Then M7, multiplayer**, after [docs/roadmap.md](docs/roadmap.md). Do not start it until the user says so.
 - The public site is behind `main`: `release` still has the Archer at 140 HP.
 - History and reasons per milestone: [docs/progress.md](docs/progress.md). Add an entry at each milestone.
@@ -54,10 +54,14 @@ either: [docs/roadmap.md](docs/roadmap.md).
   pale colours disappear on the sand.
 
 ### Controls
-- Touch: floating move stick on the left half; attack stick in the corner takes any touch on
-  the right half except on the skill stick, a smaller button up and to its left. Tap = auto-aim at the nearest visible enemy, drag and
+- Touch: floating move stick on the left half; attack stick near the corner takes any touch on
+  the right half except on the skill stick, a smaller button up and to its left with a clear gap. Tap = auto-aim at the nearest visible enemy, drag and
   release = fire, back to the centre = cancel. Rules are in `src/input/stick.ts`.
 - Mouse: left click attacks; hold E or the right button to see the skill's aim, release to use it.
+- An uncharged special does nothing: no aim, no capture. Its touch area then belongs to the attack
+  stick (`pickStick`), and E or the right button is ignored (`src/input/skillPress.ts`).
+- Mouse only: a melee click swings at a visible enemy within range + 1 and 45 degrees of it
+  (`meleeAssist` in `targeting.ts`). Not on touch, not for ranged attacks.
 - Each skill has an `aim` shape (line, cone, circle, self) in its data, drawn by
   `src/render/aimIndicator.ts`. Basic attacks derive theirs.
 - An attack keeps the direction it started with, and one asked for up to 0.25 s too early still happens.
@@ -109,8 +113,8 @@ either: [docs/roadmap.md](docs/roadmap.md).
 - `npm run balance` plays 200 Archer against Tank bot duels; `npm run balance tank.hp=290`
   also tries that one change, `a=1+b=2` tries two at once. Target: Archer wins 40 to 55%, typical duel 15 to 25 s.
 - Balance on 2026-12-16: Archer 160 HP, 22 per bolt, 1.1 s reload; Tank 290 HP, 30 per swing,
-  0.8 s reload, special immune for 1.5 s without any speed. 1000 duels: Archer wins 41%,
-  typical duel just under 15 s. `champions.ts` has the truth if this line is old.
+  0.8 s reload, range 3.0, special immune for 1.5 s without any speed. 1000 duels: Archer wins 25%,
+  typical duel 15 s. Suggested, not applied: Archer reload 1.0 s (45%, 14 s). `champions.ts` has the truth if this line is old.
 - Healing: after 4 s without attacking and without taking damage, 8% of max HP per second
   (`src/data/rules.ts`). Using a basic attack or the special resets it, hit or miss; dealing
   damage does not.

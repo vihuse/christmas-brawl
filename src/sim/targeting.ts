@@ -5,6 +5,8 @@ import type { Team, Unit } from './unit';
 export const REVEAL_DISTANCE = 2.5;
 /** Auto-aim ignores enemies further away than this; they are off screen. */
 const AUTO_AIM_RANGE = 18;
+/** Melee assist with a mouse: how far past the attack's range, and how far off the click. */
+const ASSIST = { extraRange: 1, angleDeg: 45 };
 
 /**
  * Whether a team sees a unit. Bushes hide it, unless it attacked or got hurt a moment ago or
@@ -41,6 +43,29 @@ export function autoAim(from: Unit, units: readonly Unit[], solids: readonly Box
     if (score >= bestScore) continue;
     bestScore = score;
     best = { dir: { x: dx / dist, z: dz / dist }, distance: dist };
+  }
+  return best;
+}
+
+/**
+ * Direction to a visible enemy close to where a melee attack was clicked, or null to
+ * swing exactly there. Of several it takes the one nearest to the clicked direction.
+ * Distances are to the enemy's edge, as in `meleeHits`.
+ * @param dir unit-length direction of the click
+ */
+export function meleeAssist(from: Unit, dir: Vec2, range: number, units: readonly Unit[], solids: readonly Box[]): Vec2 | null {
+  let best: Vec2 | null = null;
+  let bestCos = Math.cos((ASSIST.angleDeg * Math.PI) / 180);
+  for (const u of units) {
+    if (u.team === from.team || !u.alive || !canSee(from.team, u, units)) continue;
+    const dx = u.x - from.x;
+    const dz = u.z - from.z;
+    const dist = Math.hypot(dx, dz);
+    if (dist < 1e-6 || dist - u.def.radius > range + ASSIST.extraRange) continue;
+    const cos = (dx * dir.x + dz * dir.z) / dist;
+    if (cos < bestCos || solids.some((s) => segmentHitsBox(from, u, s) !== null)) continue;
+    bestCos = cos;
+    best = { x: dx / dist, z: dz / dist };
   }
   return best;
 }

@@ -2,6 +2,35 @@
 
 One entry per milestone, newest first. How things work now is in `CLAUDE.md`.
 
+## Phone and PC playtest after M6 (2026-12-16)
+
+- Touch: the special button is further left and a bit higher, with about 54 px of free space to
+  the attack stick on a 915 x 412 screen (it was about 12). The attack stick is 22 px further
+  from the right edge.
+- An uncharged special does nothing: no aim, no capture. On touch its area is then part of the
+  attack stick; E and the right button are ignored. Pressing before it is charged and holding
+  does not count either. The icon is dim until charged, then glows, pulses and sends out a ring.
+- Mouse only, melee only: a click swings at a visible enemy within range + 1 and 45 degrees of
+  the click (`meleeAssist` in `src/sim/targeting.ts`). Enemies hidden in a bush or behind a rock
+  are ignored, so it gives nothing away.
+- Tank basic range 2.6 to 3.0.
+
+Balance, 1000 duels per row. Only the range is in the game, the rest was only tried on top of it:
+
+| Change | Archer wins | Typical duel |
+|---|---|---|
+| before (range 2.6) | 41% | 15 s |
+| **range 3.0** | **25%** | **15 s** |
+| + Archer reload 1.0 s (suggested) | 45% | 14 s |
+| + Tank HP 265 | 50% | 14 s |
+| + Tank HP 275 | 36% | 14 s |
+| + Tank pause between swings 0.45 s | 35% | 15 s |
+| + Tank speed 5.1 | 31% | 15 s |
+| + Tank damage 26 | 28% | 15 s |
+| + Archer HP 190 | 28% | 15 s |
+
+Still open: the phone's fps on high and low, and whether the new layout feels right.
+
 ## After M6: Netlify, public repo, Archer HP (2026-12-16)
 
 - Netlify builds from Git: `release` is production (https://capable-cocada.netlify.app), `main`

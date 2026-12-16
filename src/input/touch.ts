@@ -1,4 +1,4 @@
-import { Stick, type Release, type StickVector } from './stick';
+import { pickStick, Stick, type Release, type StickVector } from './stick';
 import './touch.css';
 
 export type Slot = 'attack' | 'skill';
@@ -6,8 +6,6 @@ export type Slot = 'attack' | 'skill';
 /** Full running speed is reached at this share of the stick's radius. */
 const FULL_SPEED_AT = 0.6;
 const MOVE_DEAD_ZONE = 0.12;
-/** Thumbs miss: the skill stick also reacts this much outside its circle. */
-const SKILL_REACH = 1.2;
 
 interface View {
   stick: Stick;
@@ -17,9 +15,11 @@ interface View {
 
 /**
  * The three on-screen sticks. Move floats to wherever the left thumb lands.
- * Attack takes any touch on the right half that is not on the skill stick.
+ * Attack takes any touch on the right half that is not on a charged skill stick.
  */
 export class TouchControls {
+  /** The special is charged. Until then its stick does not exist for touches. */
+  skillReady = false;
   private readonly root = document.createElement('div');
   private readonly move: View;
   private readonly slots: Record<Slot, View>;
@@ -45,6 +45,7 @@ export class TouchControls {
     this.views.forEach((v) => this.letGo(v));
     delete this.releases.attack;
     delete this.releases.skill;
+    this.skillReady = false;
   }
 
   /** Screen direction to run in, y down, length 0 to 1. */
@@ -96,10 +97,12 @@ export class TouchControls {
   }
 
   private pick(x: number, y: number): View {
-    if (x < window.innerWidth / 2) return this.move;
-    const r = this.slots.skill.base.getBoundingClientRect();
-    const distance = Math.hypot(x - (r.left + r.width / 2), y - (r.top + r.height / 2));
-    return distance <= (r.width / 2) * SKILL_REACH ? this.slots.skill : this.slots.attack;
+    const { left, top, width } = this.slots.skill.base.getBoundingClientRect();
+    const r = width / 2;
+    // A release that no sim step has taken yet is about to use the charge.
+    const ready = this.skillReady && !this.releases.skill;
+    const picked = pickStick(x, y, window.innerWidth, { x: left + r, y: top + r, r }, ready);
+    return picked === 'move' ? this.move : this.slots[picked];
   }
 
   private onMove(e: PointerEvent): void {

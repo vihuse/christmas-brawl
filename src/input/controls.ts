@@ -2,7 +2,7 @@ import { basicAim, type AimShape, type UnitDef } from '../data/types';
 import type { AimPreview } from '../render/aimIndicator';
 import type { ScreenPoint } from '../render/camera';
 import type { Vec2 } from '../sim/collision';
-import { autoAim } from '../sim/targeting';
+import { autoAim, meleeAssist } from '../sim/targeting';
 import { IDLE, type Intent, type Unit } from '../sim/unit';
 import type { World } from '../sim/world';
 import { KeyboardMouse } from './keyboardMouse';
@@ -68,9 +68,10 @@ export class Controls {
   frame(player: Unit, aimPoint: AimPoint): InputFrame {
     const { shapes } = this;
     if (!shapes) return NOTHING;
+    this.touch.skillReady = this.keys.skill.ready = player.skillReady;
     if (!this.touchMode) {
       const shape = shapes.skill;
-      if (!this.keys.skillHeld || !shape) return { look: this.keys.cursor, aiming: null };
+      if (!this.keys.skill.held || !shape) return { look: this.keys.cursor, aiming: null };
       const { aim, reach } = this.mouseAim(player, aimPoint);
       return { look: this.keys.cursor, aiming: { slot: 'skill', shape, dir: aim ?? player.forward, reach } };
     }
@@ -85,7 +86,13 @@ export class Controls {
     if (!this.shapes) return IDLE;
     const { keys, touch } = this;
     if (!this.touchMode) {
-      return { move: keys.move(), ...this.mouseAim(player, aimPoint), attack: keys.takeAttack(), skill: keys.takeSkill() };
+      const intent = { move: keys.move(), ...this.mouseAim(player, aimPoint), attack: keys.takeAttack(), skill: keys.skill.take() };
+      const { basic } = player.def;
+      // Mouse only. An Intent has a single aim, and a skill in the same step needs the exact one.
+      if (intent.attack && !intent.skill && basic.kind === 'melee') {
+        intent.aim = meleeAssist(player, intent.aim ?? player.forward, basic.range, world.units, world.solids) ?? intent.aim;
+      }
+      return intent;
     }
     const { moveVector, aiming } = touch;
     const intent: Intent = {

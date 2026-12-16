@@ -1,7 +1,23 @@
 import { describe, expect, it } from 'vitest';
-import { Stick } from './stick';
+import { pickStick, Stick } from './stick';
 
 const R = 50;
+
+describe('pickStick', () => {
+  const skill = { x: 700, y: 250, r: 36 };
+  const pick = (x: number, y: number, ready: boolean) => pickStick(x, y, 900, skill, ready);
+  it('gives the special only when it is charged, otherwise a normal attack', () => {
+    expect(pick(700, 250, true)).toBe('skill');
+    expect(pick(740, 250, true)).toBe('skill');
+    expect(pick(700, 250, false)).toBe('attack');
+  });
+  it('splits the rest of the screen between move and attack', () => {
+    for (const ready of [true, false]) {
+      expect(pick(200, 250, ready)).toBe('move');
+      expect(pick(820, 340, ready)).toBe('attack');
+    }
+  });
+});
 
 describe('Stick', () => {
   it('reads a quick touch as a tap, even if the thumb rolls a little', () => {

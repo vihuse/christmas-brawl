@@ -3,15 +3,16 @@ body.touch .touch-controls:not([hidden]) { display: block; }
 
 /*
  * Sizes follow the height of the screen, but stay at 64 px or more for thumbs. The
- * special sits up and to the left of the attack stick, where the thumb can roll to it.
+ * special sits up and to the left of the attack stick, with a clear gap so that it is
+ * never hit by accident. Keep it in the right half: touches on the left half move.
  */
 body {
   --attack: clamp(84px, 28vh, 108px);
-  --attack-right: calc(18px + env(safe-area-inset-right));
+  --attack-right: calc(40px + env(safe-area-inset-right));
   --attack-bottom: calc(14px + env(safe-area-inset-bottom));
   --special: clamp(64px, 19vh, 72px);
-  --special-right: calc(var(--attack-right) + var(--attack) * 0.94);
-  --special-bottom: calc(var(--attack-bottom) + var(--attack) * 0.72);
+  --special-right: calc(var(--attack-right) + var(--attack) * 1.25);
+  --special-bottom: calc(var(--attack-bottom) + var(--attack) * 0.95);
 }
 .stick {
   position: absolute;

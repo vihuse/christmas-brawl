@@ -103,7 +103,7 @@ export const CHAMPIONS = {
     basic: {
       kind: 'melee',
       damage: 30,
-      range: 2.6,
+      range: 3,
       arc: 120,
       windup: 0.18,
       cooldown: 0.35,
