@@ -16,7 +16,8 @@
   "Copy stats" on high and on low (targets: about 90 and 60 fps; it was 89 on high before the
   new look), fullscreen (the prompt and "Add to Home screen") and the touch layout, which changed after
   their first playtest. No fps numbers from them yet. Fix what they report first.
-- **Then M7, multiplayer**, after [docs/roadmap.md](docs/roadmap.md). Do not start it until the user says so.
+- **Then M7, multiplayer**, after [docs/m7-plan.md](docs/m7-plan.md), in steps M7.1 to M7.6. The plan waits for the
+  user's OK and their answers to its four decisions. Do not write code for it before that.
 - The public site is behind `main`: `release` still has the Archer at 140 HP.
 - History and reasons per milestone: [docs/progress.md](docs/progress.md). Add an entry at each milestone.
 
@@ -114,7 +115,7 @@ either: [docs/roadmap.md](docs/roadmap.md).
   also tries that one change, `a=1+b=2` tries two at once. Target: Archer wins 40 to 55%, typical duel 15 to 25 s.
 - Balance on 2026-12-16: Archer 160 HP, 22 per bolt, 1.1 s reload; Tank 290 HP, 30 per swing,
   0.8 s reload, range 3.0, special immune for 1.5 s without any speed. 1000 duels: Archer wins 25%,
-  typical duel 15 s. Suggested, not applied: Archer reload 1.0 s (45%, 14 s). `champions.ts` has the truth if this line is old.
+  typical duel 15 s. The user keeps this and will tune with real players. `champions.ts` has the truth if this line is old.
 - Healing: after 4 s without attacking and without taking damage, 8% of max HP per second
   (`src/data/rules.ts`). Using a basic attack or the special resets it, hit or miss; dealing
   damage does not.
@@ -273,7 +274,7 @@ ui/ (HTML/CSS overlay) · assets/ · data/ · debug/
 - M5.5 super charge, healing, skill icon, calmer bots, balance — DONE
 - M6 part 1: mobile performance, quality setting, fps line — DONE
 - M6 part 2: toon shading, outlines, hit feedback + the vs-bots version on Netlify — DONE
-- M7 multiplayer, from docs/roadmap.md — NEXT, after the phone test and the user's OK
+- M7 multiplayer, from docs/m7-plan.md — NEXT, after the phone test and the user's OK
 ## Working rules
 - Keep it simple and readable. No new libraries without asking.
 - After each milestone: build, tests, no console errors, then commit and push `main`

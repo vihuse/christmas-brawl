@@ -7,6 +7,7 @@ One entry per milestone, newest first. How things work now is in `CLAUDE.md`.
 - Touch: the special button is further left and a bit higher, with about 54 px of free space to
   the attack stick on a 915 x 412 screen (it was about 12). The attack stick is 22 px further
   from the right edge.
+- After a second look the special button went 27 px lower and 15 px further left, with the same gap.
 - An uncharged special does nothing: no aim, no capture. On touch its area is then part of the
   attack stick; E and the right button are ignored. Pressing before it is charged and holding
   does not count either. The icon is dim until charged, then glows, pulses and sends out a ring.
@@ -28,6 +29,8 @@ Balance, 1000 duels per row. Only the range is in the game, the rest was only tr
 | + Tank speed 5.1 | 31% | 15 s |
 | + Tank damage 26 | 28% | 15 s |
 | + Archer HP 190 | 28% | 15 s |
+
+The user leaves the balance as it is and will tune it with real players.
 
 Still open: the phone's fps on high and low, and whether the new layout feels right.
 

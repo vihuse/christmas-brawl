@@ -42,8 +42,17 @@ Personalities by role. Today they all rush straight in, which makes matches shor
 | Rogue | Traps and poison |
 
 ## Online multiplayer
-- An authoritative server over WebSockets, for example Colyseus on Fly.io or Render.
+- An authoritative server over WebSockets. The plan is in [m7-plan.md](m7-plan.md).
 - The client is static files on Netlify, already running. Only the server is missing.
+
+## Match stats, to tune balance with real players
+Later, recorded by the multiplayer server, because it sees every match and cannot be fooled by a client.
+- Win rate per champion and per matchup (Archer against Tank, and so on), per mode.
+- Damage dealt, specials used, match length.
+- Keep matches with bots, or with a player who left, apart from the rest: they say little about balance.
+- No names or other personal data, only champions and numbers.
+
+Bot duels (`npm run balance`) stay useful to compare changes, but people play differently.
 
 ## Maps
 - Rocks (`#`) break under some skills. Boundary walls (`X`) never do.
