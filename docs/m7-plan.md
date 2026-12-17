@@ -1,18 +1,20 @@
 # M7: multiplayer with friends
 
-**Status: a plan, waiting for the user's OK. Nothing here is built.** Written 2026-12-17.
+**Status: M7.1 is built and waits for the phone test.** Plan written 2026-12-17, decisions taken the same day.
 
 Friends on phones play together: create a room, share a short code, join, play. Bots fill
 the empty places. Modes: duel, teams2v2, ffa. No accounts, no matchmaking.
 
-## Decisions for the user
+## Decisions
 
-| # | Question | Suggestion |
+The user agreed to all four on 2026-12-17.
+
+| # | Question | Decision |
 |---|---|---|
-| 1 | Hosting | Fly.io, Paris. Needs an account and a card, made by the user |
+| 1 | Hosting | Fly.io, Paris. Machines stop when idle. The user makes the account, adds a card and sets a spend alert |
 | 2 | Library | `ws` on the server, nothing new in the browser. Plus `@types/ws` and `@types/node` for development |
 | 3 | Hiding in bushes forever | After 90 s bushes stop hiding anyone. The real shrinking zone comes later |
-| 4 | Public site | Multiplayer only on `main` until M7.6 is done, then "release" |
+| 4 | Public site | Multiplayer only on `main` until M7.3 is done, then "release" |
 
 About 3: `roadmap.md` says the shrinking zone is needed before real multiplayer. People can
 hide and never end a match; bots never do. The 90 s rule is small and solves it for now. Bot
@@ -29,52 +31,62 @@ phone                                         server, one Room per code
 
 ### Server
 - Runs the same `src/sim`, unchanged in its rules: one `Match` per room, 30 steps per second.
-- Each step takes one Intent per player from a short queue. Never two, so nobody can run faster
-  by sending more. If the queue is empty it repeats the last movement, without attack or
-  special, for up to 0.25 s. If it grows too long, it drops the oldest movement but keeps taps.
-- Checks everything it gets: size, rate, finite numbers, movement and aim at most length 1.
+- Every input is numbered with the step it is for, and each step runs exactly one, so nobody can
+  run faster by sending more. Without one it repeats the last movement, without attack or
+  special, for up to 0.25 s, then the unit stands. A late tap still attacks; a late step of
+  running is dropped. (`src/net/inputQueue.ts`)
+- Checks everything it gets: length, finite numbers, movement and aim at most length 1. Limits on
+  how many messages per second come in M7.3.
 - **Sends each team only what `canSee` allows**, events included, so a hidden enemy is not even in
-  the data. Ammo, charge and timers go only to the unit's owner.
+  the data. Ammo, charge and timers go only to the unit's owner. A test checks it.
 
 ### Snapshots
 - 15 per second: every second sim step. 20 does not divide 30, so it would come unevenly.
-- JSON at first, easy to read while debugging. Binary only if the numbers ask for it.
-- Each one has the number of the last Intent the server used, which prediction needs.
+- JSON for now, easy to read while debugging. Binary only if the numbers ask for it.
+- Each one also says when the player's last inputs arrived. The client uses that to send just
+  early enough: 80% of them should be in time with half a step to spare. (`src/net/timeline.ts`)
 
 ### My own unit: prediction
 - The phone runs the same `Unit.step` on its own unit as soon as the thumb moves.
-- When a snapshot comes, it takes the server's state, repeats the Intents the server has not
-  seen yet, and compares. A small difference is blended away in about 0.1 s, a big one jumps.
-- Predicted: movement, turning, the attack and special starting, ammo, and how my own bolt looks.
+- When a snapshot comes, it takes the server's state, repeats the inputs the server has not
+  used yet, and compares. A small difference is blended away in about 0.1 s, a big one jumps.
+- Predicted: movement, turning, the attack and special starting, ammo, and my own bolts.
 - **Not predicted: hits, damage, HP, statuses, charge and death.** Only the server decides those,
   so a hit never has to be taken back. They show up one round trip later.
-- Bumping into others is the weak spot, because they are drawn late. Expect small corrections there.
+- Bumping into others is the weak spot, because they are drawn late. Small corrections come from
+  there and from stuns, which the client learns about late.
 
 ### Everyone else: interpolation
-- Drawn about 100 ms in the past, between two snapshots. On a bad connection the delay grows a
-  little instead of stuttering.
+- Drawn 100 ms behind the newest snapshot, between two of them. On a bad connection the delay
+  grows a little instead of stuttering; when snapshots stop, units run on for 0.1 s, then wait.
+- HP, statuses and hits are shown at the time of the newest snapshot, movements 100 ms later.
 - A unit that comes out of hiding appears where it is. It does not slide there from its old place.
-- Enemy bolts fly straight, so they can be drawn closer to the present. If not, a bolt seems to
-  hit where I no longer am. Tuned in M7.6 on real phones.
+- Enemy bolts leave with their shooter and gain those 100 ms back in their first 0.2 s, so they
+  hit at the moment the damage shows. My own bolts leave at once and fall back to the server's
+  time while they fly. Auto-aim aims at where enemies probably are now, not where they are drawn.
 
 ### No rewinding for hits at first
 Some shooters check hits against the past, as the attacker saw it. Our bolts are slow enough to
 aim ahead anyway, and rewinding makes people get hit behind a rock. The Tank's swing could feel
-unfair: at 5 units per second, 150 ms is 0.75 units. If it does, add it for melee only, M7.6.
+unfair: at 5 units per second, 250 ms is 1.25 units. If it does, add it for melee only, M7.3.
 
-### What has to change in today's code
+### What changed in today's code for M7.1
 
 | Where | What |
 |---|---|
-| `Unit`, `AttackState`, `StatusSet` | Save and restore their state. Some of it is private today |
-| `Match` | Swap a person for a bot and back during a match |
-| `canSee` | The 90 s rule, if decision 3 is a yes |
-| `MatchView` | Show units that come and go, and take what is visible from the server |
-| `game.ts` | A hit stop may freeze the picture but not the online clock. No restart key online. The fullscreen and turn-your-phone prompts cannot pause an online match |
-| `FixedClock` | Online, the phone's clock has to follow the server's, a little faster or slower |
+| `Unit`, `AttackState`, `StatusSet` | Save and load their state |
+| `World` | The 90 s rule, and the id of a shot in `shotHit` events |
+| `canSee` | Says no to a unit that the server did not send (`Unit.unseen`) |
+| `autoAim`, `meleeAssist` | Can aim at where a unit probably is, instead of where it is drawn |
+| `game.ts` | Plays a `Play`: `OfflinePlay` here, `OnlineMatch` with a server. Both draw the same way |
+| `SmoothPose` | Jumps instead of sliding when something moves more than 2.5 in one step |
 
-New: `src/net/` (messages, connection, prediction, and the Room, all without DOM or `ws`) and
-`server/main.ts`, a thin shell with the sockets. Vite already here can bundle it.
+Still to do: `Match` must swap a person for a bot and back (M7.3). The fullscreen and
+turn-your-phone prompts stop the frames, so online the unit stands still meanwhile; the server
+does not wait. A hit stop freezes the animations online, not the clock.
+
+New: `src/net/`, all without DOM or `ws`, so the same files run in the page and on the server.
+M7.2 adds `server/main.ts`, a thin shell with the sockets that Vite can bundle.
 Playing against bots offline stays as it is, and keeps working without a server.
 
 ## Fake lag, from day one
@@ -90,11 +102,12 @@ Playing against bots offline stays as it is, and keeps working without a server.
 ## Hosting
 
 Measured with 200 bot free-for-alls on this computer: 0.008 ms per sim step, bots included, of the
-33 ms there are. A snapshot is about 200 bytes of JSON. A shared server is much slower, but CPU is
+33 ms there are. A snapshot is about 200 bytes of JSON for the others, plus about 450 for the
+player's own unit, complete. M7.1 measured 10 to 11 KB per second per player, downwards. A shared server is much slower, but CPU is
 no problem, and neither is 256 MB for a few rooms.
 
-Estimated traffic: four phones use about 80 MB per hour with overhead, so 20 evenings of
-2 hours are about 3 GB a month.
+Estimated traffic: four phones use about 160 MB per hour, so 20 evenings of 2 hours are about
+6 GB a month: 12 cents at Fly.io. Binary messages could make it a third, if it ever matters.
 
 Prices without tax, read on the providers' own pages on 2026-12-17:
 
@@ -107,12 +120,23 @@ Prices without tax, read on the providers' own pages on 2026-12-17:
 | Traffic | $0.02 per GB | 5 GB included, then $0.15 per GB | Not charged |
 | **A few friends, per month** | **$0**, inside the $5 | $0 with the slow start, $7 without | $0, up to about 4.5 h of four players a day |
 | Code | Normal Node, a small Dockerfile | Normal Node | Made for Cloudflare only, harder to move |
-| Watch out | No hard limit: above $5 it bills the card | A minute of waiting after tapping a link | Over the daily limit, it stops until midnight UTC |
+| Watch out | No hard limit: above $5 the whole month is billed, at normal prices | A minute of waiting after tapping a link | Over the daily limit, it stops until midnight UTC |
 
 **Suggestion: Fly.io in Paris.** It is the closest to Barcelona, it wakes while the room screen
 loads, and the server stays a normal Node program, so moving to Render later is easy.
 - Exactly one machine. Fly may create two by default, and then friends with the same code
   could land on different ones.
+- **Stops when idle**, in `fly.toml`: `auto_stop_machines = "stop"`, `auto_start_machines = true`
+  and `min_machines_running = 0`. Fly stops it a few minutes after the last connection closes;
+  an open WebSocket counts as traffic, so it never stops during a match. The first visit wakes
+  it in about 2 s, while the room screen loads. "suspend" wakes faster and is worth trying.
+  A stopped machine costs only its disk: $0.15 per GB per month.
+- **Spend alert:** in the Fly.io dashboard, Billing, the Spend Alert card: enter a whole dollar
+  amount and Save. Or `fly billing alert set 3`. Suggested: **$3**, so the emails come at $2.70
+  and $3, before the $5 of free usage run out. It counts usage before credits, so it can email
+  even when the $5 cover everything. It only warns: it stops nothing and caps nothing.
+- Going over $5 in a month moves the account to the Developer plan, and that whole month is billed
+  at normal prices. With one stopping machine this should not happen.
 - Deploying ends running matches, so it is done by hand, not on every push.
 - A small own server, such as Hetzner, is about 6 euros a month according to reviews (not checked
   on their page) and needs updates and certificates by hand. Not worth it here.
@@ -165,46 +189,45 @@ limited per connection, so nobody can try them all.
 | Old version open | Client and server compare versions, and the phone says "Reload the page" |
 
 ## Milestones
-Each ends with build, tests, a push to `main` and a test on the user's phone, then waits for the OK.
+Three steps. Each ends with build, tests, a push to `main` and a test on the user's phone, then
+waits for the OK.
 
-### M7.1 The online game without a server
-Messages, Room, snapshots with hidden enemies left out, interpolation, fake lag, all in the page.
-- **Phone:** `?net=local` should play like today, except that the own unit reacts slightly late.
-  `?net=local&lag=100` should feel bad. That is the old prototype, and what M7.2 has to beat.
-- Tests: a hidden enemy is in no message; the same Intents give the same match as offline; bad
-  messages are refused.
+### M7.1 The online game in the page, with prediction: DONE, waiting for the phone test
+Room, messages, snapshots without hidden enemies, interpolation, prediction of the own unit and
+its shots, fake lag, numbers in the `?perf` panel. All in `src/net`, no server yet.
+- **Phone:** `?lag=100` must feel almost like offline. This is the go or no-go.
+- Measured with bots, 30 free-for-alls of 15 s per row, Tank running in circles and attacking:
 
-### M7.2 Prediction
-- **Phone:** `?net=local&lag=100` should feel almost like offline. Compare with `&lag=0` and with
-  `&jitter=40&stall=2`, and copy the stats.
-- Tests: without lag nothing is ever corrected; with lag the unit ends where the server says; no
-  attack is lost or done twice.
-- **This is the real go or no-go.** If it does not feel good here, it will not with friends.
+| Line | Corrections per 10 s | Late inputs | Others drawn behind me |
+|---|---|---|---|
+| none | 0.2, all after a stun | 0% | 167 ms |
+| `lag=100` | 0.3, after stuns and bumps | 0% | 244 ms |
+| `lag=100&jitter=40` | 0.5 | 0% | 285 ms |
+| `lag=100&jitter=40&stall=2` | 3 | 9% | 295 ms |
+| `lag=200&jitter=40` | 1 | 0% | 393 ms |
 
-### M7.3 A real server
-Fly.io, `ws`, one room per code in the address, no lobby yet. The user makes the account first.
-- **Phone:** phone and computer, then two phones, in the same match with `?room=TEST`, on Wi-Fi and
-  on mobile data. Copy the stats: this gives the first real ping.
+  "Behind" is how far the others are drawn behind the player's own unit: the round trip, the
+  100 ms of delay, and the head start of the inputs. Without any lag it is 167 ms, because the
+  own unit runs ahead of the server by its inputs that are on their way.
 
-### M7.4 Rooms
-Create, share, join, champion, team, mode, bots, rematch.
-- **Phone:** send a friend the link and play three matches in a row without touching the address bar.
+### M7.2 Real server and rooms
+Fly.io in Paris, `ws`, rooms with a code of 4 letters, a share link, champions, teams, modes,
+bots and rematch. The user makes the Fly.io account first (see Hosting).
+- **Phone:** send a friend the link and play three matches in a row, on Wi-Fi and on mobile data.
+  Copy the stats: this gives the first real ping.
 
-### M7.5 Disconnecting
-The whole table above.
-- **Phone:** switch to another app for 10 s, use flight mode, close the tab and come back, and let the
-  host leave during a match.
-
-### M7.6 Feel and fairness
-Enemy bolts closer to the present, melee rewinding if needed, the 90 s rule, limits on rooms and
-messages. One log line per match, as a first step to the match stats in `roadmap.md`.
-- **Phone:** an evening with friends. Then "release", if the user says so.
+### M7.3 Disconnecting, feel and fairness
+The table "When something goes wrong", enemy bolts closer to the present, the Tank's swing
+against the past if it feels unfair, limits on rooms and messages, one log line per match as a
+first step to the match stats in `roadmap.md`.
+- **Phone:** switch to another app for 10 s, use flight mode, close the tab and come back, let the
+  host leave during a match. Then an evening with friends, and "release" if the user says so.
 
 ## Risks
 - **Mobile data.** The ping is not known until M7.3. If it is often above about 150 ms, hits will
   feel late whatever we do. The fake lag shows how that feels before paying for anything.
-- **Frame rate.** There is still no fps number from the phone with the cartoon look. Prediction adds
-  a little work per snapshot, so "Copy stats" on high and low should come before M7.1.
+- **Frame rate.** Measured on the phone with the cartoon look: 90 fps on high, the screen's maximum.
+  Online costs about 0.2 ms more JavaScript per frame on the computer.
 - **Cheating.** The server decides everything and hides what is hidden, which is enough among friends.
   An auto-aim program would still be possible.
 
@@ -213,7 +236,7 @@ Accounts, matchmaking, chat, people watching, respawns, the shrinking zone, powe
 players, and saving match stats.
 
 ## Sources
-- Fly.io: [prices](https://fly.io/pricing/), [regions](https://fly.io/docs/reference/regions/), [sleeping and waking](https://fly.io/docs/launch/autostop-autostart/)
+- Fly.io: [billing and spend alerts](https://fly.io/docs/about/billing/), [cost management](https://fly.io/docs/about/cost-management/), [prices](https://fly.io/pricing/), [regions](https://fly.io/docs/reference/regions/), [sleeping and waking](https://fly.io/docs/launch/autostop-autostart/)
 - Render: [prices](https://render.com/pricing), [free plan](https://render.com/docs/free), [regions](https://render.com/docs/regions)
 - Cloudflare: [prices](https://developers.cloudflare.com/durable-objects/platform/pricing/), [location](https://developers.cloudflare.com/durable-objects/reference/data-location/)
 - [Colyseus 0.18](https://colyseus.io/blog/colyseus-018-is-here/)

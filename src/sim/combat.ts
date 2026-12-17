@@ -2,6 +2,14 @@
 import type { BasicAttack, MeleeAttack } from '../data/types';
 import { segmentHitsBox, type Box, type Circle, type Vec2 } from './collision';
 
+/** Everything an AttackState remembers, as plain data. */
+export interface SavedAttack {
+  ammo: number;
+  recharge: number;
+  cooldown: number;
+  windup: number;
+}
+
 /** Tracks cooldown, windup and ammo for one unit's basic attack. */
 export class AttackState {
   ammo: number;
@@ -12,6 +20,15 @@ export class AttackState {
 
   constructor(private readonly attack: BasicAttack) {
     this.ammo = attack.ammo?.max ?? 0;
+  }
+
+  save(): SavedAttack {
+    const { ammo, recharge, cooldown, windup } = this;
+    return { ammo, recharge, cooldown, windup };
+  }
+
+  load({ ammo, recharge, cooldown, windup }: SavedAttack): void {
+    Object.assign(this, { ammo, recharge, cooldown, windup });
   }
 
   /** Starts an attack if it is ready. */

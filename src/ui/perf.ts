@@ -33,6 +33,8 @@ export class PerfOverlay {
   private script = 0;
   private readonly history: number[] = [];
   private stats: [name: string, value: string][] = [];
+  /** More numbers for the panel, such as those of the connection. */
+  extra: () => [name: string, value: string][] = () => [];
 
   /** @param open starts with all numbers shown, whatever it was last time */
   constructor(
@@ -121,6 +123,7 @@ export class PerfOverlay {
         ['tris', render.triangles.toLocaleString('en')],
         ['pixels', `x${this.renderer.getPixelRatio().toFixed(2)}`],
         ['quality', this.quality.level],
+        ...this.extra(),
       ];
       this.list.innerHTML = this.stats.map(([name, value]) => `<dt>${name}</dt><dd>${value}</dd>`).join('');
       this.showQuality();

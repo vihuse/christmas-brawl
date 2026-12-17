@@ -13,6 +13,7 @@ const ASSIST = { extraRange: 1, angleDeg: 45 };
  * someone of that team is close. Drawing, auto-aim and bots all use this rule.
  */
 export function canSee(team: Team, target: Unit, units: readonly Unit[]): boolean {
+  if (target.unseen) return false;
   if (target.team === team || !target.bush || !target.alive || target.revealed > 0) return true;
   for (const u of units) {
     if (u.team === team && u.alive && Math.hypot(target.x - u.x, target.z - u.z) <= REVEAL_DISTANCE) return true;
@@ -25,20 +26,25 @@ export interface AutoAimTarget {
   distance: number;
 }
 
+/** Where a unit is right now. Online the picture is late, so this is a better guess than its x and z. */
+export type Locate = (unit: Unit) => Vec2;
+const asDrawn: Locate = (unit) => unit;
+
 /**
  * The nearest visible enemy, or null if there is none.
  * Enemies behind a rock or wall are picked only if no other is in the open.
  */
-export function autoAim(from: Unit, units: readonly Unit[], solids: readonly Box[]): AutoAimTarget | null {
+export function autoAim(from: Unit, units: readonly Unit[], solids: readonly Box[], locate = asDrawn): AutoAimTarget | null {
   let best: AutoAimTarget | null = null;
   let bestScore = Infinity;
   for (const u of units) {
     if (u.team === from.team || !u.alive || !canSee(from.team, u, units)) continue;
-    const dx = u.x - from.x;
-    const dz = u.z - from.z;
+    const at = locate(u);
+    const dx = at.x - from.x;
+    const dz = at.z - from.z;
     const dist = Math.hypot(dx, dz);
     if (dist > AUTO_AIM_RANGE || dist < 1e-6) continue;
-    const blocked = solids.some((s) => segmentHitsBox(from, u, s) !== null);
+    const blocked = solids.some((s) => segmentHitsBox(from, at, s) !== null);
     const score = dist + (blocked ? AUTO_AIM_RANGE : 0);
     if (score >= bestScore) continue;
     bestScore = score;
@@ -53,17 +59,25 @@ export function autoAim(from: Unit, units: readonly Unit[], solids: readonly Box
  * Distances are to the enemy's edge, as in `meleeHits`.
  * @param dir unit-length direction of the click
  */
-export function meleeAssist(from: Unit, dir: Vec2, range: number, units: readonly Unit[], solids: readonly Box[]): Vec2 | null {
+export function meleeAssist(
+  from: Unit,
+  dir: Vec2,
+  range: number,
+  units: readonly Unit[],
+  solids: readonly Box[],
+  locate = asDrawn,
+): Vec2 | null {
   let best: Vec2 | null = null;
   let bestCos = Math.cos((ASSIST.angleDeg * Math.PI) / 180);
   for (const u of units) {
     if (u.team === from.team || !u.alive || !canSee(from.team, u, units)) continue;
-    const dx = u.x - from.x;
-    const dz = u.z - from.z;
+    const at = locate(u);
+    const dx = at.x - from.x;
+    const dz = at.z - from.z;
     const dist = Math.hypot(dx, dz);
     if (dist < 1e-6 || dist - u.def.radius > range + ASSIST.extraRange) continue;
     const cos = (dx * dir.x + dz * dir.z) / dist;
-    if (cos < bestCos || solids.some((s) => segmentHitsBox(from, u, s) !== null)) continue;
+    if (cos < bestCos || solids.some((s) => segmentHitsBox(from, at, s) !== null)) continue;
     bestCos = cos;
     best = { x: dx / dist, z: dz / dist };
   }

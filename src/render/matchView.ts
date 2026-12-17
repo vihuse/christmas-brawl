@@ -4,7 +4,7 @@ import { aimReach } from '../data/types';
 import type { Vec2 } from '../sim/collision';
 import { canSee } from '../sim/targeting';
 import type { Team, Unit } from '../sim/unit';
-import type { SimEvent, World } from '../sim/world';
+import type { SimEvent, WorldView } from '../sim/world';
 import { AimHold, type SkillShot } from './aimHold';
 import { AimIndicator, type AimPreview } from './aimIndicator';
 import { ArenaView } from './arena';
@@ -35,7 +35,7 @@ export interface ShownHit {
 }
 
 /**
- * Draws a World as one player sees it. Reads its state and events, and never
+ * Draws a match as one player sees it. Reads its state and events, and never
  * changes either. Call step() after each sim step and update() once per frame.
  */
 export class MatchView {
@@ -61,7 +61,7 @@ export class MatchView {
   constructor(
     private readonly lib: AssetLibrary,
     private readonly scene: THREE.Scene,
-    private world: World,
+    private world: WorldView,
     meId: number,
   ) {
     const { map } = world;
@@ -83,7 +83,7 @@ export class MatchView {
   }
 
   /** Switches to a new match on the same map. */
-  show(world: World, meId: number): void {
+  show(world: WorldView, meId: number): void {
     this.world = world;
     this.me = world.units.find((u) => u.id === meId)!;
     for (const view of this.units) view.dispose();

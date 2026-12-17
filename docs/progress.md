@@ -2,6 +2,28 @@
 
 One entry per milestone, newest first. How things work now is in `CLAUDE.md`.
 
+## M7.1: online in the page, with prediction (2026-12-17)
+
+Phone with the cartoon look (OnePlus Nord 2, fullscreen 800 x 360): 90 fps on high, at least 86,
+slowest frame 12 ms, 26 draw calls, 106k triangles. That is the screen's maximum, so low was not
+needed. The user agreed to the M7 plan (Fly.io in Paris, plain `ws`, bushes stop hiding after
+90 s, multiplayer only on `main`) and merged its steps into three.
+
+New, all in `src/net` and without a server yet:
+- A Room runs the match and sends each player 15 snapshots per second, without what their team
+  cannot see. `?net=local` runs it in the page; `?lag=100&jitter=40&stall=2` makes the line bad
+  in the way WebSockets are: late, never out of order.
+- The own unit is predicted and corrected, the others are drawn 100 ms late. Details and the
+  measurements are in `docs/m7-plan.md`.
+- The `?perf` panel shows ping, how far behind the others are drawn, and the corrections.
+- Bushes stop hiding anyone after 90 s, also offline, with a message on the screen.
+
+Found on the way: the first inputs of a match came too late, because the client counted from step
+1 while the server was already a few steps in. Now it starts at the present step, and nothing
+needs correcting at the start.
+
+Online JavaScript per frame on this computer: 0.6 ms in a free-for-all, against 0.4 offline.
+
 ## Phone and PC playtest after M6 (2026-12-16)
 
 - Touch: the special button is further left and a bit higher, with about 54 px of free space to

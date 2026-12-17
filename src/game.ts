@@ -7,10 +7,11 @@ import { Controls } from './input/controls';
 import type { ScreenPoint } from './render/camera';
 import { rangeProblems } from './render/framing';
 import { MatchView, type ShownUnit } from './render/matchView';
-import { FixedClock } from './sim/clock';
+import { OnlineClient } from './net/client';
+import type { Connection } from './net/connection';
+import { OfflinePlay, type Play, type PlayHooks } from './play';
 import { parseMap } from './sim/map';
 import { Match } from './sim/match';
-import type { Intent, Unit } from './sim/unit';
 import type { SimEvent } from './sim/world';
 import { DamageNumbers } from './ui/damageNumbers';
 import { Hud } from './ui/hud';
@@ -19,7 +20,7 @@ import { SkillIcon } from './ui/skillIcon';
 
 const KEYS =
   'Move: <b>WASD</b> | Aim: <b>mouse</b> | Attack: <b>left click</b> | Special: <b>E</b> or <b>right click</b> | Restart: <b>R</b> | Menu: <b>Esc</b>';
-/** The player's team. The menu background also looks from here. */
+/** The player's team against bots. The menu background also looks from here. */
 const TEAM = 1;
 /** Time to see the last unit fall before the result covers it. */
 const RESULT_DELAY = 1.3;
@@ -30,8 +31,8 @@ const PLACES = ['1st', '2nd', '3rd', '4th'];
 type Phase = 'menu' | 'playing' | 'result';
 
 /**
- * Connects the parts of the client: Controls make an Intent, the Match applies
- * it, MatchView and Hud show it, Screens lead from one match to the next.
+ * Connects the parts of the client: Controls make an Intent, the Play (here or on a
+ * server) applies it, MatchView and Hud show it, Screens lead from one match to the next.
  * Rules belong in src/sim.
  */
 export class Game {
@@ -44,23 +45,18 @@ export class Game {
   private readonly screens: Screens;
   private phase: Phase = 'menu';
   private choice: { mode: ModeKey; champion: ChampionKey } = { mode: 'ffa', champion: 'archer' };
-  private match: Match;
-  private me: Unit;
-  private clock = new FixedClock();
+  private play: Play;
+  private readonly online: OnlineClient | null;
   private endedFor = 0;
   /** Seconds left of a hit stop. Only the picture waits: taps are kept for the next step. */
   private frozen = 0;
   private status?: string;
   /** Reused every frame, so that playing makes little garbage. */
   private readonly events: SimEvent[] = [];
-  private readonly intents = new Map<number, Intent>();
   private readonly aimPoint = (cursor: ScreenPoint) => this.view.aimPoint(cursor);
-  private readonly step = () => {
-    const { match, me } = this;
-    this.intents.clear();
-    this.intents.set(me.id, this.controls.intent(match.world, me, this.aimPoint));
-    for (const event of match.step(this.intents)) this.events.push(event);
-    this.view.step();
+  private readonly hooks: PlayHooks = {
+    intent: () => this.controls.intent(this.play.world, this.play.me, this.aimPoint),
+    stepped: () => this.view.step(),
   };
 
   constructor(
@@ -71,12 +67,14 @@ export class Game {
     portraits: Portraits,
     forceTouch: boolean,
     private readonly setStatus: (html: string) => void,
+    /** Plays every match over this line. Without it they run here. */
+    connection?: Connection,
   ) {
     for (const problem of rangeProblems(Object.values(CHAMPIONS))) console.warn(problem);
-    this.match = this.newMatch();
-    this.me = this.findMe();
+    this.play = this.newPlay();
+    this.online = connection ? new OnlineClient(this.map, connection, this.hooks) : null;
     this.controls = new Controls(surface, overlay, forceTouch);
-    this.view = new MatchView(lib, scene, this.match.world, this.me.id);
+    this.view = new MatchView(lib, scene, this.play.world, this.play.me.id);
     this.hud = new Hud(overlay);
     this.numbers = new DamageNumbers(overlay);
     this.skillIcon = new SkillIcon(overlay);
@@ -88,11 +86,17 @@ export class Game {
     });
   }
 
+  /** Numbers about the connection, for the perf panel. */
+  get netStats(): [name: string, value: string][] {
+    return this.online?.stats ?? [];
+  }
+
   get camera(): THREE.PerspectiveCamera {
     return this.view.camera;
   }
 
   menu(): void {
+    this.online?.leave();
     this.numbers.clear();
     this.setPhase('menu');
     this.controls.play(null);
@@ -105,52 +109,59 @@ export class Game {
   }
 
   rematch(): void {
-    this.match = this.newMatch();
-    this.me = this.findMe();
-    this.clock = new FixedClock();
+    const { mode, champion } = this.choice;
+    if (this.online) this.online.start(mode, champion, (play) => this.begin(play));
+    else this.begin(this.newPlay());
+  }
+
+  private begin(play: Play): void {
+    this.play = play;
     this.endedFor = 0;
     this.frozen = 0;
     this.numbers.clear();
-    this.view.show(this.match.world, this.me.id);
+    this.view.show(play.world, play.me.id);
     this.screens.hide();
-    this.controls.play(this.me.def);
+    this.controls.play(play.me.def);
     this.setPhase('playing');
   }
 
   update(frameTime: number): void {
+    this.online?.poll(performance.now() / 1000);
+    const { play } = this;
     const dt = this.frozen > 0 ? 0 : frameTime;
     this.frozen -= frameTime;
     this.events.length = 0;
     let alpha = 1;
     if (this.phase !== 'menu') {
-      alpha = this.clock.advance(dt, this.step);
+      alpha = play.advance(dt, this.events);
       this.followMatch(dt);
     }
-    const { look, aiming } = this.controls.frame(this.me, this.aimPoint);
+    const { look, aiming } = this.controls.frame(play.me, this.aimPoint);
     this.view.touch = this.controls.isTouch;
     this.view.update(this.events, look, aiming, dt, alpha);
     if (this.view.hitStop) this.frozen = this.view.hitStop;
     this.numbers.update(this.view.hits, this.camera, dt);
     this.hud.update(this.phase === 'menu' ? NO_UNITS : this.view.shown, this.camera);
-    this.skillIcon.update(this.phase === 'playing' && this.me.alive ? this.me : null);
+    this.skillIcon.update(this.phase === 'playing' && play.me.alive ? play.me : null);
     this.updateStatus();
   }
 
   /** Hides the controls once the player is out, and shows the result when it is decided. */
   private followMatch(dt: number): void {
     if (this.phase !== 'playing') return;
-    if (!this.me.alive) this.controls.play(null);
-    if (this.match.world.resultFor(TEAM) === 'playing') return;
+    const { world, me } = this.play;
+    if (!me.alive) this.controls.play(null);
+    if (world.resultFor(me.team) === 'playing') return;
     this.endedFor += dt;
     if (this.endedFor >= RESULT_DELAY) this.showResult();
   }
 
   private showResult(): void {
-    const { world } = this.match;
-    const result = world.resultFor(TEAM);
+    const { world, me } = this.play;
+    const result = world.resultFor(me.team);
     const title = result === 'won' ? 'Victory!' : result === 'draw' ? 'Draw' : 'Defeat';
     const teams = MODES[this.choice.mode].teams.length;
-    const detail = teams > 2 ? `You finished ${PLACES[world.places.get(TEAM)! - 1]} of ${teams}` : MODES[this.choice.mode].name;
+    const detail = teams > 2 ? `You finished ${PLACES[world.places.get(me.team)! - 1]} of ${teams}` : MODES[this.choice.mode].name;
     this.setPhase('result');
     this.controls.play(null);
     this.screens.result(title, detail, () => this.rematch(), () => this.menu());
@@ -166,21 +177,20 @@ export class Game {
     document.body.classList.toggle('in-menu', phase === 'menu');
   }
 
-  private newMatch(): Match {
+  private newPlay(): Play {
     const { mode, champion } = this.choice;
-    return new Match(this.map, MODES[mode], [{ team: TEAM, champion }], Math.floor(Math.random() * 2 ** 31));
-  }
-
-  private findMe(): Unit {
-    const [id] = this.match.people;
-    return this.match.world.units[id];
+    const match = new Match(this.map, MODES[mode], [{ team: TEAM, champion }], Math.floor(Math.random() * 2 ** 31));
+    return new OfflinePlay(match, this.hooks);
   }
 
   private updateStatus(): void {
     let html = '';
-    if (this.phase === 'playing') {
-      const watching = !this.me.alive && this.match.world.resultFor(TEAM) === 'playing';
+    if (this.online?.waiting) html = 'Connecting...';
+    else if (this.phase === 'playing') {
+      const { world, me } = this.play;
+      const watching = !me.alive && world.resultFor(me.team) === 'playing';
       if (watching) html = 'You are out. Watching your team mate.';
+      else if (!world.bushesHide) html = 'Bushes no longer hide anyone!';
       else if (!this.controls.isTouch) html = KEYS;
     }
     if (html === this.status) return;

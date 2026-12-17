@@ -3,18 +3,24 @@
 //   /?champion=tank   the same, as the Tank
 //   /?touch           show the touch sticks on a computer, usable with the mouse
 //   /?perf            start with the performance numbers open
+//   /?net=local       play online against a server inside the page, see src/net
+//   /?lag=100         the same with 100 ms more for a round trip. Also &jitter=40 (ms, at random)
+//                     and &stall=2 (a pause of 0.3 s about every 2 s)
 //   /?assets          asset and animation check scene
 import * as THREE from 'three';
 import { loadAssets } from './assets/loader';
 import { CHAMPIONS, type ChampionKey } from './data/champions';
+import { arena01 } from './data/maps/arena01';
 import { MODE_ALIASES, MODES, type ModeKey } from './data/modes';
 import { startAssetCheck } from './debug/assetCheck';
 import { Game } from './game';
 import { QUALITY } from './render/config';
+import { LocalServer } from './net/localServer';
 import { SKY, SUN, SUN_DIRECTION } from './render/ground';
 import { takePortraits } from './render/portraits';
 import { QUALITY_CHOICES, QualitySetting, type QualityChoice } from './render/quality';
 import { OUTLINE_LAYER } from './render/toon';
+import { parseMap } from './sim/map';
 import { MobileShell } from './ui/mobileShell';
 import { PerfOverlay } from './ui/perf';
 import { storage } from './ui/storage';
@@ -71,25 +77,40 @@ function choice<T extends string>(name: string, options: Record<T, unknown>): T 
   return Object.hasOwn(options, value) ? (value as T) : undefined;
 }
 
+/** A number of the URL that is at least 0. */
+const amount = (name: string) => Math.max(0, Number(params.get(name)) || 0);
+
+/** The server inside the page, if the URL asks for it. It runs on a timer, as a real one would. */
+function localServer(): LocalServer | undefined {
+  const options = { lag: amount('lag'), jitter: amount('jitter'), stall: amount('stall') };
+  if (params.get('net') !== 'local' && !options.lag && !options.jitter && !options.stall) return undefined;
+  const now = () => performance.now() / 1000;
+  const server = new LocalServer(parseMap(arena01), options, now());
+  setInterval(() => server.run(now()), 8);
+  return server;
+}
+
 async function start() {
   const lib = await loadAssets((d, t) => setStatus(`Loading assets: ${d}/${t}`));
   let view: { camera: THREE.PerspectiveCamera; update: (dt: number) => void };
   let shell: MobileShell | undefined;
+  let game: Game | undefined;
   if (params.has('assets')) {
     view = startAssetCheck(lib, scene, setStatus);
   } else {
     const portraits = takePortraits(renderer, lib);
-    const game = new Game(lib, scene, renderer.domElement, overlay, portraits, params.has('touch'), setStatus);
+    const playing = (game = new Game(lib, scene, renderer.domElement, overlay, portraits, params.has('touch'), setStatus, localServer()));
     const alias = choice('mode', MODE_ALIASES);
     const mode = alias ? MODE_ALIASES[alias] : choice<ModeKey>('mode', MODES);
     const champion = choice<ChampionKey>('champion', CHAMPIONS);
-    if (mode || champion) game.start(mode ?? 'duel', champion ?? 'archer');
-    else game.menu();
-    shell = new MobileShell(overlay, () => game.menu(), () => game.rematch());
-    view = game;
+    if (mode || champion) playing.start(mode ?? 'duel', champion ?? 'archer');
+    else playing.menu();
+    shell = new MobileShell(overlay, () => playing.menu(), () => playing.rematch());
+    view = playing;
   }
   camera = view.camera;
   const perf = new PerfOverlay(overlay, renderer, quality, params.has('perf'));
+  perf.extra = () => game?.netStats ?? [];
 
   const resize = () => {
     view.camera.aspect = window.innerWidth / window.innerHeight;

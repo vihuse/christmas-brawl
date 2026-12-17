@@ -39,10 +39,15 @@ describe('AimHold', () => {
 describe('SmoothPose', () => {
   it('moves evenly between steps and turns the short way round', () => {
     const pose = new SmoothPose({ x: 0, z: 0, facing: 3 });
-    pose.step({ x: 2, z: -2, facing: -3 });
+    pose.step({ x: 1, z: -1, facing: -3 });
     const half = pose.at(0.5);
-    expect(half).toMatchObject({ x: 1, z: -1 });
+    expect(half).toMatchObject({ x: 0.5, z: -0.5 });
     expect(Math.abs(half.facing)).toBeCloseTo(Math.PI);
+  });
+  it('jumps instead of dashing across the map', () => {
+    const pose = new SmoothPose({ x: 0, z: 0, facing: 0 });
+    pose.step({ x: 9, z: 0, facing: 0 });
+    expect(pose.at(0.5).x).toBe(9);
   });
 });
 

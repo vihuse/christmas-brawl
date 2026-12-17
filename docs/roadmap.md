@@ -62,11 +62,6 @@ Bot duels (`npm run balance`) stay useful to compare changes, but people play di
 - Possible art upgrade to a more serious medieval-fantasy style.
 - A website or landing page for the game.
 
-## Checks still to do
-- **Phone performance with toon shading and outlines.** Before them a OnePlus Nord 2 ran at
-  89 fps on high. The targets are 60 on low and about 90 on high. Test on `main`, see the
-  open list in `docs/progress.md`. M7 starts after this.
-
 ## What this means for today's code
 - `src/sim` takes Intents and a time step and updates the state. It never touches
   rendering, input devices or the DOM, so a server can run it. A test checks its imports.

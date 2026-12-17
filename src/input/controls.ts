@@ -4,7 +4,7 @@ import type { ScreenPoint } from '../render/camera';
 import type { Vec2 } from '../sim/collision';
 import { autoAim, meleeAssist } from '../sim/targeting';
 import { IDLE, type Intent, type Unit } from '../sim/unit';
-import type { World } from '../sim/world';
+import type { WorldView } from '../sim/world';
 import { KeyboardMouse } from './keyboardMouse';
 import type { Release, StickVector } from './stick';
 import { TouchControls, type Slot } from './touch';
@@ -82,7 +82,7 @@ export class Controls {
     return { look: CENTRE, aiming: { slot, shape, dir: toDirection(value), reach: Math.hypot(value.x, value.y) } };
   }
 
-  intent(world: World, player: Unit, aimPoint: AimPoint): Intent {
+  intent(world: WorldView, player: Unit, aimPoint: AimPoint): Intent {
     if (!this.shapes) return IDLE;
     const { keys, touch } = this;
     if (!this.touchMode) {
@@ -90,7 +90,7 @@ export class Controls {
       const { basic } = player.def;
       // Mouse only. An Intent has a single aim, and a skill in the same step needs the exact one.
       if (intent.attack && !intent.skill && basic.kind === 'melee') {
-        intent.aim = meleeAssist(player, intent.aim ?? player.forward, basic.range, world.units, world.solids) ?? intent.aim;
+        intent.aim = meleeAssist(player, intent.aim ?? player.forward, basic.range, world.units, world.solids, world.locate) ?? intent.aim;
       }
       return intent;
     }
@@ -127,11 +127,11 @@ export class Controls {
   }
 
   /** A tap aims at the nearest visible enemy, or straight ahead if there is none. */
-  private resolve(release: Release, world: World, player: Unit, shape?: AimShape): Pick<Intent, 'aim' | 'reach'> {
+  private resolve(release: Release, world: WorldView, player: Unit, shape?: AimShape): Pick<Intent, 'aim' | 'reach'> {
     if (release.kind === 'aimed') {
       return { aim: toDirection(release.value), reach: Math.hypot(release.value.x, release.value.y) };
     }
-    const target = autoAim(player, world.units, world.solids);
+    const target = autoAim(player, world.units, world.solids, world.locate);
     const range = shape ? castRange(shape) : 0;
     return { aim: target?.dir ?? null, reach: target && range ? Math.min(1, target.distance / range) : 0 };
   }

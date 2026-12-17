@@ -1,6 +1,7 @@
 // The whole game state and its rules. Intents go in, new state and events come
 // out, one fixed step at a time. Nothing in src/sim may touch three.js, the DOM,
 // or input devices: the same code has to run on a server later.
+import { BUSHES_HIDE_FOR } from '../data/rules';
 import type { Shot, StatusEffect, StatusKind, UnitDef } from '../data/types';
 import type { Box, Vec2 } from './collision';
 import { meleeHits } from './combat';
@@ -8,6 +9,7 @@ import { bushAt, mergeTiles, type ArenaMap } from './map';
 import { PathFinder } from './path';
 import { Projectiles, type Projectile } from './projectiles';
 import { castSkill, type SkillApi } from './skills';
+import type { Locate } from './targeting';
 import { CORPSE_TIME, IDLE, Unit, type Intent, type Team } from './unit';
 
 /**
@@ -38,9 +40,14 @@ export type SimEvent =
   | { type: 'hit'; unit: number; amount: number }
   /** `by` is the unit that gets the credit, if a unit did it. */
   | { type: 'death'; unit: number; by?: number }
-  /** A shot touched a unit. A hit follows. */
-  | { type: 'shotHit'; unit: number; heavy: boolean; dir: Vec2 }
+  /** A shot touched a unit. A hit follows. `shot` is the id of the projectile and `by` its shooter. */
+  | { type: 'shotHit'; unit: number; heavy: boolean; dir: Vec2; shot: number; by: number }
   | { type: 'status'; unit: number; kind: StatusKind };
+
+/** What is needed to draw a match and to aim in it. Offline the World itself, online a copy of the server's. */
+export type WorldView = Pick<World, 'map' | 'solids' | 'units' | 'projectiles' | 'places' | 'resultFor' | 'bushesHide'> & {
+  locate?: Locate;
+};
 
 export class World implements SkillApi {
   readonly rocks: Rock[];
@@ -50,6 +57,7 @@ export class World implements SkillApi {
   units: Unit[];
   /** Final place of each team that is out or has won. Several firsts are a draw. */
   readonly places = new Map<Team, number>();
+  private time = 0;
   private readonly shots = new Projectiles();
   private events: SimEvent[] = [];
 
@@ -68,6 +76,11 @@ export class World implements SkillApi {
       const facing = away > 0 ? { x: -spawn.x / away, z: -spawn.z / away } : { x: 0, z: 1 };
       return new Unit(id, def, team, spawn, facing);
     });
+  }
+
+  /** Bushes hide units only for the first part of a match. */
+  get bushesHide(): boolean {
+    return this.time < BUSHES_HIDE_FOR;
   }
 
   get projectiles() {
@@ -91,10 +104,12 @@ export class World implements SkillApi {
   step(intents: ReadonlyMap<number, Intent>): SimEvent[] {
     const dt = STEP;
     this.events = [];
+    this.time += dt;
     for (const unit of this.units) {
       const others = this.units.filter((u) => u !== unit && u.alive).map((u) => u.body);
       const did = unit.step(intents.get(unit.id) ?? IDLE, this.solids, others, dt);
       unit.bush = bushAt(this.map, unit);
+      if (!this.bushesHide) unit.reveal();
       if (did.attackStarted) this.events.push({ type: 'attack', unit: unit.id });
       if (did.attackLanded) this.strike(unit);
       if (did.skillStarted) this.events.push({ type: 'skill', unit: unit.id });
@@ -170,9 +185,9 @@ export class World implements SkillApi {
     }
   }
 
-  private readonly onShotHit = (target: Unit, { shot, dir, owner }: Projectile): void => {
+  private readonly onShotHit = (target: Unit, { id, shot, dir, owner }: Projectile): void => {
     const from = this.units.find((u) => u.id === owner);
-    this.events.push({ type: 'shotHit', unit: target.id, heavy: shot.heavy ?? false, dir });
+    this.events.push({ type: 'shotHit', unit: target.id, heavy: shot.heavy ?? false, dir, shot: id, by: owner });
     this.damage(target, shot.damage, from);
     if (from) from.charge(shot === from.def.basic ? 1 : (from.def.skill?.specialHitCharge ?? 0));
     if (shot.onHit) this.applyStatus(target, shot.onHit, from);

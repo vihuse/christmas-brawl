@@ -3,7 +3,7 @@ import { segmentHitsBox, segmentHitsCircle, type Box, type Vec2 } from './collis
 import type { Team, Unit } from './unit';
 
 /** Shots appear at the weapon tip, this far in front of the shooter. */
-const MUZZLE = 1;
+export const MUZZLE = 1;
 /** Thickness of every shot against rocks and walls. */
 export const SHOT_CORE = 0.2;
 

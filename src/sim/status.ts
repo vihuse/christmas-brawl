@@ -13,6 +13,9 @@ interface Active {
   sinceTick: number;
 }
 
+/** One active status as plain data. Who caused it is not in it. */
+export type SavedStatus = [kind: StatusKind, left: number, amount: number, sinceTick: number];
+
 export class StatusSet {
   private readonly active = new Map<StatusKind, Active>();
 
@@ -63,6 +66,15 @@ export class StatusSet {
   /** Any damage wakes a sleeping unit. */
   onDamaged(): void {
     this.active.delete('sleep');
+  }
+
+  save(): SavedStatus[] {
+    return [...this.active].map(([kind, s]) => [kind, s.left, s.amount, s.sinceTick]);
+  }
+
+  load(saved: readonly SavedStatus[]): void {
+    this.active.clear();
+    for (const [kind, left, amount, sinceTick] of saved) this.active.set(kind, { left, amount, sinceTick });
   }
 
   clear(): void {

@@ -1,0 +1,342 @@
+// A match that runs on a server, as one player's client shows it:
+//  - my own unit is predicted: it runs the same Unit.step here, at once, and every snapshot
+//    corrects it. Hits, damage, charge and death only ever come from the server
+//  - everyone else is drawn a moment late, on the way between two snapshots
+import { CHAMPIONS } from '../data/champions';
+import { BUSHES_HIDE_FOR, REGEN } from '../data/rules';
+import type { Play, PlayHooks } from '../play';
+import type { Circle, Vec2 } from '../sim/collision';
+import { bushAt, type ArenaMap } from '../sim/map';
+import { damp } from '../sim/movement';
+import { CORPSE_TIME, type Intent, type Unit, type UnitActions } from '../sim/unit';
+import { STEP, World, type SimEvent, type WorldView } from '../sim/world';
+import { guessIntent } from './inputQueue';
+import { packIntent, readIntent, SNAPSHOT_EVERY, type ClientMessage, type Snapshot, type StartMessage, type WireUnit } from './messages';
+import { OnlineShots } from './onlineShots';
+import { Timeline } from './timeline';
+
+/** The others are drawn this many steps (0.1 s) behind the newest snapshot, so that the next one is there in time. */
+const VIEW_DELAY = SNAPSHOT_EVERY + 1;
+/** Without news a unit runs on for this many steps, then it waits. */
+const RUN_ON = 3;
+/** Inputs arrive at the server this many steps before they are needed. */
+const EARLY = 0.5;
+/** After a longer break than this many steps the client jumps to the present. */
+const MOST_STEPS = 10;
+/** Corrections of my unit fade out at this rate per second, so they do not look like jumps. */
+const FIX_RATE = 12;
+/** A bigger one than this, in world units, jumps. */
+const FIX_JUMP = 2.5;
+/** Smaller ones do not count in the numbers: nobody can see them. */
+const FIX_COUNTS = 0.05;
+/** The others never move more than this per step, so that they catch up quickly but not in one jump. */
+const MOST_MOVE = 0.6;
+const FAR_OFF = 3;
+/** Own events this many steps apart can still be the same one. */
+const SAME = 15;
+/** Seconds of corrections that the numbers look back on. */
+const STATS_TIME = 10;
+
+interface Known {
+  snapshot: Snapshot;
+  units: Map<number, WireUnit>;
+}
+
+type OwnEvent = 'attack' | 'skill' | 'skillLanded';
+const OWN_EVENTS: readonly string[] = ['attack', 'skill', 'skillLanded'] satisfies OwnEvent[];
+
+export class OnlineMatch implements Play {
+  readonly online = true;
+  readonly world: WorldView & { bushesHide: boolean };
+  readonly me: Unit;
+  /** All units by id. `world.units` loses the dead ones. */
+  private readonly units: readonly Unit[];
+  private readonly shots: OnlineShots;
+  /** The step my unit is in: early enough for its inputs to reach the server in time. */
+  private readonly commands = new Timeline(0.8, EARLY);
+  /** The step the others are drawn in. */
+  private readonly playback = new Timeline(0.2, -VIEW_DELAY);
+  private tick = 0;
+  private view = 0;
+  private readonly snapshots: Known[] = [];
+  private newest: Known | null = null;
+  private fresh = false;
+  /** My inputs that the newest snapshot does not know yet. */
+  private readonly inputs = new Map<number, Intent>();
+  private readonly sentAt = new Map<number, number>();
+  /** The last input that the newest snapshot does know. */
+  private settled: Intent | null = null;
+  /** The others as my unit bumps into them. */
+  private bodies: Circle[] = [];
+  /** How far my unit is drawn from where it should be. */
+  private readonly fix = { x: 0, z: 0 };
+  private fixes: { at: number; size: number }[] = [];
+  private pending: Snapshot['events'] = [];
+  /** What my unit already did here, until the server says so too. */
+  private expected: { type: OwnEvent; tick: number }[] = [];
+
+  /** @param ping seconds for a round trip, so that the first inputs are in time too */
+  constructor(
+    map: ArenaMap,
+    private readonly start: StartMessage,
+    private now: number,
+    ping: number,
+    private readonly send: (message: ClientMessage) => void,
+    private readonly hooks: PlayHooks,
+  ) {
+    const base = new World(map, start.slots.map(({ team, champion }) => ({ team, def: CHAMPIONS[champion] })));
+    this.units = base.units;
+    this.me = base.units[start.you];
+    const shots = (this.shots = new OnlineShots(this.me, base.units, base.solids));
+    this.world = {
+      map,
+      solids: base.solids,
+      units: base.units,
+      places: base.places,
+      resultFor: (team) => base.resultFor(team),
+      locate: (unit) => this.locate(unit),
+      bushesHide: true,
+      get projectiles() {
+        return shots.live;
+      },
+    };
+    // By now the server is a few steps in. Inputs for those would come too late.
+    this.commands.begin(now, ping / STEP + 2);
+    this.playback.begin(now, -VIEW_DELAY);
+    this.tick = Math.floor(this.commands.at(now)) - 1;
+  }
+
+  receive(snapshot: Snapshot): void {
+    if (snapshot.match !== this.start.match) return;
+    const { now } = this;
+    this.playback.sample(now, snapshot.tick);
+    for (const [tick, next] of snapshot.got) {
+      const at = this.sentAt.get(tick);
+      if (at !== undefined) this.commands.sample(at, next);
+    }
+    this.newest = { snapshot, units: new Map(snapshot.units.map((u) => [u[0], u])) };
+    this.snapshots.push(this.newest);
+    this.bodies = snapshot.units.filter((u) => u[5] > 0).map(([id, x, z]) => ({ x, z, r: this.units[id].def.radius }));
+    this.pending.push(...snapshot.events);
+    this.shots.receive(snapshot);
+    this.fresh = true;
+  }
+
+  /** Call before messages are handed over. @param now seconds, the local clock */
+  setNow(now: number): void {
+    this.now = now;
+  }
+
+  advance(_dt: number, events: SimEvent[]): number {
+    const { now } = this;
+    if (this.fresh) this.correct();
+    const command = this.commands.at(now);
+    const view = this.playback.at(now);
+    if (command - this.tick > MOST_STEPS) this.tick = Math.floor(command) - 1;
+    while (this.tick + 1 <= command) {
+      this.tick++;
+      this.step(Math.max(this.view, view - (command - this.tick)), events);
+    }
+    return Math.max(0, Math.min(1, command - this.tick));
+  }
+
+  /** For the perf panel. */
+  get stats(): [name: string, value: string][] {
+    const recent = this.fixes.filter((f) => f.at > this.now - STATS_TIME);
+    const ms = (steps: number) => `${(steps * STEP * 1000).toFixed(0)} ms`;
+    return [
+      ['others', `-${ms(this.tick - this.view)}`],
+      ['fixes 10 s', String(recent.length)],
+      ['biggest', Math.max(0, ...recent.map((f) => f.size)).toFixed(2)],
+    ];
+  }
+
+  private step(view: number, events: SimEvent[]): void {
+    const { me, fix, tick } = this;
+    this.view = view;
+    const wire = packIntent(tick, this.hooks.intent());
+    const intent = readIntent(wire);
+    this.send({ t: 'input', match: this.start.match, i: wire });
+    this.inputs.set(tick, intent);
+    this.sentAt.set(tick, this.now);
+    this.sentAt.delete(tick - 120);
+
+    me.x -= fix.x;
+    me.z -= fix.z;
+    const did = this.predict(intent);
+    const left = 1 - damp(FIX_RATE, STEP);
+    fix.x *= left;
+    fix.z *= left;
+    me.x += fix.x;
+    me.z += fix.z;
+    this.act(did, events);
+
+    this.showOthers();
+    this.shots.step(tick, view, view + VIEW_DELAY);
+    this.playEvents(events);
+    if (this.world.units.some((u) => u.deadTime >= CORPSE_TIME)) {
+      this.world.units = this.world.units.filter((u) => u.deadTime < CORPSE_TIME);
+    }
+    this.hooks.stepped();
+  }
+
+  /** One step of my unit: what the World does with it, except everything others do to it. */
+  private predict(intent: Intent): UnitActions {
+    const { me, world } = this;
+    const did = me.step(intent, world.solids, this.bodies, STEP);
+    me.bush = bushAt(world.map, me);
+    if (me.alive) me.hp = Math.min(me.def.hp, me.hp + me.status.step(STEP).healing);
+    return did;
+  }
+
+  /** Takes the server's word for my unit, then repeats the inputs it has not seen yet. */
+  private correct(): void {
+    this.fresh = false;
+    const { me, fix, inputs } = this;
+    const { tick, me: saved } = this.newest!.snapshot;
+    for (const [at, intent] of inputs) {
+      if (at > tick) break;
+      this.settled = intent;
+      inputs.delete(at);
+    }
+    if (!saved) return;
+    const { x, z } = me;
+    me.load(saved);
+    let last = this.settled;
+    let missing = 0;
+    for (let at = tick + 1; at <= this.tick; at++) {
+      const known = inputs.get(at);
+      missing = known ? 0 : missing + 1;
+      last = known ?? last;
+      if (last) this.predict(known ?? guessIntent(last, missing));
+    }
+    const off = { x: x - me.x, z: z - me.z };
+    const size = Math.hypot(off.x - fix.x, off.z - fix.z);
+    if (size > FIX_COUNTS) {
+      this.fixes = this.fixes.filter((f) => f.at > this.now - STATS_TIME);
+      this.fixes.push({ at: this.now, size });
+    }
+    const jump = Math.hypot(off.x, off.z) > FIX_JUMP;
+    fix.x = jump ? 0 : off.x;
+    fix.z = jump ? 0 : off.z;
+    me.x += fix.x;
+    me.z += fix.z;
+  }
+
+  /** Shows at once what my unit started, instead of one round trip later. */
+  private act(did: UnitActions, events: SimEvent[]): void {
+    const { me, tick } = this;
+    const { basic, skill } = me.def;
+    const own = (type: OwnEvent) => {
+      events.push({ type, unit: me.id });
+      this.expected.push({ type, tick });
+    };
+    if (did.attackStarted) own('attack');
+    if (did.attackLanded && basic.kind === 'projectile') this.shots.predict(basic, me.attackDir, tick);
+    if (did.skillStarted) own('skill');
+    if (!did.skillLanded) return;
+    own('skillLanded');
+    if (skill?.effect.kind === 'shot') this.shots.predict(skill.effect.shot, me.skillDir, tick);
+  }
+
+  private showOthers(): void {
+    const { view, snapshots, world } = this;
+    while (snapshots.length > 2 && snapshots[2].snapshot.tick <= view) snapshots.shift();
+    // HP and statuses are shown as early as hits are.
+    const latest = snapshots.filter((s) => s.snapshot.tick <= view + VIEW_DELAY).at(-1);
+    world.bushesHide = view * STEP < BUSHES_HIDE_FOR;
+    if (!latest) return;
+    for (const [team, place] of latest.snapshot.places) world.places.set(team, place);
+    for (const unit of world.units) {
+      if (unit === this.me) continue;
+      if (!unit.alive) {
+        unit.deadTime += STEP;
+        continue;
+      }
+      this.place(unit);
+      const wire = latest.units.get(unit.id);
+      if (!wire) continue;
+      const [, , , , , hp, calm, statuses] = wire;
+      unit.hp = hp;
+      unit.calmFor = calm ? REGEN.delay : 0;
+      unit.status.load(statuses.map(([kind, left, amount]) => [kind, left, amount, 0]));
+    }
+  }
+
+  /** Puts a unit where it was at the time that is drawn, or hides it. */
+  private place(unit: Unit): void {
+    const { view, snapshots } = this;
+    const next = snapshots.findIndex((s) => s.snapshot.tick > view);
+    const before = snapshots[next < 0 ? snapshots.length - 1 : next - 1];
+    const a = before?.units.get(unit.id);
+    const b = snapshots[next]?.units.get(unit.id);
+    const at = a ?? b;
+    const wasUnseen = unit.unseen;
+    unit.unseen = !at;
+    // Seen is what the server says. The bush must not hide it a second time.
+    unit.revealed = at ? 1 : 0;
+    if (!at) return;
+    let [, x, z, facing, gait] = at;
+    if (a && b) {
+      const share = (view - before.snapshot.tick) / (snapshots[next].snapshot.tick - before.snapshot.tick);
+      x += (b[1] - x) * share;
+      z += (b[2] - z) * share;
+      facing += Math.atan2(Math.sin(b[3] - facing), Math.cos(b[3] - facing)) * share;
+      gait = b[4];
+    } else if (a && next < 0) {
+      const speed = this.velocity(unit.id);
+      const more = Math.min(RUN_ON, view - before.snapshot.tick);
+      x += speed.x * more;
+      z += speed.z * more;
+    }
+    const dx = x - unit.x;
+    const dz = z - unit.z;
+    const distance = Math.hypot(dx, dz);
+    const k = wasUnseen || distance > FAR_OFF || distance <= MOST_MOVE ? 1 : MOST_MOVE / distance;
+    unit.x += dx * k;
+    unit.z += dz * k;
+    unit.facing = facing;
+    unit.gait = gait;
+    unit.bush = bushAt(this.world.map, unit);
+  }
+
+  /** Per step, from the two newest snapshots. */
+  private velocity(id: number): Vec2 {
+    const [old, last] = this.snapshots.slice(-2);
+    const a = old?.units.get(id);
+    const b = last?.units.get(id);
+    if (!a || !b) return { x: 0, z: 0 };
+    const steps = last.snapshot.tick - old.snapshot.tick;
+    return { x: (b[1] - a[1]) / steps, z: (b[2] - a[2]) / steps };
+  }
+
+  /** Where a unit probably is in the step my unit is in. Auto-aim uses it, or it would aim at the past. */
+  private locate(unit: Unit): Vec2 {
+    const known = this.newest?.units.get(unit.id);
+    if (!known || unit === this.me) return unit;
+    const { x, z } = this.velocity(unit.id);
+    const steps = Math.max(0, Math.min(MOST_STEPS, this.tick - this.newest!.snapshot.tick));
+    return { x: known[1] + x * steps, z: known[2] + z * steps };
+  }
+
+  private playEvents(events: SimEvent[]): void {
+    const { me, view } = this;
+    this.expected = this.expected.filter((e) => e.tick > this.tick - 2 * SAME);
+    this.pending = this.pending.filter(([tick, e]) => {
+      const unit = this.units[e.unit];
+      const action = OWN_EVENTS.includes(e.type);
+      if (unit === me && action) {
+        const known = this.expected.findIndex((own) => own.type === e.type && Math.abs(own.tick - tick) <= SAME);
+        if (known < 0) events.push(e);
+        else this.expected.splice(known, 1);
+        return false;
+      }
+      // Movements belong to the late picture of a unit. Hits are shown as soon as it can be seen.
+      const due = action || unit.unseen ? view : view + VIEW_DELAY;
+      if (tick > due) return true;
+      if (e.type === 'death' && unit !== me) unit.hp = 0;
+      if (!unit.unseen || e.type === 'death') events.push(e);
+      return false;
+    });
+  }
+}

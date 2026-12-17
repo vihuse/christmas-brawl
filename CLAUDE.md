@@ -12,12 +12,11 @@
 - **Balance passes 1 (`2eb2c97`), 2 (`76ec2e2`) and 3 done**; the user goes on tuning with `npm run balance`.
 - **M6 part 1 done** (`1cc2244`): performance, quality setting, fps line.
 - **M6 part 2 done** (`f7ea0ec`): cartoon look, hit feedback, new touch layout, fullscreen. Netlify since `ccafc77`.
-- **Now: the user tests `main` on their phone** (OnePlus Nord 2) at https://main--capable-cocada.netlify.app/?perf:
-  "Copy stats" on high and on low (targets: about 90 and 60 fps; it was 89 on high before the
-  new look), fullscreen (the prompt and "Add to Home screen") and the touch layout, which changed after
-  their first playtest. No fps numbers from them yet. Fix what they report first.
-- **Then M7, multiplayer**, after [docs/m7-plan.md](docs/m7-plan.md), in steps M7.1 to M7.6. The plan waits for the
-  user's OK and their answers to its four decisions. Do not write code for it before that.
+- **Phone result after M6:** 90 fps on high with the cartoon look, the screen's maximum.
+- **M7, multiplayer**, after [docs/m7-plan.md](docs/m7-plan.md), in three steps. **M7.1 done**: the online
+  game inside the page, with prediction and fake lag. **Now: the user tests**
+  https://main--capable-cocada.netlify.app/?lag=100&perf on the phone. It must feel almost like
+  offline. Then M7.2 (Fly.io server and rooms) only after their OK.
 - The public site is behind `main`: `release` still has the Archer at 140 HP.
 - History and reasons per milestone: [docs/progress.md](docs/progress.md). Add an entry at each milestone.
 
@@ -33,6 +32,16 @@ either: [docs/roadmap.md](docs/roadmap.md).
 - `FixedClock` turns frames into steps. `render/pose.ts` draws the way between the last two
   steps, so views use `UnitView.pose`, not `unit.x`.
 - `src/render` and `src/ui` only read the world and its events. No game logic there.
+- `src/net` is online play. The same rule as `src/sim`: no three.js, DOM or input, because the
+  Room also runs on the server. A test checks it.
+  - `room.ts` runs a match on the server and sends each player 15 snapshots per second with only
+    what their team may see. `messages.ts` checks everything a client sends.
+  - `onlineMatch.ts` is the client: it predicts the own unit with the same `Unit.step` and
+    corrects it from snapshots; others are drawn 100 ms late. Only the server decides hits,
+    damage, charge and death.
+  - `?net=local` runs the Room inside the page; `?lag=100&jitter=40&stall=2` makes the line bad.
+  - `game.ts` plays a `Play` (`src/play.ts`): `OfflinePlay` or `OnlineMatch`. Draw from
+    `play.world`, a `WorldView`, never from a `World` directly.
 - `src/input` turns devices into an `Intent`. `src/game.ts` connects the parts;
   `src/main.ts` sets up the renderer and the loop.
 
@@ -50,7 +59,8 @@ either: [docs/roadmap.md](docs/roadmap.md).
   overlaps do not add up. Units in them stay opaque, with a soft pale edge (`unitMaterial.ts`).
 - `canSee` in `src/sim/targeting.ts` is the only visibility rule: a bush hides a unit from
   other teams unless one of them is within 2.5 units or it attacked or took damage in the last second (`Unit.reveal`).
-  Drawing, auto-aim and bots all use it. A team shares what it sees.
+  Drawing, auto-aim and bots all use it. A team shares what it sees. After 90 s
+  (`BUSHES_HIDE_FOR` in `rules.ts`) bushes hide nobody, until a shrinking zone replaces this.
 - The floor is light sand. Player bolts and aim shapes are blue, enemy bolts red;
   pale colours disappear on the sand.
 
@@ -70,7 +80,7 @@ either: [docs/roadmap.md](docs/roadmap.md).
 - R restarts, Esc goes to the menu.
 - `src/ui/skillIcon.ts` shows the super charge on computers and phones. On touch it lies
   exactly under the skill stick: both use the `--special` sizes set in `touch.css`.
-- URL options: `?mode=duel|teams2v2|ffa` and `?champion=tank` skip the menu, `?touch` (sticks on a computer), `?perf` (fps panel open), `?assets`.
+- URL options: `?mode=duel|teams2v2|ffa` and `?champion=tank` skip the menu, `?touch` (sticks on a computer), `?perf` (fps panel open), `?assets`, `?net=local` and `?lag=`, `&jitter=`, `&stall=` (online in the page).
 
 - `src/ui/mobileShell.ts` asks for fullscreen on a phone held sideways, and the match waits.
   `public/manifest.webmanifest` does the same for "Add to Home screen" (needs https).
@@ -186,7 +196,8 @@ Original game: NEVER use Supercell names, characters or art.
 - Vite + TypeScript + three.js, GLTFLoader + SkeletonUtils for cloning animated
   models. No game engine, no physics library: circle-vs-circle and circle-vs-box
   collisions only.
-- `npm run dev` to play, `npm run dev:phone` to also open it from a phone on the same Wi-Fi. No backend, no multiplayer (bots only for now).
+- `npm run dev` to play, `npm run dev:phone` to also open it from a phone on the same Wi-Fi. No backend yet:
+  online play runs in the page until M7.2.
 - Deploy: Netlify builds from Git with `netlify.toml`, less than a minute after a push.
   - `release` is production, the public site: https://capable-cocada.netlify.app. Only when the
     user says "release".
@@ -274,7 +285,9 @@ ui/ (HTML/CSS overlay) · assets/ · data/ · debug/
 - M5.5 super charge, healing, skill icon, calmer bots, balance — DONE
 - M6 part 1: mobile performance, quality setting, fps line — DONE
 - M6 part 2: toon shading, outlines, hit feedback + the vs-bots version on Netlify — DONE
-- M7 multiplayer, from docs/m7-plan.md — NEXT, after the phone test and the user's OK
+- M7.1 online game in the page: prediction, interpolation, fake lag — DONE
+- M7.2 Fly.io server and rooms — NEXT, after the phone test of M7.1
+- M7.3 disconnecting, feel and fairness
 ## Working rules
 - Keep it simple and readable. No new libraries without asking.
 - After each milestone: build, tests, no console errors, then commit and push `main`

@@ -1,0 +1,203 @@
+import { describe, expect, it } from 'vitest';
+import { CHAMPIONS } from '../data/champions';
+import { BUSHES_HIDE_FOR } from '../data/rules';
+import { parseMap } from '../sim/map';
+import { canSee } from '../sim/targeting';
+import { IDLE, type Intent } from '../sim/unit';
+import { STEP, World } from '../sim/world';
+import { SlowPipe } from './connection';
+import { InputQueue } from './inputQueue';
+import { packIntent, readClientMessage, readIntent, type ServerMessage } from './messages';
+import { playOnline } from './testRig';
+
+/** Runs in circles, attacks now and then, and uses the special when it can. */
+const busy = (step: number): Partial<Intent> => {
+  const a = Math.floor(step / 20) * 1.7;
+  const dir = { x: Math.cos(a), z: Math.sin(a) };
+  return { move: dir, aim: dir, attack: step % 25 === 0, skill: step % 60 === 0 };
+};
+
+describe('online match', () => {
+  it('never sends a player anything about an enemy their team cannot see', () => {
+    let hidden = 0;
+    for (let seed = 1; seed <= 4; seed++) {
+      const rig = playOnline({ mode: 'ffa', seed }, busy);
+      rig.run(0.5);
+      const { world } = rig.real;
+      const me = world.units[rig.match.me.id];
+      const step = rig.real.step.bind(rig.real);
+      rig.real.step = (intents) => {
+        const events = step(intents);
+        const unseen = world.units.filter((u) => !canSee(me.team, u, world.units)).map((u) => u.id);
+        hidden += unseen.length;
+        return events;
+      };
+      const before = rig.received.length;
+      rig.run(20, () => {
+        const unseen = world.units.filter((u) => !canSee(me.team, u, world.units)).map((u) => u.id);
+        for (const text of rig.received.slice(before)) {
+          const message = JSON.parse(text) as ServerMessage;
+          if (message.t !== 'snap') continue;
+          for (const [id] of message.units) expect(unseen).not.toContain(id);
+          for (const [, e] of message.events) if (e.type !== 'death') expect(unseen).not.toContain(e.unit);
+        }
+        rig.received.length = before;
+      });
+    }
+    // Or the test proved nothing.
+    expect(hidden).toBeGreaterThan(100);
+  });
+
+  it('runs every input of the player exactly once on the server, also with a slow line', () => {
+    const rig = playOnline({ mode: 'duel', lag: { lag: 100, jitter: 40 } }, busy);
+    const sent = new Map<number, Intent>();
+    const ran: Intent[] = [];
+    rig.run(0.5);
+    const { me } = rig.match;
+    const send = (rig.match as unknown as { send: (m: { i: Parameters<typeof readIntent>[0] }) => void }).send;
+    (rig.match as unknown as { send: typeof send }).send = (m) => {
+      sent.set(m.i[0], readIntent(m.i));
+      send(m);
+    };
+    const step = rig.real.step.bind(rig.real);
+    rig.real.step = (intents) => {
+      ran.push(intents.get(me.id) ?? IDLE);
+      return step(intents);
+    };
+    const first = (rig.server.room as unknown as { tick: number }).tick + 1;
+    rig.run(10);
+    const ticks = [...sent.keys()].filter((t) => t >= first && t < first + ran.length);
+    expect(ticks.length).toBeGreaterThan(250);
+    for (const t of ticks) expect(ran[t - first]).toEqual(sent.get(t));
+  });
+
+  it('shows each attack of the player once, as soon as it is made', () => {
+    const rig = playOnline({ mode: 'duel', champion: 'tank', lag: { lag: 100, jitter: 40 } }, busy);
+    rig.run(0.5);
+    const { me } = rig.match;
+    let server = 0;
+    const step = rig.real.step.bind(rig.real);
+    rig.real.step = (intents) => {
+      const events = step(intents);
+      server += events.filter((e) => e.type === 'attack' && e.unit === me.id).length;
+      return events;
+    };
+    rig.events.length = 0;
+    rig.run(10);
+    const shown = rig.events.filter((e) => e.type === 'attack' && e.unit === me.id).length;
+    expect(server).toBeGreaterThan(10);
+    // The last one may still be on its way.
+    expect(Math.abs(shown - server)).toBeLessThanOrEqual(1);
+  });
+
+  it('predicts the own unit so well that nothing needs correcting while nobody touches it', () => {
+    for (const lag of [{}, { lag: 100, jitter: 40 }, { lag: 250 }]) {
+      const rig = playOnline({ mode: 'duel', lag }, busy);
+      rig.run(0.5);
+      for (const u of rig.real.world.units) if (u.id !== rig.match.me.id) rig.real.world.damage(u, 1e9);
+      const fixes = (rig.match as unknown as { fixes: unknown[] }).fixes;
+      fixes.length = 0;
+      rig.run(10);
+      expect(fixes, JSON.stringify(lag)).toEqual([]);
+      const truth = rig.real.world.units.find((u) => u.id === rig.match.me.id)!;
+      // The client is ahead of the server, by the steps that are still on their way.
+      expect(Math.hypot(truth.x - rig.match.me.x, truth.z - rig.match.me.z)).toBeLessThan(5 * 0.2);
+    }
+  });
+
+  it('ends the match on the client as on the server', () => {
+    const rig = playOnline({ mode: 'ffa', lag: { lag: 80 } }, busy);
+    rig.run(0.5);
+    for (const u of rig.real.world.units) if (u.id !== rig.match.me.id) rig.real.world.damage(u, 1e9);
+    // Long enough for the bodies to go.
+    rig.run(3);
+    expect(rig.match.world.resultFor(rig.match.me.team)).toBe('won');
+    expect(rig.match.world.units).toEqual([rig.match.me]);
+  });
+});
+
+describe('messages from a client', () => {
+  it('refuses anything that is not exactly right', () => {
+    const input = (i: unknown) => JSON.stringify({ t: 'input', match: 1, i });
+    for (const text of [
+      'nonsense',
+      '{"t":"start","ask":1,"mode":"chess","champion":"archer"}',
+      '{"t":"start","ask":1,"mode":"duel","champion":"__proto__"}',
+      input([1, 'fast', 0, null, null, 0, 0]),
+      input([1.5, 0, 0, null, null, 0, 0]),
+      input([1, 0, 0, null, null, 0]),
+      input([1, 1e400, 0, null, null, 0, 0]),
+      `{"t":"ping","id":1,"pad":"${'x'.repeat(500)}"}`,
+    ]) {
+      expect(readClientMessage(text), text).toBeNull();
+    }
+    expect(readClientMessage(input([3, 0.5, 0, null, null, 0, 1]))).toEqual({ t: 'input', match: 1, i: [3, 0.5, 0, null, null, 0, 1] });
+  });
+  it('makes nobody faster than a full run, and every aim a direction', () => {
+    const intent = readIntent([1, 30, 40, 0.3, 0.4, 7, 3]);
+    expect(Math.hypot(intent.move.x, intent.move.z)).toBeCloseTo(1);
+    expect(intent.aim).toEqual({ x: 0.6, z: 0.8 });
+    expect(intent).toMatchObject({ reach: 1, attack: true, skill: true });
+  });
+  it('runs one input per step, however many come', () => {
+    const queue = new InputQueue();
+    const right = packIntent(5, { ...IDLE, move: { x: 1, z: 0 } });
+    for (let i = 0; i < 10; i++) queue.add(right, 5);
+    expect(queue.take(5).move).toEqual({ x: 1, z: 0 });
+    // Then it guesses that the player keeps running, but not attacking, and stops after a while.
+    queue.add(packIntent(6, { ...IDLE, move: { x: 1, z: 0 }, attack: true }), 6);
+    expect(queue.take(6).attack).toBe(true);
+    expect(queue.take(7)).toMatchObject({ move: { x: 1, z: 0 }, attack: false });
+    for (let t = 8; t < 20; t++) queue.take(t);
+    expect(queue.take(20)).toEqual(IDLE);
+  });
+  it('keeps a tap that comes too late, but not a step of running', () => {
+    const queue = new InputQueue();
+    queue.add(packIntent(3, { ...IDLE, move: { x: 0, z: 1 }, aim: { x: 1, z: 0 }, attack: true }), 5);
+    expect(queue.take(5)).toMatchObject({ move: { x: 0, z: 0 }, aim: { x: 1, z: 0 }, attack: true });
+    expect(queue.take(6).attack).toBe(false);
+  });
+});
+
+describe('the slow line', () => {
+  it('delays by half the lag each way, and never changes the order', () => {
+    const pipe = new SlowPipe({ lag: 100, jitter: 80, stall: 1 });
+    for (let i = 0; i < 300; i++) pipe.push(i / 100, String(i));
+    const got: number[] = [];
+    pipe.poll(0.049, (t) => got.push(+t));
+    expect(got).toEqual([]);
+    pipe.poll(100, (t) => got.push(+t));
+    expect(got).toEqual([...Array(300).keys()]);
+  });
+});
+
+describe('src/net', () => {
+  const sources = import.meta.glob('./*.ts', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
+  it('can run on a server: no three.js, DOM or input', () => {
+    for (const [file, source] of Object.entries(sources)) {
+      for (const [, path] of source.matchAll(/from '([^']+)'/g)) {
+        expect(path, `${file} imports ${path}`).toMatch(/^(\.\/|\.\.\/(sim|data)\/|\.\.\/play$)/);
+      }
+      expect(source, file).not.toMatch(/\b(document|window|localStorage)\./);
+    }
+  });
+});
+
+describe('bushes', () => {
+  it(`stop hiding anyone after ${BUSHES_HIDE_FOR} s`, () => {
+    const world = new World(parseMap(['XXXXX', 'X2BBX', 'X...X', 'X...X', 'X1..X', 'XXXXX'].join('\n')), [
+      { team: 1, def: CHAMPIONS.archer },
+      { team: 2, def: CHAMPIONS.archer },
+    ]);
+    const [me, enemy] = world.units;
+    enemy.x += 2;
+    const step = () => world.step(new Map());
+    step();
+    expect(canSee(me.team, enemy, world.units)).toBe(false);
+    for (let t = 0; t < BUSHES_HIDE_FOR - 1; t += STEP) step();
+    expect(canSee(me.team, enemy, world.units)).toBe(false);
+    for (let t = 0; t < 1.1; t += STEP) step();
+    expect(world.bushesHide).toBe(false);
+    expect(canSee(me.team, enemy, world.units)).toBe(true);
+  });
+});

@@ -6,6 +6,12 @@ export interface Pose extends Vec2 {
   facing: number;
 }
 
+/**
+ * Units run 0.2 per step and shots fly 0.6. This far is a jump, such as an enemy that comes out
+ * of a bush online, and drawing the way between would look like a dash.
+ */
+const JUMP = 2.5;
+
 export class SmoothPose {
   private from: Pose;
   private to: Pose;
@@ -26,6 +32,7 @@ export class SmoothPose {
     old.x = x;
     old.z = z;
     old.facing = facing;
+    if (Math.hypot(x - this.from.x, z - this.from.z) > JUMP) Object.assign(this.from, old);
   }
 
   /**

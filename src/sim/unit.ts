@@ -1,10 +1,10 @@
 import { REGEN } from '../data/rules';
 import type { StatusEffect, UnitDef } from '../data/types';
 import { resolveCollisions, type Box, type Circle, type Vec2 } from './collision';
-import { AttackState } from './combat';
+import { AttackState, type SavedAttack } from './combat';
 import type { BushPatch } from './map';
 import { dampAngle } from './movement';
-import { StatusSet } from './status';
+import { StatusSet, type SavedStatus } from './status';
 
 const TURN_RATE = 14;
 const ATTACK_TURN_RATE = 35;
@@ -45,6 +45,26 @@ export interface UnitActions {
   skillLanded: boolean;
 }
 
+/** Everything that decides what a unit does next, as plain data. */
+export interface SavedUnit {
+  x: number;
+  z: number;
+  hp: number;
+  facing: number;
+  gait: number;
+  attackDir: Vec2;
+  skillDir: Vec2;
+  superCharge: number;
+  calmFor: number;
+  deadTime: number;
+  revealed: number;
+  buffered: { aim: Vec2; left: number } | null;
+  castLeft: number | null;
+  focus: { dir: Vec2; left: number } | null;
+  attack: SavedAttack;
+  status: SavedStatus[];
+}
+
 /** State and rules of one character. No rendering in here. */
 export class Unit {
   x: number;
@@ -63,12 +83,14 @@ export class Unit {
   /** 0 to 1. Hits fill it; the skill needs all of it. */
   superCharge = 0;
   /** Seconds since it last attacked or took damage. */
-  private calmFor = 0;
+  calmFor = 0;
   /** The bush patch the unit stands in. Kept up to date by the World. */
   bush: BushPatch | undefined;
   deadTime = 0;
   /** Seconds it stays visible in a bush after attacking or getting hurt. */
   revealed = 0;
+  /** Only online: the server says that the player's team cannot see it, so its place is unknown. */
+  unseen = false;
   private buffered: { aim: Vec2; left: number } | null = null;
   /** Seconds until the skill goes off, or null when not casting. */
   private castLeft: number | null = null;
@@ -88,6 +110,26 @@ export class Unit {
     this.facing = Math.atan2(facing.x, facing.z);
     this.attackDir = this.skillDir = facing;
     this.attack = new AttackState(def.basic);
+  }
+
+  save(): SavedUnit {
+    const { x, z, hp, facing, gait, attackDir, skillDir, superCharge, calmFor, deadTime, revealed, buffered, castLeft, focus } = this;
+    return {
+      x, z, hp, facing, gait, attackDir, skillDir, superCharge, calmFor, deadTime, revealed, castLeft,
+      buffered: buffered && { ...buffered },
+      focus: focus && { ...focus },
+      attack: this.attack.save(),
+      status: this.status.save(),
+    };
+  }
+
+  /** Goes back to a saved state. The bush is not in it: it follows from the position. */
+  load({ attack, status, buffered, focus, ...rest }: SavedUnit): void {
+    Object.assign(this, rest);
+    this.buffered = buffered && { ...buffered };
+    this.focus = focus && { ...focus };
+    this.attack.load(attack);
+    this.status.load(status);
   }
 
   /** A skill has started but not gone off yet. */
