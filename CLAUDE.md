@@ -15,9 +15,9 @@
 - **Phone result after M6:** 90 fps on high with the cartoon look, the screen's maximum.
 - **M7, multiplayer**, after [docs/m7-plan.md](docs/m7-plan.md), in three steps. **M7.1 done**: the online
   game inside the page, with prediction and fake lag. The phone test said GO: `lag=100` felt like
-  offline. **Now: M7.2 on Cloudflare** (free, no card). Step 1, a test of how the
-  free limit counts WebSocket messages, is built; it runs after the user's `npx wrangler login`
-  and `npm run deploy:server`. Report the result and the plan before building rooms.
+  offline. **Now: M7.2 on Cloudflare** (free, no card). Step 1 done: the free limit counts 20
+  WebSocket messages as one, so Cloudflare fits. Wrangler is logged in on this computer. Next:
+  rooms on a Durable Object, after the user's OK.
 - The public site is behind `main`: `release` still has the Archer at 140 HP.
 - History and reasons per milestone: [docs/progress.md](docs/progress.md). Add an entry at each milestone.
 

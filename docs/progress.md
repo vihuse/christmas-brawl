@@ -10,6 +10,11 @@ later, corrections unchanged. `server/worker.ts` is for now only a counter, to l
 free 100,000 requests a day count each WebSocket message or 20 of them as one. It ran locally;
 the real test needs the user's `npx wrangler login` and `npm run deploy:server` first.
 
+**Result:** deployed to Cloudflare, 120,000 messages in 22 minutes, all counted, none refused:
+the free limit counts 20 messages as one. M7.2 stays on Cloudflare. The 30 Hz timer there ticks
+every 33 ms. The workers.dev subdomain came out as `christmas-brawl` instead of the user's
+`vihuse`: wrangler did not read the answer from a pipe. It can be changed in the dashboard.
+
 npm held back the install scripts of `esbuild` and `workerd` (wrangler's own); `wrangler dev`,
 `types` and the build work without them, so they stay unapproved.
 

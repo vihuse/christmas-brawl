@@ -150,6 +150,12 @@ messages in 20 minutes. It also runs a 30 Hz timer on the server for 10 s and re
 Locally (`npm run dev:server`) all were counted, and the timer came every 42 ms instead of 33,
 which may be Windows; Cloudflare's own will tell.
 
+**Result, 2026-12-18 on Cloudflare: all 120,000 messages counted in 22 minutes, and the server
+never refused one, so 20 messages count as one and Cloudflare fits: about 9 hours of four players
+a day.** The 30 Hz timer on the server came every 33 ms, at most 33. One caveat: Cloudflare may
+enforce the daily limit with some delay, so the first evenings with friends should still watch for
+disconnects late in the day.
+
 ### When a limit is hit
 - Over the requests or duration of a day, further requests "may fail with an error" until
   00:00 UTC: new rooms do not open, and a running match ends with a disconnect. The game then says
