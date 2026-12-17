@@ -1,18 +1,18 @@
 # M7: multiplayer with friends
 
-**Status: M7.1 is built and waits for the phone test.** Plan written 2026-12-17, decisions taken the same day.
+**Status: M7.1 done, phone test GO. M7.2 on Cloudflare waits for the user's OK.** Plan written 2026-12-17, decisions taken the same day.
 
 Friends on phones play together: create a room, share a short code, join, play. Bots fill
 the empty places. Modes: duel, teams2v2, ffa. No accounts, no matchmaking.
 
 ## Decisions
 
-The user agreed to all four on 2026-12-17.
+The user agreed to all four on 2026-12-17, then changed the hosting the same day.
 
 | # | Question | Decision |
 |---|---|---|
-| 1 | Hosting | Fly.io, Paris. Machines stop when idle. The user makes the account, adds a card and sets a spend alert |
-| 2 | Library | `ws` on the server, nothing new in the browser. Plus `@types/ws` and `@types/node` for development |
+| 1 | Hosting | ~~Fly.io~~. Changed the same day: no card, free for friends. **Proposed: Cloudflare Durable Objects**, Render free as plan B. Waits for OK |
+| 2 | Library | No library for the connection. On Cloudflare: `wrangler` for development; with Render: `ws` |
 | 3 | Hiding in bushes forever | After 90 s bushes stop hiding anyone. The real shrinking zone comes later |
 | 4 | Public site | Multiplayer only on `main` until M7.3 is done, then "release" |
 
@@ -99,7 +99,99 @@ Playing against bots offline stays as it is, and keeps working without a server.
 - The `?perf` panel also shows ping, snapshot delay, and how often and how far prediction was
   wrong. "Copy stats" includes them.
 
-## Hosting
+## M7.2 on Cloudflare: proposal, waits for the user's OK
+
+On 2026-12-17 the user changed decision 1: no credit card, it must stay free for friends. So no
+Fly.io. Cloudflare Workers with one Durable Object per room, on the free plan. Read on
+developers.cloudflare.com the same day (pricing and limits of Durable Objects and Workers, the
+WebSocket and lifecycle pages, account creation).
+
+### The free limits that matter
+
+| Limit | Free plan | What uses it here |
+|---|---|---|
+| Durable Object requests | 100,000 per day | Every message a phone sends. Messages to the phones are free |
+| Durable Object duration | 13,000 GB-s per day, at 128 MB: about 28 h awake | A room is awake for its whole match, because the 30 Hz loop is a timer |
+| Worker requests | 100,000 per day, apparently a separate count | One per connection, nothing per message |
+| Storage | 5 GB, SQLite only | Nothing: rooms keep their state in memory |
+| CPU | 30 s per message on the Durable Object page, 10 ms per request on the Workers page | A sim step takes 0.008 ms, so either is plenty |
+| Per room | soft limit of 1,000 requests per second | Four players send 128 per second |
+
+Limits reset at 00:00 UTC: 1:00 in Barcelona in winter, 2:00 in summer.
+
+**One unclear point decides it.** For billing, Cloudflare counts 20 incoming WebSocket messages as
+one request. The page calls this "billing-only", and the free daily limit is not billing, so it
+does not say whether the free 100,000 counts messages or twentieths of them:
+
+| A match with 4 people, each sending | Messages per second | Hours per day if 20 count as 1 | If each one counts |
+|---|---|---|---|
+| 30 inputs and 2 pings per second, as now | 128 | **4.3 h** | 13 min |
+| 2 inputs per message, 15 per second, ping inside | 60 | **9.3 h** | 28 min |
+| 3 inputs per message, 10 per second | 40 | 14 h | 42 min |
+
+A duel or a 2 v 2 with fewer people and bots in the rest uses a quarter or half of that. Bots send
+nothing. Duration is not the limit: 28 h of open rooms a day.
+
+So **step 1 of M7.2 is a test, before the real server**: a tiny Worker that counts messages, and
+a script from this computer that sends about 120,000 messages to it in 20 minutes. If it is still
+answering afterwards, 20 count as 1 and Cloudflare fits well. If it stops at 100,000, Cloudflare
+gives only about half an hour of four players a day, and the plan B below is better. The test
+uses up that day's free requests and nothing else.
+
+With 20 as 1, inputs still go 2 per message at 15 per second (and the ping inside them): it
+doubles the hours, and costs 17 ms more on average for an input to reach the server. The fake
+lag measures how that feels first.
+
+### When a limit is hit
+- Over the requests or duration of a day, further requests "may fail with an error" until
+  00:00 UTC: new rooms do not open, and a running match ends with a disconnect. The game then says
+  "The server is resting until 1:00", from the error it gets.
+- **It cannot cost money.** The free plan is what every account has, sign-up asks only for an
+  email and a password, and paying needs an explicit change to the Paid plan ($5 a month) with a
+  card. The pages do not say "never charged" in so many words; with no card on the account there
+  is nothing to charge.
+
+### How it is built
+- `src/sim` and `src/net` stay as they are: no Cloudflare, Node or DOM in them. The Room already
+  takes a `send` per seat and a `step()`.
+- New `server/worker.ts`, about 150 lines: the Worker sends `/room/ABCD` to the Durable Object
+  named ABCD. The object holds one `Room`, accepts WebSockets with the Hibernation API
+  (`ctx.acceptWebSocket`), and runs `room.step()` 30 times per second only during a match.
+- Between matches (room screen, champion choice, result) no timer runs, so the object
+  hibernates after 10 s and costs no duration while the phones stay connected.
+- The page stays on Netlify and connects to `wss://christmas-brawl.<name>.workers.dev`. That
+  address is public anyway; no secret goes into the repo.
+- New development dependency: `wrangler`, Cloudflare's tool to run and deploy. It replaces `ws`,
+  `@types/ws` and `@types/node` from the old plan, which are not needed at all now.
+- `npx wrangler dev` runs the same Worker on this computer, so the phone on the Wi-Fi can test it.
+- Risk: Cloudflare picks where a room runs; "Western Europe" is only a hint. From Barcelona that is
+  likely Paris, Frankfurt, Amsterdam or Madrid. The first real ping will tell.
+- Risk: a 30 Hz timer inside a Durable Object is unusual. The test of step 1 also measures how
+  evenly the steps come.
+
+### What the user does once
+1. Open https://dash.cloudflare.com/sign-up, enter an email and a password, Create Account, and
+   confirm the email. No card. If it ever asks for one, stop there and tell Claude.
+2. Nothing to set up in the dashboard: every account starts on the Workers Free plan.
+3. In this folder, after Claude has added the Worker:
+   - `npx wrangler login`: a browser page opens, Allow. The login stays on this computer, never in the repo.
+   - `npm run deploy:server` (`wrangler deploy`). The first time it asks for a workers.dev name,
+     such as your nickname; the address becomes `https://christmas-brawl.<name>.workers.dev`.
+4. Afterwards Claude can deploy with the same command, because the login stays on this computer.
+   Deploying ends running matches, so it is done by hand, not on every push.
+
+### Plan B: Render, free
+A normal Node server with `ws`, in Frankfurt. Free: 750 hours a month, so it is always on if
+nothing else runs there. It sleeps after 15 minutes without visitors and then **takes about a
+minute to wake**: the first friend waits on the room screen. Traffic: 5 GB a month included; at
+10 KB per second per player that is about 35 hours of four players a month. Whether sign-up needs
+a card was not checked yet; it must be before choosing it. No limit per message, so the
+inputs could stay at 30 per second.
+
+## Hosting: the first comparison
+
+Fly.io was the first choice and is dropped: it needs a card. Kept for the numbers.
+
 
 Measured with 200 bot free-for-alls on this computer: 0.008 ms per sim step, bots included, of the
 33 ms there are. A snapshot is about 200 bytes of JSON for the others, plus about 450 for the
@@ -122,7 +214,7 @@ Prices without tax, read on the providers' own pages on 2026-12-17:
 | Code | Normal Node, a small Dockerfile | Normal Node | Made for Cloudflare only, harder to move |
 | Watch out | No hard limit: above $5 the whole month is billed, at normal prices | A minute of waiting after tapping a link | Over the daily limit, it stops until midnight UTC |
 
-**Suggestion: Fly.io in Paris.** It is the closest to Barcelona, it wakes while the room screen
+**Was the suggestion: Fly.io in Paris.** It is the closest to Barcelona, it wakes while the room screen
 loads, and the server stays a normal Node program, so moving to Render later is easy.
 - Exactly one machine. Fly may create two by default, and then friends with the same code
   could land on different ones.
@@ -192,7 +284,7 @@ limited per connection, so nobody can try them all.
 Three steps. Each ends with build, tests, a push to `main` and a test on the user's phone, then
 waits for the OK.
 
-### M7.1 The online game in the page, with prediction: DONE, waiting for the phone test
+### M7.1 The online game in the page, with prediction: DONE, phone test GO
 Room, messages, snapshots without hidden enemies, interpolation, prediction of the own unit and
 its shots, fake lag, numbers in the `?perf` panel. All in `src/net`, no server yet.
 - **Phone:** `?lag=100` must feel almost like offline. This is the go or no-go.
@@ -211,8 +303,9 @@ its shots, fake lag, numbers in the `?perf` panel. All in `src/net`, no server y
   own unit runs ahead of the server by its inputs that are on their way.
 
 ### M7.2 Real server and rooms
-Fly.io in Paris, `ws`, rooms with a code of 4 letters, a share link, champions, teams, modes,
-bots and rematch. The user makes the Fly.io account first (see Hosting).
+Cloudflare, see "M7.2 on Cloudflare" above: first the test of how messages count, then rooms
+with a code of 4 letters, a share link, champions, teams, modes, bots and rematch. The user makes
+the Cloudflare account first.
 - **Phone:** send a friend the link and play three matches in a row, on Wi-Fi and on mobile data.
   Copy the stats: this gives the first real ping.
 
@@ -236,6 +329,7 @@ Accounts, matchmaking, chat, people watching, respawns, the shrinking zone, powe
 players, and saving match stats.
 
 ## Sources
+- Cloudflare: [Durable Objects pricing](https://developers.cloudflare.com/durable-objects/platform/pricing/), [limits](https://developers.cloudflare.com/durable-objects/platform/limits/), [WebSockets](https://developers.cloudflare.com/durable-objects/best-practices/websockets/), [lifecycle](https://developers.cloudflare.com/durable-objects/concepts/durable-object-lifecycle/), [Workers pricing](https://developers.cloudflare.com/workers/platform/pricing/), [Workers limits](https://developers.cloudflare.com/workers/platform/limits/), [account](https://developers.cloudflare.com/fundamentals/account/create-account/)
 - Fly.io: [billing and spend alerts](https://fly.io/docs/about/billing/), [cost management](https://fly.io/docs/about/cost-management/), [prices](https://fly.io/pricing/), [regions](https://fly.io/docs/reference/regions/), [sleeping and waking](https://fly.io/docs/launch/autostop-autostart/)
 - Render: [prices](https://render.com/pricing), [free plan](https://render.com/docs/free), [regions](https://render.com/docs/regions)
 - Cloudflare: [prices](https://developers.cloudflare.com/durable-objects/platform/pricing/), [location](https://developers.cloudflare.com/durable-objects/reference/data-location/)

@@ -17,6 +17,9 @@ recovered. 85 to 89 fps throughout. Fixed after it:
   older page. The build now has a name (bottom left of the menu, and in every copy), and the page
   checks `version.json` every minute and when it comes back to the front. A newer build reloads
   the page, but only in the menus.
+- **Hosting changed:** no credit card, so no Fly.io. M7.2 is planned on Cloudflare Durable Objects
+  (free plan), with a first test of how its free limit counts WebSocket messages. Render free is
+  plan B. Details in `docs/m7-plan.md`; it waits for the user's OK.
 - Found on the way: after a pause, such as the fullscreen prompt at the start, all snapshots
   that came meanwhile arrived at once. The clock took them for a slow line and drew the others
   4 s late for 2 s. Now only the newest snapshot of each frame counts.
