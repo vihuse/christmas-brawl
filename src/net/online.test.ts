@@ -54,9 +54,11 @@ describe('online match', () => {
     const ran: Intent[] = [];
     rig.run(0.5);
     const { me } = rig.match;
-    const send = (rig.match as unknown as { send: (m: { i: Parameters<typeof readIntent>[0] }) => void }).send;
+    let messages = 0;
+    const send = (rig.match as unknown as { send: (m: { i: Parameters<typeof readIntent>[0][] }) => void }).send;
     (rig.match as unknown as { send: typeof send }).send = (m) => {
-      sent.set(m.i[0], readIntent(m.i));
+      messages++;
+      for (const wire of m.i) sent.set(wire[0], readIntent(wire));
       send(m);
     };
     const step = rig.real.step.bind(rig.real);
@@ -69,6 +71,8 @@ describe('online match', () => {
     const ticks = [...sent.keys()].filter((t) => t >= first && t < first + ran.length);
     expect(ticks.length).toBeGreaterThan(250);
     for (const t of ticks) expect(ran[t - first]).toEqual(sent.get(t));
+    // About 15 messages per second, a few more for taps.
+    expect(messages).toBeLessThan(10 * 18);
   });
 
   it('shows each attack of the player once, as soon as it is made', () => {
@@ -127,7 +131,7 @@ describe('online match', () => {
 
 describe('messages from a client', () => {
   it('refuses anything that is not exactly right', () => {
-    const input = (i: unknown) => JSON.stringify({ t: 'input', match: 1, i });
+    const input = (i: unknown) => JSON.stringify({ t: 'input', match: 1, i: [i] });
     for (const text of [
       'nonsense',
       '{"t":"start","ask":1,"mode":"chess","champion":"archer"}',
@@ -136,11 +140,14 @@ describe('messages from a client', () => {
       input([1.5, 0, 0, null, null, 0, 0]),
       input([1, 0, 0, null, null, 0]),
       input([1, 1e400, 0, null, null, 0, 0]),
+      JSON.stringify({ t: 'input', match: 1, i: [] }),
+      JSON.stringify({ t: 'input', match: 1, i: Array(4).fill([1, 0, 0, null, null, 0, 0]) }),
+      JSON.stringify({ t: 'input', match: 1, i: [[1, 0, 0, null, null, 0, 0]], p: 'x' }),
       `{"t":"ping","id":1,"pad":"${'x'.repeat(500)}"}`,
     ]) {
       expect(readClientMessage(text), text).toBeNull();
     }
-    expect(readClientMessage(input([3, 0.5, 0, null, null, 0, 1]))).toEqual({ t: 'input', match: 1, i: [3, 0.5, 0, null, null, 0, 1] });
+    expect(readClientMessage(input([3, 0.5, 0, null, null, 0, 1]))).toEqual({ t: 'input', match: 1, i: [[3, 0.5, 0, null, null, 0, 1]] });
   });
   it('makes nobody faster than a full run, and every aim a direction', () => {
     const intent = readIntent([1, 30, 40, 0.3, 0.4, 7, 3]);

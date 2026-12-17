@@ -11,7 +11,7 @@ import { damp } from '../sim/movement';
 import { CORPSE_TIME, type Intent, type Unit, type UnitActions } from '../sim/unit';
 import { STEP, World, type SimEvent, type WorldView } from '../sim/world';
 import { guessIntent } from './inputQueue';
-import { packIntent, readIntent, SNAPSHOT_EVERY, type ClientMessage, type Snapshot, type StartMessage, type WireUnit } from './messages';
+import { INPUTS_PER_MESSAGE, packIntent, readIntent, SNAPSHOT_EVERY, type WireIntent, type ClientMessage, type Snapshot, type StartMessage, type WireUnit } from './messages';
 import { OnlineShots } from './onlineShots';
 import { Timeline } from './timeline';
 
@@ -64,6 +64,10 @@ export class OnlineMatch implements Play {
   /** My inputs that the newest snapshot does not know yet. */
   private readonly inputs = new Map<number, Intent>();
   private readonly sentAt = new Map<number, number>();
+  /** Inputs not sent yet. */
+  private readonly unsent: WireIntent[] = [];
+  /** A ping for the next message, set by the client. */
+  ping: number | null = null;
   /** The last input that the newest snapshot does know. */
   private settled: Intent | null = null;
   /** The others as my unit bumps into them. */
@@ -170,7 +174,13 @@ export class OnlineMatch implements Play {
     this.view = view;
     const wire = packIntent(tick, this.hooks.intent());
     const intent = readIntent(wire);
-    this.send({ t: 'input', match: this.start.match, i: wire });
+    this.unsent.push(wire);
+    // A tap goes at once: waiting a step for the next input would make it 33 ms later.
+    if (this.unsent.length >= INPUTS_PER_MESSAGE || intent.attack || intent.skill) {
+      const ping = this.ping === null ? {} : { p: this.ping };
+      this.send({ t: 'input', match: this.start.match, i: this.unsent.splice(0), ...ping });
+      this.ping = null;
+    }
     this.inputs.set(tick, intent);
     this.sentAt.set(tick, this.now);
     this.sentAt.delete(tick - 120);

@@ -2,6 +2,17 @@
 
 One entry per milestone, newest first. How things work now is in `CLAUDE.md`.
 
+## M7.2 step 1: the message-counting test (2026-12-18)
+
+The user agreed to Cloudflare, with `wrangler` as a development dependency. Inputs now go 2 per
+message, 15 messages per second, a tap at once, and the ping inside: others are drawn 13 to 29 ms
+later, corrections unchanged. `server/worker.ts` is for now only a counter, to learn whether the
+free 100,000 requests a day count each WebSocket message or 20 of them as one. It ran locally;
+the real test needs the user's `npx wrangler login` and `npm run deploy:server` first.
+
+npm held back the install scripts of `esbuild` and `workerd` (wrangler's own); `wrangler dev`,
+`types` and the build work without them, so they stay unapproved.
+
 ## After the M7.1 phone test (2026-12-17)
 
 The user's phone, OnePlus Nord 2: GO. `lag=100`: ping 115, 0 corrections, felt like offline.

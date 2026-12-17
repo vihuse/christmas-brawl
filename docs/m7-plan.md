@@ -99,7 +99,7 @@ Playing against bots offline stays as it is, and keeps working without a server.
 - The `?perf` panel also shows ping, snapshot delay, and how often and how far prediction was
   wrong. "Copy stats" includes them.
 
-## M7.2 on Cloudflare: proposal, waits for the user's OK
+## M7.2 on Cloudflare: agreed, step 1 ready
 
 On 2026-12-17 the user changed decision 1: no credit card, it must stay free for friends. So no
 Fly.io. Cloudflare Workers with one Durable Object per room, on the free plan. Read on
@@ -138,9 +138,17 @@ answering afterwards, 20 count as 1 and Cloudflare fits well. If it stops at 100
 gives only about half an hour of four players a day, and the plan B below is better. The test
 uses up that day's free requests and nothing else.
 
-With 20 as 1, inputs still go 2 per message at 15 per second (and the ping inside them): it
-doubles the hours, and costs 17 ms more on average for an input to reach the server. The fake
-lag measures how that feels first.
+The user agreed on 2026-12-18 and asked for 2 inputs per message from the start. Built: a tap
+(attack or Special) goes at once, with the input before it if there is one; pings ride on the
+inputs in a match and go every 2 s in the menus. Measured with bots, the others are now drawn
+180, 273 and 303 ms behind (no lag, `lag=100`, with `jitter=40`), 13 to 29 ms more than
+before; corrections stayed the same.
+
+Step 1, the test: `server/worker.ts` has a `Counter` Durable Object, and
+`node scripts/count-test.ts wss://christmas-brawl.<name>.workers.dev/count` sends 120,000 game-like
+messages in 20 minutes. It also runs a 30 Hz timer on the server for 10 s and reports the gaps.
+Locally (`npm run dev:server`) all were counted, and the timer came every 42 ms instead of 33,
+which may be Windows; Cloudflare's own will tell.
 
 ### When a limit is hit
 - Over the requests or duration of a day, further requests "may fail with an error" until

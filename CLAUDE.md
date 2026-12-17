@@ -15,8 +15,9 @@
 - **Phone result after M6:** 90 fps on high with the cartoon look, the screen's maximum.
 - **M7, multiplayer**, after [docs/m7-plan.md](docs/m7-plan.md), in three steps. **M7.1 done**: the online
   game inside the page, with prediction and fake lag. The phone test said GO: `lag=100` felt like
-  offline. **Now: M7.2 is planned on Cloudflare** (free, no card; not Fly.io) and waits for the
-  user's OK. Do not write server code before it.
+  offline. **Now: M7.2 on Cloudflare** (free, no card). Step 1, a test of how the
+  free limit counts WebSocket messages, is built; it runs after the user's `npx wrangler login`
+  and `npm run deploy:server`. Report the result and the plan before building rooms.
 - The public site is behind `main`: `release` still has the Archer at 140 HP.
 - History and reasons per milestone: [docs/progress.md](docs/progress.md). Add an entry at each milestone.
 
@@ -42,6 +43,11 @@ either: [docs/roadmap.md](docs/roadmap.md).
   - `?net=local` runs the Room inside the page; `?lag=100&jitter=40&stall=2` makes the line bad.
   - `game.ts` plays a `Play` (`src/play.ts`): `OfflinePlay` or `OnlineMatch`. Draw from
     `play.world`, a `WorldView`, never from a `World` directly.
+- `server/` is the Cloudflare Worker (`wrangler.jsonc` at the top): only a thin adapter around
+  `src/net`. `npm run dev:server` runs it here, `npm run check:server` type-checks it,
+  `npm run deploy:server` publishes it. Never commit an account id or token.
+- Clients send 2 inputs per message, 15 per second, because the free plan counts messages from
+  players (`INPUTS_PER_MESSAGE` in `messages.ts`). Keep it that way.
 - `src/input` turns devices into an `Intent`. `src/game.ts` connects the parts;
   `src/main.ts` sets up the renderer and the loop.
 
@@ -202,8 +208,8 @@ Original game: NEVER use Supercell names, characters or art.
 - Vite + TypeScript + three.js, GLTFLoader + SkeletonUtils for cloning animated
   models. No game engine, no physics library: circle-vs-circle and circle-vs-box
   collisions only.
-- `npm run dev` to play, `npm run dev:phone` to also open it from a phone on the same Wi-Fi. No backend yet:
-  online play runs in the page until M7.2.
+- `npm run dev` to play, `npm run dev:phone` to also open it from a phone on the same Wi-Fi.
+  Online play runs in the page (`?net=local`) until the Cloudflare server of M7.2 is up.
 - Deploy: Netlify builds from Git with `netlify.toml`, less than a minute after a push.
   - `release` is production, the public site: https://capable-cocada.netlify.app. Only when the
     user says "release".

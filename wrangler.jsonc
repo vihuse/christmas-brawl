@@ -1,0 +1,14 @@
+// The online server on Cloudflare: a Worker, and one Durable Object per room. See docs/m7-plan.md.
+// No account id here on purpose: wrangler takes it from `npx wrangler login` on this computer.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "christmas-brawl",
+  "main": "server/worker.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "durable_objects": {
+    "bindings": [{ "name": "COUNTER", "class_name": "Counter" }]
+  },
+  // The free plan only has Durable Objects with SQLite storage.
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Counter"] }]
+}

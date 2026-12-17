@@ -81,7 +81,10 @@ export class Room {
     if (message?.t === 'ping') player.send({ t: 'pong', id: message.id });
     else if (message?.t === 'start') this.start(player, message);
     else if (message?.t === 'leave') this.match = null;
-    else if (message?.t === 'input' && message.match === this.matchId) player.inputs.add(message.i, this.tick + 1);
+    else if (message?.t === 'input' && message.match === this.matchId) {
+      for (const wire of message.i) player.inputs.add(wire, this.tick + 1);
+      if (message.p !== undefined) player.send({ t: 'pong', id: message.p });
+    }
   }
 
   private start(player: Player, { ask, mode, champion }: Extract<ClientMessage, { t: 'start' }>): void {

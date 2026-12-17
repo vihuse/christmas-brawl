@@ -3,3 +3,5 @@ dist/
 assets_raw/
 .claude/launch.json
 .netlify/
+.wrangler/
+server/worker-configuration.d.ts

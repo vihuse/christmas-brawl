@@ -7,8 +7,9 @@ import type { Connection } from './connection';
 import type { ClientMessage, ServerMessage } from './messages';
 import { OnlineMatch } from './onlineMatch';
 
-/** Seconds between two pings, and how many of them count. */
+/** Seconds between two pings, and how many of them count. In a match they go with the inputs. */
 const PING_EVERY = 0.5;
+const PING_IN_MENUS = 2;
 const PINGS = 10;
 
 export class OnlineClient {
@@ -43,9 +44,11 @@ export class OnlineClient {
   poll(now: number): void {
     this.now = now;
     this.match?.setNow(now);
-    if (now - this.pingAt >= PING_EVERY) {
+    if (now - this.pingAt >= (this.match ? PING_EVERY : PING_IN_MENUS)) {
       this.pingAt = now;
-      this.send({ t: 'ping', id: Math.round(now * 1000) });
+      const id = Math.round(now * 1000);
+      if (this.match) this.match.ping = id;
+      else this.send({ t: 'ping', id });
     }
     this.connection.poll(now, (text) => this.receive(JSON.parse(text) as ServerMessage));
   }

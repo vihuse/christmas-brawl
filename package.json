@@ -10,7 +10,10 @@
     "preview": "vite preview",
     "test": "vitest run",
     "balance": "node scripts/balance.mjs",
-    "inspect-assets": "node --experimental-strip-types scripts/inspect-assets.ts assets_raw > docs/assets.md"
+    "inspect-assets": "node --experimental-strip-types scripts/inspect-assets.ts assets_raw > docs/assets.md",
+    "dev:server": "wrangler dev",
+    "deploy:server": "wrangler deploy",
+    "check:server": "wrangler types server/worker-configuration.d.ts && tsc -p server"
   },
   "dependencies": {
     "three": "^0.187.0"
@@ -19,6 +22,7 @@
     "@types/three": "^0.187.0",
     "typescript": "^7.0.2",
     "vite": "^8.4.3",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "wrangler": "^4.176.0"
   }
 }

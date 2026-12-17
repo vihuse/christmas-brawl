@@ -12,6 +12,12 @@ import type { SimEvent } from '../sim/world';
 export const SNAPSHOT_EVERY = 2;
 /** Longer messages from a client are not even read. */
 const MAX_LENGTH = 400;
+/**
+ * A client sends the inputs of 2 steps together, 15 messages per second: the free plan of the
+ * server counts messages from players. A tap goes at once. Late ones may come in threes.
+ */
+export const INPUTS_PER_MESSAGE = 2;
+const MOST_INPUTS = 3;
 
 /** An Intent for one sim step. Buttons: 1 attack, 2 special. */
 export type WireIntent = [tick: number, mx: number, mz: number, ax: number | null, az: number | null, reach: number, buttons: number];
@@ -19,7 +25,8 @@ export type WireIntent = [tick: number, mx: number, mz: number, ax: number | nul
 export type ClientMessage =
   /** `ask` comes back with the match, so that an answer to an older question is not taken for this one. */
   | { t: 'start'; ask: number; mode: ModeKey; champion: ChampionKey }
-  | { t: 'input'; match: number; i: WireIntent }
+  /** Inputs of consecutive steps, oldest first, and a ping during a match. */
+  | { t: 'input'; match: number; i: WireIntent[]; p?: number }
   | { t: 'leave' }
   | { t: 'ping'; id: number };
 
@@ -109,9 +116,13 @@ export function readClientMessage(text: string): ClientMessage | null {
     if (typeof champion !== 'string' || !Object.hasOwn(CHAMPIONS, champion)) return null;
     return { t: 'start', ask: m.ask, mode: mode as ModeKey, champion: champion as ChampionKey };
   }
-  if (m.t === 'input' && isNumber(m.match) && Array.isArray(m.i) && m.i.length === 7) {
-    const good = m.i.every((v, n) => isNumber(v) || (v === null && (n === 3 || n === 4)));
-    if (good && Number.isInteger(m.i[0])) return { t: 'input', match: m.match, i: m.i as WireIntent };
+  if (m.t === 'input' && isNumber(m.match) && Array.isArray(m.i) && m.i.length >= 1 && m.i.length <= MOST_INPUTS) {
+    if (m.p !== undefined && !isNumber(m.p)) return null;
+    const good = m.i.every(
+      (w: unknown) =>
+        Array.isArray(w) && w.length === 7 && Number.isInteger(w[0]) && w.every((v, n) => isNumber(v) || (v === null && (n === 3 || n === 4))),
+    );
+    if (good) return { t: 'input', match: m.match, i: m.i as WireIntent[], ...(m.p === undefined ? {} : { p: m.p }) };
   }
   return null;
 }
