@@ -11,8 +11,8 @@ body {
   --attack-right: calc(40px + env(safe-area-inset-right));
   --attack-bottom: calc(14px + env(safe-area-inset-bottom));
   --special: clamp(64px, 19vh, 72px);
-  --special-right: calc(var(--attack-right) + var(--attack) * 1.25);
-  --special-bottom: calc(var(--attack-bottom) + var(--attack) * 0.95);
+  --special-right: calc(var(--attack-right) + var(--attack) * 1.39);
+  --special-bottom: calc(var(--attack-bottom) + var(--attack) * 0.7);
 }
 .stick {
   position: absolute;
