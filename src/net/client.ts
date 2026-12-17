@@ -54,6 +54,12 @@ export class OnlineClient {
     return [['ping', this.pings.length ? `${(this.pings.at(-1)! * 1000).toFixed(0)} ms` : '?'], ...(this.match?.stats ?? [])];
   }
 
+  /** For the report of the whole match: times in ms. */
+  get numbers(): { ping: number | null; others: number; fixes: number; biggest: number } | null {
+    if (!this.match) return null;
+    return { ping: this.pings.length ? this.pings.at(-1)! * 1000 : null, ...this.match.totals };
+  }
+
   private receive(message: ServerMessage): void {
     if (message.t === 'pong') {
       this.pings.push(this.now - message.id / 1000);

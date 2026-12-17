@@ -53,5 +53,9 @@ export function playOnline(
         each?.();
       }
     },
+    /** The page draws nothing for a while, such as under a prompt, but the server goes on. */
+    pause(seconds: number) {
+      for (const end = frame + seconds * FPS; frame < end; ) server.run(++frame / FPS);
+    },
   };
 }

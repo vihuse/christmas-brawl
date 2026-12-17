@@ -2,6 +2,25 @@
 
 One entry per milestone, newest first. How things work now is in `CLAUDE.md`.
 
+## After the M7.1 phone test (2026-12-17)
+
+The user's phone, OnePlus Nord 2: GO. `lag=100`: ping 115, 0 corrections, felt like offline.
+`lag=200`: 1 correction of 1.12. Jitter and stalls: 3 corrections, at most 0.88, laggy but it
+recovered. 85 to 89 fps throughout. Fixed after it:
+- **Out of a bush**, a unit appears where it is and fades in over 0.2 s, instead of sliding there
+  from where it was last seen. The fade drops pixels in a fine pattern (`DITHER` in `toon.ts`),
+  so no material turns transparent and no shader is compiled during play.
+- **Numbers of the whole match** on the result screen: fps average and lowest, slowest frame,
+  ping, corrections, how late others are drawn. One Copy button copies them with the device.
+  The fps line in a match stays closed until tapped; `?perf` no longer opens it.
+- **Old builds:** the deployed CSS had the lower special button, so the phone probably showed an
+  older page. The build now has a name (bottom left of the menu, and in every copy), and the page
+  checks `version.json` every minute and when it comes back to the front. A newer build reloads
+  the page, but only in the menus.
+- Found on the way: after a pause, such as the fullscreen prompt at the start, all snapshots
+  that came meanwhile arrived at once. The clock took them for a slow line and drew the others
+  4 s late for 2 s. Now only the newest snapshot of each frame counts.
+
 ## M7.1: online in the page, with prediction (2026-12-17)
 
 Phone with the cartoon look (OnePlus Nord 2, fullscreen 800 x 360): 90 fps on high, at least 86,

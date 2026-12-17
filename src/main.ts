@@ -2,7 +2,6 @@
 //   /?mode=teams2v2   skip the menu: duel, teams2v2 or ffa
 //   /?champion=tank   the same, as the Tank
 //   /?touch           show the touch sticks on a computer, usable with the mouse
-//   /?perf            start with the performance numbers open
 //   /?net=local       play online against a server inside the page, see src/net
 //   /?lag=100         the same with 100 ms more for a round trip. Also &jitter=40 (ms, at random)
 //                     and &stall=2 (a pause of 0.3 s about every 2 s)
@@ -23,6 +22,7 @@ import { OUTLINE_LAYER } from './render/toon';
 import { parseMap } from './sim/map';
 import { MobileShell } from './ui/mobileShell';
 import { PerfOverlay } from './ui/perf';
+import { keepUpdated } from './ui/updater';
 import { storage } from './ui/storage';
 
 const app = document.getElementById('app')!;
@@ -91,6 +91,7 @@ function localServer(): LocalServer | undefined {
 }
 
 async function start() {
+  keepUpdated();
   const lib = await loadAssets((d, t) => setStatus(`Loading assets: ${d}/${t}`));
   let view: { camera: THREE.PerspectiveCamera; update: (dt: number) => void };
   let shell: MobileShell | undefined;
@@ -109,8 +110,13 @@ async function start() {
     view = playing;
   }
   camera = view.camera;
-  const perf = new PerfOverlay(overlay, renderer, quality, params.has('perf'));
+  const perf = new PerfOverlay(overlay, renderer, quality);
   perf.extra = () => game?.netStats ?? [];
+  perf.measured = (window) => game?.measured(window);
+  if (game) {
+    game.onBegin = () => perf.collapse();
+    game.device = () => perf.device();
+  }
 
   const resize = () => {
     view.camera.aspect = window.innerWidth / window.innerHeight;

@@ -14,9 +14,9 @@
 - **M6 part 2 done** (`f7ea0ec`): cartoon look, hit feedback, new touch layout, fullscreen. Netlify since `ccafc77`.
 - **Phone result after M6:** 90 fps on high with the cartoon look, the screen's maximum.
 - **M7, multiplayer**, after [docs/m7-plan.md](docs/m7-plan.md), in three steps. **M7.1 done**: the online
-  game inside the page, with prediction and fake lag. **Now: the user tests**
-  https://main--capable-cocada.netlify.app/?lag=100&perf on the phone. It must feel almost like
-  offline. Then M7.2 (Fly.io server and rooms) only after their OK.
+  game inside the page, with prediction and fake lag. The phone test said GO: `lag=100` felt like
+  offline. **Now: M7.2 is planned on Cloudflare** (free, no card; not Fly.io) and waits for the
+  user's OK. Do not write server code before it.
 - The public site is behind `main`: `release` still has the Archer at 140 HP.
 - History and reasons per milestone: [docs/progress.md](docs/progress.md). Add an entry at each milestone.
 
@@ -57,6 +57,8 @@ either: [docs/roadmap.md](docs/roadmap.md).
   squashes once on entering; no other movement, because sway hid projectiles.
   `src/render/bushes.ts` draws them in two passes (depth, then colour) while faded, so
   overlaps do not add up. Units in them stay opaque, with a soft pale edge (`unitMaterial.ts`).
+  An enemy that comes out of hiding appears where it is and fades in over 0.2 s by dropping
+  pixels (`DITHER` in `toon.ts`), never with transparency.
 - `canSee` in `src/sim/targeting.ts` is the only visibility rule: a bush hides a unit from
   other teams unless one of them is within 2.5 units or it attacked or took damage in the last second (`Unit.reveal`).
   Drawing, auto-aim and bots all use it. A team shares what it sees. After 90 s
@@ -80,7 +82,7 @@ either: [docs/roadmap.md](docs/roadmap.md).
 - R restarts, Esc goes to the menu.
 - `src/ui/skillIcon.ts` shows the super charge on computers and phones. On touch it lies
   exactly under the skill stick: both use the `--special` sizes set in `touch.css`.
-- URL options: `?mode=duel|teams2v2|ffa` and `?champion=tank` skip the menu, `?touch` (sticks on a computer), `?perf` (fps panel open), `?assets`, `?net=local` and `?lag=`, `&jitter=`, `&stall=` (online in the page).
+- URL options: `?mode=duel|teams2v2|ffa` and `?champion=tank` skip the menu, `?touch` (sticks on a computer), `?assets`, `?net=local` and `?lag=`, `&jitter=`, `&stall=` (online in the page).
 
 - `src/ui/mobileShell.ts` asks for fullscreen on a phone held sideways, and the match waits.
   `public/manifest.webmanifest` does the same for "Add to Home screen" (needs https).
@@ -96,8 +98,12 @@ either: [docs/roadmap.md](docs/roadmap.md).
   which can all change without new shaders. Auto is high; a phone goes to low after 3 s of
   play below 50 fps, until the page reloads (`src/render/quality.ts`).
 - `src/ui/perf.ts` is the fps line of every build: top left in a match, top right
-  elsewhere. A tap opens all numbers, the quality button and "Copy stats". They close in menus.
-  Keep it clear of the sticks.
+  elsewhere. A tap opens all numbers, the quality button and "Copy stats". They close in menus
+  and at the start of each match. Keep it clear of the sticks.
+- The result screen shows the numbers of the whole match (`src/ui/matchReport.ts`) with one Copy
+  button: what playtesters send.
+- Every build has a name (`__BUILD__`, set in `vite.config.ts`), shown in the menu. The page
+  reloads itself in the menus when `version.json` names a newer one (`src/ui/updater.ts`).
 - Only units cast live shadows. `src/render/ground.ts` paints the shadows of walls, rocks and
   bushes on the ground once. A rock that breaks will need its shadow painted away.
 - `src/assets/mergeCharacter.ts` makes one mesh of a character and its weapons. They must

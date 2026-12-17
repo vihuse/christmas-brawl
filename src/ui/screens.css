@@ -108,3 +108,28 @@
   font-weight: 700;
 }
 .screen .main { background: #ffd23f; color: #2b2540; }
+
+/* Numbers of the match for playtests, small under the buttons. */
+.screen .stats {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 92vw;
+  margin-top: 4px;
+  padding: 6px 8px 6px 12px;
+  border-radius: 10px;
+  background: #0006;
+  font: 11px/1.35 ui-monospace, Consolas, monospace;
+  text-align: left;
+}
+.screen .stats p { margin: 0; }
+.screen .stats .copy {
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 18px;
+  background: #fff3;
+  font-size: 13px;
+}
+
+/* Which build runs, to tell an old one from a new one on a phone. */
+.screen .build { position: absolute; left: 10px; bottom: 6px; margin: 0; font: 10px ui-monospace, monospace; opacity: 0.45; }

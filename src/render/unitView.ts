@@ -36,6 +36,9 @@ function ringMaterial(color: number, opacity: number): THREE.Material {
 }
 
 /** Draws one unit. Only reads the unit, never changes it. */
+/** Seconds to fade in a unit that comes out of hiding. */
+const FADE_IN = 0.2;
+
 export class UnitView {
   private readonly inst: CharacterInstance;
   private readonly animator: Animator;
@@ -45,6 +48,7 @@ export class UnitView {
   private readonly ring = new THREE.Group();
   /** Where the unit is on screen. The sim's position is up to one step ahead. Always the same object. */
   readonly pose: Pose;
+  private seen = true;
 
   /** @param own whether this is the player's unit */
   constructor(lib: AssetLibrary, readonly unit: Unit, teamColor: number, own: boolean) {
@@ -92,6 +96,13 @@ export class UnitView {
   update(dt: number, alpha: number, seen: boolean): void {
     const { unit } = this;
     const { asset, speed, scale } = unit.def;
+    // Out of hiding it appears where it is, instead of sliding there from where it was last seen.
+    if (seen && !this.seen) {
+      this.smooth.reset(unit);
+      this.look.uShow.value = 0;
+    }
+    this.seen = seen;
+    this.look.uShow.value = Math.min(1, this.look.uShow.value + dt / FADE_IN);
     this.smooth.at(alpha);
     const sunk = Math.max(0, unit.deadTime - (CORPSE_TIME - SINK_TIME)) / SINK_TIME;
     this.root.position.set(this.pose.x, -sunk * scale, this.pose.z);

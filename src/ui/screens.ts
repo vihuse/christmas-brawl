@@ -44,7 +44,7 @@ export class Screens {
       const mode = MODES[key];
       return `<button class="card mode"><b>${mode.name}</b><div class="dots">${dots(mode)}</div><p>${mode.about}</p></button>`;
     });
-    this.show(`<h1>Christmas Brawl</h1><div class="cards">${cards.join('')}</div>`);
+    this.show(`<h1>Christmas Brawl</h1><div class="cards">${cards.join('')}</div><p class="build">${__BUILD__}</p>`);
     this.onTap('.card', (i) => onPick(MODE_KEYS[i]));
   }
 
@@ -63,13 +63,24 @@ export class Screens {
     this.onTap('.back', onBack);
   }
 
-  /** @param title such as "Victory" */
-  result(title: string, detail: string, onRematch: () => void, onBack: () => void): void {
+  /**
+   * @param title such as "Victory"
+   * @param stats a few lines about the match, and what their Copy button copies
+   */
+  result(title: string, detail: string, onRematch: () => void, onBack: () => void, stats?: { lines: string[]; copy: () => Promise<boolean> }): void {
+    const lines = stats?.lines.length ? stats.lines : null;
     this.show(`<h1>${title}</h1><p class="detail">${detail}</p>
-      <div class="choices"><button class="main">Rematch</button><button class="back">Back</button></div>`);
+      <div class="choices"><button class="main">Rematch</button><button class="back">Back</button></div>
+      ${lines ? `<div class="stats"><p>${lines.map(escape).join('<br>')}</p><button class="copy">Copy</button></div>` : ''}`);
     this.el.classList.add('over-match');
     this.onTap('.main', onRematch);
     this.onTap('.back', onBack);
+    if (!stats || !lines) return;
+    this.onTap('.copy', async () => {
+      const button = this.el.querySelector<HTMLButtonElement>('.copy')!;
+      button.textContent = (await stats.copy()) ? 'Copied' : 'Could not copy';
+      setTimeout(() => (button.textContent = 'Copy'), 1500);
+    });
   }
 
   private show(html: string): void {
@@ -81,4 +92,8 @@ export class Screens {
   private onTap(selector: string, act: (index: number) => void): void {
     this.el.querySelectorAll(selector).forEach((b, i) => b.addEventListener('click', () => act(i)));
   }
+}
+
+function escape(text: string): string {
+  return text.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]!);
 }

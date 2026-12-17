@@ -15,6 +15,8 @@ import { Match } from './sim/match';
 import type { SimEvent } from './sim/world';
 import { DamageNumbers } from './ui/damageNumbers';
 import { Hud } from './ui/hud';
+import { MatchReport, type FrameWindow } from './ui/matchReport';
+import { copyText } from './ui/perf';
 import { Screens, type Portraits } from './ui/screens';
 import { SkillIcon } from './ui/skillIcon';
 
@@ -22,6 +24,15 @@ const KEYS =
   'Move: <b>WASD</b> | Aim: <b>mouse</b> | Attack: <b>left click</b> | Special: <b>E</b> or <b>right click</b> | Restart: <b>R</b> | Menu: <b>Esc</b>';
 /** The player's team against bots. The menu background also looks from here. */
 const TEAM = 1;
+/** Seconds at the start of a match without network numbers for the report. */
+const NET_SETTLES = 1;
+
+/** The URL options that make the line slow, such as "lag=100 jitter=40". */
+function lineOptions(): string {
+  const params = new URLSearchParams(location.search);
+  return ['lag', 'jitter', 'stall'].filter((name) => params.has(name)).map((name) => `${name}=${params.get(name)}`).join(' ');
+}
+
 /** Time to see the last unit fall before the result covers it. */
 const RESULT_DELAY = 1.3;
 const NO_UNITS: readonly ShownUnit[] = [];
@@ -46,6 +57,12 @@ export class Game {
   private phase: Phase = 'menu';
   private choice: { mode: ModeKey; champion: ChampionKey } = { mode: 'ffa', champion: 'archer' };
   private play: Play;
+  private readonly report = new MatchReport();
+  private playedFor = 0;
+  /** Called as a match begins. */
+  onBegin = () => {};
+  /** Copies the match report with these lines about the device. */
+  device: () => string[] = () => [];
   private readonly online: OnlineClient | null;
   private endedFor = 0;
   /** Seconds left of a hit stop. Only the picture waits: taps are kept for the next step. */
@@ -91,6 +108,18 @@ export class Game {
     return this.online?.stats ?? [];
   }
 
+  /** Every half second of frames, from the perf line. */
+  measured(window: FrameWindow): void {
+    if (this.phase !== 'playing') return;
+    this.playedFor += window.time / 1000;
+    // The clocks need a moment to agree with the server's.
+    // Once the match is decided, no more snapshots come.
+    const { world, me } = this.play;
+    const live = this.playedFor > NET_SETTLES && world.resultFor(me.team) === 'playing';
+    const net = live ? (this.online?.numbers ?? null) : null;
+    this.report.frameWindow(window, net);
+  }
+
   get camera(): THREE.PerspectiveCamera {
     return this.view.camera;
   }
@@ -123,6 +152,10 @@ export class Game {
     this.screens.hide();
     this.controls.play(play.me.def);
     this.setPhase('playing');
+    const { mode, champion } = this.choice;
+    this.report.begin(`${MODES[mode].name}, ${CHAMPIONS[champion].name}${this.online ? ', online' : ''}`, lineOptions());
+    this.playedFor = 0;
+    this.onBegin();
   }
 
   update(frameTime: number): void {
@@ -164,7 +197,9 @@ export class Game {
     const detail = teams > 2 ? `You finished ${PLACES[world.places.get(me.team)! - 1]} of ${teams}` : MODES[this.choice.mode].name;
     this.setPhase('result');
     this.controls.play(null);
-    this.screens.result(title, detail, () => this.rematch(), () => this.menu());
+    const { report } = this;
+    const stats = { lines: report.lines, copy: () => copyText(report.text(this.device())) };
+    this.screens.result(title, detail, () => this.rematch(), () => this.menu(), stats);
   }
 
   private pickChampion(mode: ModeKey): void {

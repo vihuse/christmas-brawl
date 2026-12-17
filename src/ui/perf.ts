@@ -1,8 +1,9 @@
 import type * as THREE from 'three';
 import { QUALITY_CHOICES, type QualitySetting } from '../render/quality';
 import { GpuTimer } from './gpuTimer';
-import './perf.css';
 import { storage } from './storage';
+import type { FrameWindow } from './matchReport';
+import './perf.css';
 
 /** Seconds between two updates of the numbers. */
 const WINDOW = 0.5;
@@ -13,7 +14,8 @@ const PAUSE = 500;
 
 /**
  * Frame rate in the corner, in every build. A tap opens the full numbers, the
- * quality setting and a button that copies everything, to send from a phone.
+ * quality setting and a button that copies everything, to send from a phone. The result
+ * screen shows the numbers of the whole match (`matchReport.ts`).
  */
 export class PerfOverlay {
   private readonly el = document.createElement('div');
@@ -35,13 +37,13 @@ export class PerfOverlay {
   private stats: [name: string, value: string][] = [];
   /** More numbers for the panel, such as those of the connection. */
   extra: () => [name: string, value: string][] = () => [];
+  /** Gets every half second of frames. */
+  measured: (window: FrameWindow) => void = () => {};
 
-  /** @param open starts with all numbers shown, whatever it was last time */
   constructor(
     overlay: HTMLElement,
     private readonly renderer: THREE.WebGLRenderer,
     private readonly quality: QualitySetting,
-    open: boolean,
   ) {
     this.gpu = new GpuTimer(renderer.getContext() as WebGL2RenderingContext);
     this.el.className = 'perf';
@@ -59,10 +61,8 @@ export class PerfOverlay {
     this.copyButton = find('.copy');
     overlay.append(this.el);
 
-    this.onTap(this.line, () => {
-      this.setOpen(!this.open);
-      storage.set('perf', this.open ? 'open' : 'closed');
-    });
+    // Closed at first and in every new match, so the numbers never cover play by themselves.
+    this.onTap(this.line, () => this.setOpen(!this.open));
     this.onTap(this.qualityButton, () => {
       const next = (QUALITY_CHOICES.indexOf(this.quality.choice) + 1) % QUALITY_CHOICES.length;
       this.quality.choose(QUALITY_CHOICES[next]);
@@ -71,7 +71,7 @@ export class PerfOverlay {
     });
     this.onTap(this.copyButton, () => void this.copy());
     this.showQuality();
-    this.setOpen(open || storage.get('perf') === 'open');
+    this.setOpen(false);
   }
 
   /** Call instead of the others while nothing is drawn. */
@@ -109,9 +109,10 @@ export class PerfOverlay {
     this.history.push(fps);
     if (this.history.length > HISTORY) this.history.shift();
     if (document.body.classList.contains('playing')) this.quality.measured(fps, time / 1000);
+    const { render } = this.renderer.info;
+    this.measured({ frames, time, slowest: this.slowest, script: this.script, draws: render.calls, tris: render.triangles });
     this.line.textContent = `${fps.toFixed(0)} fps · ${frameTime.toFixed(1)} ms`;
     if (this.open) {
-      const { render } = this.renderer.info;
       this.stats = [
         ['fps', fps.toFixed(0)],
         ['min 5 s', Math.min(...this.history).toFixed(0)],
@@ -136,6 +137,11 @@ export class PerfOverlay {
     this.history.length = 0;
   }
 
+  /** Only the fps line, so that the numbers do not cover the match. A tap opens them again. */
+  collapse(): void {
+    this.setOpen(false);
+  }
+
   private setOpen(open: boolean): void {
     this.open = open;
     this.panel.hidden = !open;
@@ -149,19 +155,24 @@ export class PerfOverlay {
   }
 
   private async copy(): Promise<void> {
+    const text = [...this.stats.map(([name, value]) => `${name}: ${value}`), ...this.device()].join('\n');
+    this.copyButton.textContent = (await copyText(text)) ? 'Copied' : 'Could not copy';
+    setTimeout(() => (this.copyButton.textContent = 'Copy stats'), 1500);
+  }
+
+  /** What the numbers depend on: the setting, the screen, the chip and the browser. */
+  device(): string[] {
     const canvas = this.renderer.domElement;
     const gl = this.renderer.getContext();
     const info = gl.getExtension('WEBGL_debug_renderer_info');
-    const text = [
-      ...this.stats.map(([name, value]) => `${name}: ${value}`),
-      `setting: ${this.quality.choice}`,
+    return [
+      `build: ${__BUILD__}`,
+      `quality: ${this.quality.choice} (${this.quality.level})`,
       `screen: ${window.innerWidth} x ${window.innerHeight} at x${window.devicePixelRatio.toFixed(2)}`,
       `canvas: ${canvas.width} x ${canvas.height}`,
       `chip: ${info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : 'unknown'}`,
       `browser: ${navigator.userAgent}`,
-    ].join('\n');
-    this.copyButton.textContent = (await copyText(text)) ? 'Copied' : 'Could not copy';
-    setTimeout(() => (this.copyButton.textContent = 'Copy stats'), 1500);
+    ];
   }
 
   private onTap(button: HTMLButtonElement, act: () => void): void {
@@ -173,7 +184,7 @@ export class PerfOverlay {
   }
 }
 
-async function copyText(text: string): Promise<boolean> {
+export async function copyText(text: string): Promise<boolean> {
   try {
     await navigator.clipboard.writeText(text);
     return true;

@@ -105,6 +105,15 @@ describe('online match', () => {
     }
   });
 
+  it('draws the others as late as before after the page stopped for a while', () => {
+    const rig = playOnline({ mode: 'duel', lag: { lag: 100 } }, busy);
+    rig.run(2);
+    const before = rig.match.totals.others;
+    rig.pause(4);
+    rig.run(0.5);
+    expect(rig.match.totals.others).toBeLessThan(before + 100);
+  });
+
   it('ends the match on the client as on the server', () => {
     const rig = playOnline({ mode: 'ffa', lag: { lag: 80 } }, busy);
     rig.run(0.5);

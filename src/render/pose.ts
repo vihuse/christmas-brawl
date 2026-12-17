@@ -24,6 +24,12 @@ export class SmoothPose {
     this.now = { x, z, facing };
   }
 
+  /** Stands still at this place, without drawing a way to it. */
+  reset({ x, z, facing }: Pose): void {
+    Object.assign(this.from, { x, z, facing });
+    Object.assign(this.to, { x, z, facing });
+  }
+
   /** Call after every sim step. */
   step({ x, z, facing }: Pose): void {
     const old = this.from;

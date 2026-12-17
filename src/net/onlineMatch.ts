@@ -71,6 +71,14 @@ export class OnlineMatch implements Play {
   /** How far my unit is drawn from where it should be. */
   private readonly fix = { x: 0, z: 0 };
   private fixes: { at: number; size: number }[] = [];
+  /**
+   * The newest step that came in this frame. After a pause all that came meanwhile arrives at
+   * once; only the newest of them says how late snapshots are.
+   */
+  private arrived: number | null = null;
+  /** All corrections of this match, and the biggest. */
+  private fixCount = 0;
+  private fixBiggest = 0;
   private pending: Snapshot['events'] = [];
   /** What my unit already did here, until the server says so too. */
   private expected: { type: OwnEvent; tick: number }[] = [];
@@ -108,8 +116,7 @@ export class OnlineMatch implements Play {
 
   receive(snapshot: Snapshot): void {
     if (snapshot.match !== this.start.match) return;
-    const { now } = this;
-    this.playback.sample(now, snapshot.tick);
+    this.arrived = Math.max(this.arrived ?? -Infinity, snapshot.tick);
     for (const [tick, next] of snapshot.got) {
       const at = this.sentAt.get(tick);
       if (at !== undefined) this.commands.sample(at, next);
@@ -129,6 +136,8 @@ export class OnlineMatch implements Play {
 
   advance(_dt: number, events: SimEvent[]): number {
     const { now } = this;
+    if (this.arrived !== null) this.playback.sample(now, this.arrived);
+    this.arrived = null;
     if (this.fresh) this.correct();
     const command = this.commands.at(now);
     const view = this.playback.at(now);
@@ -141,6 +150,11 @@ export class OnlineMatch implements Play {
   }
 
   /** For the perf panel. */
+  /** For the report of the whole match. */
+  get totals(): { others: number; fixes: number; biggest: number } {
+    return { others: (this.tick - this.view) * STEP * 1000, fixes: this.fixCount, biggest: this.fixBiggest };
+  }
+
   get stats(): [name: string, value: string][] {
     const recent = this.fixes.filter((f) => f.at > this.now - STATS_TIME);
     const ms = (steps: number) => `${(steps * STEP * 1000).toFixed(0)} ms`;
@@ -215,6 +229,8 @@ export class OnlineMatch implements Play {
     if (size > FIX_COUNTS) {
       this.fixes = this.fixes.filter((f) => f.at > this.now - STATS_TIME);
       this.fixes.push({ at: this.now, size });
+      this.fixCount++;
+      this.fixBiggest = Math.max(this.fixBiggest, size);
     }
     const jump = Math.hypot(off.x, off.z) > FIX_JUMP;
     fix.x = jump ? 0 : off.x;

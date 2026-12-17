@@ -57,17 +57,23 @@ export function hullOf(source: THREE.BufferGeometry): THREE.BufferGeometry {
  * @param width in the model's own units
  * @param uHidden 0 for the dark line, 1 for the pale one of a unit in a bush
  */
-export function outlineMaterial(width: number, uHidden = { value: 0 }): THREE.MeshBasicMaterial {
+/**
+ * GLSL that drops a share of the pixels in a fine even pattern: a fade that needs no
+ * transparency, so the material keeps its shader. Needs `uniform float uShow`, 1 = all shown.
+ */
+export const DITHER = 'if (uShow < 1.0 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) >= uShow) discard;';
+
+export function outlineMaterial(width: number, uHidden = { value: 0 }, uShow = { value: 1 }): THREE.MeshBasicMaterial {
   const material = new THREE.MeshBasicMaterial({ color: OUTLINE_COLOR, side: THREE.BackSide });
   const uWidth = { value: width };
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, { uHidden, uWidth });
+    Object.assign(shader.uniforms, { uHidden, uWidth, uShow });
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nuniform float uWidth;')
       .replace('#include <begin_vertex>', 'vec3 transformed = position + normal * uWidth;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uHidden;')
-      .replace('#include <opaque_fragment>', 'outgoingLight = mix(outgoingLight, vec3(0.42, 0.62, 0.34), uHidden);\n#include <opaque_fragment>');
+      .replace('#include <common>', '#include <common>\nuniform float uHidden;\nuniform float uShow;')
+      .replace('#include <opaque_fragment>', DITHER + '\noutgoingLight = mix(outgoingLight, vec3(0.42, 0.62, 0.34), uHidden);\n#include <opaque_fragment>');
   };
   return material;
 }

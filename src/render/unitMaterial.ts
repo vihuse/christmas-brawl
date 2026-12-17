@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { hullOf, OUTLINE_LAYER, outlineMaterial, TOON_STEPS } from './toon';
+import { DITHER, hullOf, OUTLINE_LAYER, outlineMaterial, TOON_STEPS } from './toon';
 
 /** In a bush a friend keeps this share of its colour... */
 const COLOR_LEFT = 0.7;
@@ -16,8 +16,10 @@ export interface UnitLook {
   uHidden: { value: number };
   /** 1 right after a hit, when the unit is all white. */
   uFlash: { value: number };
+  /** From 0 to 1 while the unit fades in, after it came out of hiding. */
+  uShow: { value: number };
 }
-export const plainLook = (): UnitLook => ({ uHidden: { value: 0 }, uFlash: { value: 0 } });
+export const plainLook = (): UnitLook => ({ uHidden: { value: 0 }, uFlash: { value: 0 }, uShow: { value: 1 } });
 
 /** Gives a character from the loader the cartoon look: flat light and an outline. */
 export function dressUnit(root: THREE.Object3D, look: UnitLook): void {
@@ -27,7 +29,7 @@ export function dressUnit(root: THREE.Object3D, look: UnitLook): void {
   });
   for (const body of bodies) {
     body.material = unitMaterial(body.material as THREE.MeshStandardMaterial, look);
-    const outline = new THREE.SkinnedMesh(hullOf(body.geometry), outlineMaterial(OUTLINE_WIDTH, look.uHidden));
+    const outline = new THREE.SkinnedMesh(hullOf(body.geometry), outlineMaterial(OUTLINE_WIDTH, look.uHidden, look.uShow));
     outline.bind(body.skeleton, body.bindMatrix);
     outline.boundingSphere = body.boundingSphere;
     outline.layers.set(OUTLINE_LAYER);
@@ -41,10 +43,11 @@ function unitMaterial(source: THREE.MeshStandardMaterial, look: UnitLook): THREE
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, look);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uHidden;\nuniform float uFlash;')
+      .replace('#include <common>', '#include <common>\nuniform float uHidden;\nuniform float uFlash;\nuniform float uShow;')
       .replace(
         '#include <opaque_fragment>',
-        `float grey = dot(outgoingLight, vec3(0.30, 0.59, 0.11));
+        `${DITHER}
+        float grey = dot(outgoingLight, vec3(0.30, 0.59, 0.11));
         float rim = pow(1.0 - abs(dot(normalize(normal), normalize(vViewPosition))), 4.0);
         outgoingLight = mix(outgoingLight, mix(vec3(grey), outgoingLight, ${COLOR_LEFT.toFixed(2)}), uHidden);
         outgoingLight = mix(outgoingLight, ${EDGE_COLOR}, uHidden * rim * ${EDGE_STRENGTH.toFixed(2)});
