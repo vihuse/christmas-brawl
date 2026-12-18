@@ -1,7 +1,8 @@
 // What client and server say to each other, as JSON. Nothing in src/net may touch three.js
 // or the DOM: the Room runs in a page (?net=local) and on a server.
-import { CHAMPIONS, type ChampionKey } from '../data/champions';
+import type { ChampionKey } from '../data/champions';
 import { isSetup, MOST_PLACES } from '../data/modes';
+import { isPick, type ChampionPick } from '../data/picks';
 import type { StatusKind } from '../data/types';
 import type { Vec2 } from '../sim/collision';
 import { clampLength } from '../sim/movement';
@@ -10,7 +11,7 @@ import type { SimEvent } from '../sim/world';
 import type { LobbyPlan } from './lobby';
 
 /** Goes up when an old page could not play with a new server. The page then has to reload. */
-export const PROTOCOL = 4;
+export const PROTOCOL = 5;
 
 /** The server sends a snapshot after every this many sim steps: 15 per second. */
 export const SNAPSHOT_EVERY = 2;
@@ -32,13 +33,14 @@ export type ClientMessage =
    * back with it is the same player. With a plan it makes the room; without, the room has to exist.
    * A guest, such as a fake player, is only host while nobody else is there.
    */
-  | { t: 'hello'; v: number; key: string; name: string; champion: ChampionKey; plan?: LobbyPlan; guest?: boolean }
-  | { t: 'name'; name: string }
+  | { t: 'hello'; v: number; key: string; name: string; champion: ChampionPick; plan?: LobbyPlan; guest?: boolean }
   /** The host decides about teams and bots, everyone about their champion and team. */
   | { t: 'plan'; plan: LobbyPlan }
   /** One bot more or fewer, or a whole team of them in teams of 2 or 3. The team after the last one is a new one. */
   | { t: 'bot'; team: Team; add: boolean }
-  | { t: 'pick'; champion: ChampionKey }
+  /** What the nth bot of a team plays, counted from 0. Only the host's counts. */
+  | { t: 'botPick'; team: Team; nth: number; champion: ChampionPick }
+  | { t: 'pick'; champion: ChampionPick }
   | { t: 'team'; team: Team }
   /** Once every person who is there is ready, the match starts after a countdown. */
   | { t: 'ready'; on: boolean }
@@ -80,7 +82,8 @@ export interface RoomMessage {
 export interface RoomPlayer {
   id: number;
   name: string;
-  champion: ChampionKey;
+  /** Null for someone in another team: nobody may pick against them before the match starts. */
+  champion: ChampionPick | null;
   team: Team;
   /** Their line is gone or silent. The place is kept for a minute. */
   away: boolean;
@@ -166,19 +169,18 @@ function direction(x: number, z: number): Vec2 | null {
 /** What a device keeps as its secret. */
 export const KEY = /^[a-z0-9]{16,40}$/;
 
-const isPlan = (v: unknown): v is LobbyPlan => {
+export const isPlan = (v: unknown): v is LobbyPlan => {
   const plan = v as LobbyPlan | null;
   return (
     typeof plan === 'object' && plan !== null && isSetup(plan) && Array.isArray(plan.bots) && plan.bots.length <= MOST_PLACES &&
-    plan.bots.every((n) => Number.isInteger(n) && n >= 0 && n <= MOST_PLACES)
+    plan.bots.every((picks: unknown) => Array.isArray(picks) && picks.length <= plan.teamSize && picks.every(isPick))
   );
 };
-const readPlan = ({ places, teamSize, bots }: LobbyPlan): LobbyPlan => ({ places, teamSize, bots: [...bots] });
+const readPlan = ({ places, teamSize, bots }: LobbyPlan): LobbyPlan => ({ places, teamSize, bots: bots.map((picks) => [...picks]) });
 const readName = (v: unknown): string | null => {
   const name = typeof v === 'string' ? v.trim() : '';
   return NAME.test(name) ? name : null;
 };
-const isChampion = (v: unknown): v is ChampionKey => typeof v === 'string' && Object.hasOwn(CHAMPIONS, v);
 
 const isNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 
@@ -195,21 +197,22 @@ export function readClientMessage(text: string): ClientMessage | null {
   if (m.t === 'leave' || m.t === 'return' || m.t === 'quit') return { t: m.t };
   if (m.t === 'ping' && isNumber(m.id)) return { t: 'ping', id: m.id };
   if (m.t === 'ready' && typeof m.on === 'boolean') return { t: 'ready', on: m.on };
-  const name = readName(m.name);
   if (m.t === 'hello') {
+    const name = readName(m.name);
     // A page from before this version sends less. It must hear that it is old.
     const { v, key, champion, plan, guest } = m;
     if (v !== PROTOCOL) return { t: 'hello', v: 0, key: '', name: '', champion: 'archer' };
-    if (!name || typeof key !== 'string' || !KEY.test(key) || !isChampion(champion)) return null;
+    if (!name || typeof key !== 'string' || !KEY.test(key) || !isPick(champion)) return null;
     if (plan !== undefined && !isPlan(plan)) return null;
     return { t: 'hello', v, key, name, champion, guest: guest === true, ...(plan === undefined ? {} : { plan: readPlan(plan) }) };
   }
-  if (m.t === 'name' && name) return { t: 'name', name };
   if (m.t === 'plan' && isPlan(m.plan)) return { t: 'plan', plan: readPlan(m.plan) };
-  if (m.t === 'pick' && isChampion(m.champion)) return { t: 'pick', champion: m.champion };
+  if (m.t === 'pick' && isPick(m.champion)) return { t: 'pick', champion: m.champion };
   if (Number.isInteger(m.team) && (m.team as number) >= 1 && (m.team as number) <= MOST_PLACES) {
     const team = m.team as Team;
     if (m.t === 'team') return { t: 'team', team };
+    const { nth, champion } = m;
+    if (m.t === 'botPick' && Number.isInteger(nth) && (nth as number) >= 0 && isPick(champion)) return { t: 'botPick', team, nth: nth as number, champion };
     if (m.t === 'bot' && typeof m.add === 'boolean') return { t: 'bot', team, add: m.add };
   }
   if (m.t === 'input' && isNumber(m.match) && Array.isArray(m.i) && m.i.length >= 1 && m.i.length <= MOST_INPUTS) {

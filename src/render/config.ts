@@ -7,6 +7,10 @@ export const CAMERA = {
   /** Distance to the point it looks at. Bigger is more zoomed out. */
   distance: 22.5,
   followRate: 7,
+  /** Seconds to get to another unit: to a team mate after a death, and back. */
+  changeTime: 0.3,
+  /** Seconds that the player sees their own body before that. */
+  stayAtBody: 0.8,
   /** Mouse only: how far the view shifts towards the cursor at most, in world units. */
   lookAhead: { x: 2.2, z: 1.8 },
   /** The view centre stays this far from the near and far arena edges, so little outside shows. */

@@ -57,7 +57,7 @@ export function championCard({ name, hp, speed, basic, skill }: UnitDef): Champi
       ['HP', String(hp)],
       ['Speed', decimal(speed)],
       ['Damage', `${basic.damage} per hit`],
-      ['Attack', attackRate(basic)],
+      ['Attack rate', attackRate(basic)],
       ['Range', decimal(basic.range)],
     ],
     special: skill ? specialText(skill) : null,

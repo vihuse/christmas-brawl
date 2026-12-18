@@ -36,6 +36,51 @@ describe('respawn', () => {
     expect(me.status.has('spawnShield')).toBe(true);
   });
 
+  it('marks the place 2 s before, for all to see, and the place does not move', () => {
+    const { world, run, kill, all } = pairs();
+    const [me, mate, , enemy] = all;
+    const walk = new Map([[mate.id, { ...IDLE, move: { x: 0, z: -1 } }]]);
+    kill(me);
+    expect(run(RESPAWN.delay - RESPAWN.telegraph - 0.1).some((e) => e.type === 'respawnSoon')).toBe(false);
+    const marks = run(0.2).filter((e) => e.type === 'respawnSoon');
+    expect(marks).toMatchObject([{ unit: me.id, team: 1 }]);
+    const { at } = marks[0];
+    expect(Math.hypot(at.x - mate.x, at.z - mate.z)).toBeCloseTo(RESPAWN.distance);
+    // The mate runs away, and an enemy stands on the mark.
+    Object.assign(enemy, at);
+    const events = run(RESPAWN.telegraph - 0.2, walk);
+    expect(Math.hypot(at.x - mate.x, at.z - mate.z)).toBeGreaterThan(RESPAWN.distance + 2);
+    expect(events.some((e) => e.type === 'respawnSoon' || e.type === 'respawn')).toBe(false);
+    for (let i = 0; i < 10 && !me.alive; i++) world.step(walk);
+    expect(me).toMatchObject({ ...at, hp: me.def.hp });
+  });
+
+  it('still brings the player back to the mark if that mate falls but another lives', () => {
+    const rows = ['XXXXXXXXX', 'X..222..X', 'X.......X', 'X.......X', 'X.......X', 'X..111..X', 'XXXXXXXXX'];
+    const world = new World(parseMap(rows.join('\n')), [1, 1, 1, 2].map((team) => ({ team, def: CHAMPIONS.archer })));
+    const [a, b] = [...world.units];
+    const events: SimEvent[] = [];
+    const run = (seconds: number) => {
+      for (let i = 0; i < Math.round(seconds / STEP); i++) events.push(...world.step(new Map()));
+    };
+    world.damage(a, 1e9);
+    run(RESPAWN.delay - 1);
+    world.damage(b, 1e9);
+    run(1.1);
+    const mark = events.find((e) => e.type === 'respawnSoon');
+    expect(a.alive).toBe(true);
+    expect(Math.hypot(a.x - mark!.at.x, a.z - mark!.at.z)).toBeLessThan(0.1);
+  });
+
+  it('brings nobody back to a mark when the whole team falls', () => {
+    const { world, run, kill, all } = pairs();
+    kill(all[0]);
+    run(RESPAWN.delay - 1);
+    kill(all[1]);
+    expect(run(15).some((e) => e.type === 'respawn')).toBe(false);
+    expect(world.resultFor(1)).toBe('lost');
+  });
+
   it('puts a team out when all of it is dead at the same time, and nobody comes back', () => {
     const { world, run, kill, all } = pairs();
     kill(all[0]);

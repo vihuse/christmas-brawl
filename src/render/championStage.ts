@@ -17,6 +17,8 @@ const AHEAD = 0.5;
 /** Seconds between two pictures. Enough for a slow turn, and half the work for a phone. */
 const FRAME = 1 / 30;
 const FOV = 26;
+/** Pictures of the faces, for places too small for a live model. */
+const FACE = { size: 96, fov: 11, height: 1.5, color: 0x6f64a8 };
 /** Narrower windows than this show more height instead of cutting off arms. */
 const NARROWEST = 1;
 
@@ -54,6 +56,32 @@ export class ChampionStage {
   /** Before the first picture, so that it does not stutter. */
   compile(): Promise<unknown> {
     return this.renderer.compileAsync(this.scene, this.camera);
+  }
+
+  /**
+   * Takes a picture of each face, as `--face-tank` and so on for the style sheets. Once, after
+   * loading. The caller sets the size of the renderer again afterwards.
+   */
+  takeFaces(style: CSSStyleDeclaration): void {
+    const { renderer, stand } = this;
+    const camera = new THREE.PerspectiveCamera(FACE.fov, 1, 0.1, 50);
+    camera.position.set(0.9, 2.1, 6.4);
+    camera.lookAt(0, FACE.height, 0);
+    camera.layers.enable(OUTLINE_LAYER);
+    renderer.setPixelRatio(1);
+    renderer.setSize(FACE.size, FACE.size, false);
+    renderer.setClearColor(FACE.color, 1);
+    stand.visible = false;
+    for (const [key, { root, mixer }] of this.actors) {
+      for (const actor of this.actors.values()) actor.root.visible = actor.root === root;
+      root.rotation.y = 0;
+      mixer.update(0.3);
+      renderer.render(this.scene, camera);
+      // Read at once: the browser clears the canvas after this frame.
+      style.setProperty(`--face-${key}`, `url(${renderer.domElement.toDataURL('image/png')})`);
+    }
+    stand.visible = true;
+    renderer.setClearColor(BACKGROUND, 1);
   }
 
   /** @param windows elements with `data-champion`, and the class `on` around the picked one */

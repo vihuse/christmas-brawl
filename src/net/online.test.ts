@@ -7,6 +7,7 @@ import { IDLE, type Intent } from '../sim/unit';
 import { STEP, World } from '../sim/world';
 import { SlowPipe } from './connection';
 import { InputQueue } from './inputQueue';
+import { randomBots } from './lobby';
 import { packIntent, readClientMessage, readIntent, type ServerMessage } from './messages';
 import { FFA, playOnline } from './testRig';
 
@@ -139,10 +140,10 @@ describe('online match', () => {
 });
 
 describe('respawn online', () => {
-  const PAIRS = { places: 4, teamSize: 2, bots: [1, 2] } as const;
+  const PAIRS = { places: 4, teamSize: 2 as const, bots: randomBots([1, 2]) };
   /** Only the given units can die, by hand. */
   const rigged = (victims: number[]) => {
-    const rig = playOnline({ plan: { ...PAIRS, bots: [...PAIRS.bots] }, lag: { lag: 100, jitter: 40 } }, () => ({}));
+    const rig = playOnline({ plan: PAIRS, lag: { lag: 100, jitter: 40 } }, () => ({}));
     rig.run(0.5);
     const { world } = rig.real;
     const { me } = rig.match;
@@ -171,6 +172,30 @@ describe('respawn online', () => {
     expect(rig.events.filter((e) => e.type === 'respawn')).toEqual([{ type: 'respawn', unit: me.id }]);
   });
 
+  it('shows everyone where the dead come back, enemies too, 2 s before and exactly there', () => {
+    for (const victim of [1, 2]) {
+      const { rig, world } = rigged([victim]);
+      rig.run(RESPAWN.delay - RESPAWN.telegraph - 0.2);
+      expect(rig.events.some((e) => e.type === 'respawnSoon')).toBe(false);
+      rig.run(0.6);
+      const marks = rig.events.filter((e) => e.type === 'respawnSoon');
+      expect(marks).toMatchObject([{ unit: victim, team: victim === 1 ? 1 : 2 }]);
+      const back: unknown[] = [];
+      const step = rig.real.step.bind(rig.real);
+      rig.real.step = (intents) => {
+        const events = step(intents);
+        const unit = world.units.find((u) => u.id === victim);
+        if (events.some((e) => e.type === 'respawn')) back.push({ x: unit!.x, z: unit!.z });
+        return events;
+      };
+      rig.run(2.2);
+      expect(back).toHaveLength(1);
+      const { x, z } = marks[0].at;
+      const there = back[0] as { x: number; z: number };
+      expect(Math.hypot(there.x - x, there.z - z)).toBeLessThan(0.02);
+    }
+  });
+
   it('brings the others back, once each', () => {
     const { rig } = rigged([1, 2]);
     rig.run(3);
@@ -190,15 +215,16 @@ describe('messages from a client', () => {
       'nonsense',
       '{"t":"plan","plan":{"places":5,"teamSize":2,"bots":[]}}',
       '{"t":"plan","plan":{"places":4,"teamSize":1,"bots":[0,99]}}',
-      '{"t":"hello","v":4,"key":"short","name":"Ana","champion":"tank"}',
-      '{"t":"hello","v":4,"key":"0123456789abcdef","name":"<b>loud</b>","champion":"tank"}',
+      '{"t":"hello","v":5,"key":"short","name":"Ana","champion":"tank"}',
+      '{"t":"hello","v":5,"key":"0123456789abcdef","name":"<b>loud</b>","champion":"tank"}',
       '{"t":"pick","champion":"__proto__"}',
+      '{"t":"botPick","team":2,"nth":-1,"champion":"tank"}',
+      '{"t":"botPick","team":2,"nth":0,"champion":"elf"}',
+      '{"t":"plan","plan":{"places":4,"teamSize":2,"bots":[["elf"],[]]}}',
       '{"t":"team","team":9}',
       '{"t":"bot","team":2}',
       '{"t":"bot","team":0,"add":true}',
       '{"t":"ready"}',
-      '{"t":"name","name":"<b>loud</b>"}',
-      '{"t":"name","name":"a very long name indeed"}',
       input([1, 'fast', 0, null, null, 0, 0]),
       input([1.5, 0, 0, null, null, 0, 0]),
       input([1, 0, 0, null, null, 0]),

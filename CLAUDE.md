@@ -18,8 +18,9 @@
   `wss://christmas-brawl.christmas-brawl.workers.dev` (the user keeps that subdomain). The first real
   test with a friend, PC against PC, was smooth. **M7.3 done**: one lobby for 2 to 8 players instead of
   fixed modes, rejoining, reconnecting, last matches. **M7.4 done**: home screen, ready check, team
-  respawn, spawn shield. **M7.5 built**: live champions on the home screen, whole teams, no ghost rooms.
-  **Now: the user tests it**, from https://main--capable-cocada.netlify.app/.
+  respawn, spawn shield. **M7.5**: live champions on the home screen, whole teams, no
+  ghost rooms; good on the PC, its tests on phone and iPad and of ghost matches are still to come. **M7.6 built**: avatars,
+  hidden picks, random, respawn mark. **Now: the user tests both**, from https://main--capable-cocada.netlify.app/.
 - **Next: the online players list, then M8 to M10** in [docs/roadmap.md](docs/roadmap.md), after the user's OK.
 - **Direction:** not a Brawl Stars clone. New modes and champions come from the user's own ideas: ask before adding any.
   Later, lobby switches (giant heads, ice floor). Unused assets for champions are listed in the roadmap.
@@ -56,6 +57,9 @@ either: [docs/roadmap.md](docs/roadmap.md).
     room and the game against bots share it. In a free-for-all a place may be empty; it is left out of the match, and
     from the third on it disappears. Teams of 2 and 3 are always full and equal: bots fill them, and the host
     adds and removes whole teams, never one with people and never the second last.
+  - `LobbyPlan.bots` has the pick of every bot, per team. A pick (`src/data/picks.ts`) is a champion or 'random', which
+    `Match` resolves from its seed. `tell()` sends each player the picks of their own team; those of people in other
+    teams are null until `start`. Keep it so in every new message: nobody may pick against them.
   - A player is the secret key of their device (`src/ui/deviceKey.ts`, one per open tab). The same key gets
     the same place back: 60 s in the room, the whole match in a match. A bot plays the unit of who leaves
     or is silent for 3 s. Never send a key to other players.
@@ -136,7 +140,9 @@ either: [docs/roadmap.md](docs/roadmap.md).
 - The champions in the menus are live models (`src/render/championStage.ts`). The game's renderer draws them into the
   empty `data-champion` elements of the screen, on the canvas behind it. So menus have no background of their
   own, and nothing around such a window may have one. The arena is not drawn meanwhile.
-- Name and champion are changed in place, at home and in the lobby. There are no pages for them.
+- The name is changed at home only. In the lobby a tap on the own face, or as host on that of a bot, opens the champion
+  grid. Faces are pictures that `ChampionStage.takeFaces` takes once, as `--face-tank` and so on in the styles.
+- Listen to keys with `onGameKey` (`src/input/gameKeys.ts`) only: it leaves them to text fields. A test checks it.
 - `src/ui/mobileShell.ts` asks for fullscreen on a phone held sideways, and the match waits.
   `public/manifest.webmanifest` does the same for "Add to Home screen" (needs https).
 - iPhone Safari has no fullscreen for pages: the prompt there says Share, then Add to Home Screen,
@@ -147,6 +153,7 @@ either: [docs/roadmap.md](docs/roadmap.md).
 ### Camera and performance
 - On touch the player stays at or above the centre of the screen and away from the side edges
   (`CAMERA.touch`), because thumbs cover the lower corners.
+- After a death the camera stays 0.8 s at the body, then moves to a living mate in 0.3 s (`changeTime`), and back as fast.
 - All camera, shake and quality values are in `src/render/config.ts`.
 - While aiming, the camera shifts so the whole range plus one tile is on screen (0.25 s in and
   out). The maths is in `src/render/framing.ts`. Every range in `champions.ts` must fit on a
@@ -199,6 +206,8 @@ either: [docs/roadmap.md](docs/roadmap.md).
 - The last team standing wins. In teams the dead come back after `RESPAWN.delay` (10 s) beside a living mate
   (`World.bringBack`), so a team is out when all are dead at once. `world.units` loses a unit when its body is
   gone and gets the same object back. Views stay hidden meanwhile. Values in `rules.ts`.
+- `RESPAWN.telegraph` (2 s) before it the place is chosen and fixed, and a `respawnSoon` event tells everyone, enemies too.
+  `src/render/spawnMarks.ts` draws the circle.
 - `spawnShield` is a status of 3 s at the start and after a respawn: no damage, no harmful status. `Unit.step` ends it when an
   attack or the special starts. `Match` gives it, not `World`, so most tests are without it.
   `World.places` has the order.
@@ -357,7 +366,8 @@ ui/ (HTML/CSS overlay) · assets/ · data/ · debug/
 - M7.2 Cloudflare server and rooms — DONE
 - M7.3 lobby for 2 to 8, rejoining, reconnecting, last matches — DONE
 - M7.4 home screen, ready check, team respawn, spawn shield — DONE
-- M7.5 live champions, whole teams, stale matches and rooms — BUILT, waiting for the user's test
+- M7.5 live champions, whole teams, stale matches and rooms — BUILT, tested on the PC only
+- M7.6 avatars, hidden picks, random, respawn mark — BUILT, waiting for the user's test
 - M8 Showdown loop, M9 new champions, M10 map editor: see docs/roadmap.md
 ## Working rules
 - Keep it simple and readable. No new libraries without asking.

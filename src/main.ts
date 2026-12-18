@@ -135,6 +135,8 @@ async function start() {
 
   // Compile every shader now, also of hidden objects, so first uses do not stutter.
   await Promise.all([renderer.compileAsync(scene, view.camera), stage?.compile()]);
+  stage?.takeFaces(document.documentElement.style);
+  applyQuality();
 
   const timer = new THREE.Timer();
   renderer.setAnimationLoop((t) => {

@@ -1,6 +1,7 @@
 // One match: who plays in which team, with bots in the places nobody took.
 import { CHAMPIONS, type ChampionKey } from '../data/champions';
 import type { TeamList } from '../data/modes';
+import { CHAMPION_KEYS, type ChampionPick } from '../data/picks';
 import { Bot } from './bot';
 import type { ArenaMap } from './map';
 import { seededRandom } from './random';
@@ -10,7 +11,7 @@ import { World, type SimEvent } from './world';
 /** A person in the match. Teams count from 1. */
 export interface Person {
   team: Team;
-  champion: ChampionKey;
+  champion: ChampionPick;
 }
 
 export class Match {
@@ -20,20 +21,24 @@ export class Match {
   private readonly bots = new Map<number, Bot>();
 
   /** The same seed and the same Intents always give the same match. */
-  constructor(map: ArenaMap, { teams }: TeamList, people: readonly Person[], private readonly seed: number) {
+  constructor(map: ArenaMap, { teams, bots }: TeamList, people: readonly Person[], private readonly seed: number) {
     const random = seededRandom(seed);
-    const keys = Object.keys(CHAMPIONS) as ChampionKey[];
     const waiting = [...people];
     const slots = teams.flatMap((size, i) => {
       const team = i + 1;
-      const taken: ChampionKey[] = [];
-      return Array.from({ length: size }, () => {
+      const picks = [...(bots?.[i] ?? [])];
+      const places = Array.from({ length: size }, () => {
         const found = waiting.findIndex((p) => p.team === team);
         const person = found < 0 ? undefined : waiting.splice(found, 1)[0];
-        // Bots take a champion their team does not have yet.
-        const free = keys.filter((k) => !taken.includes(k));
-        const options = free.length ? free : keys;
-        const champion = person?.champion ?? options[Math.floor(random() * options.length)];
+        return { person, pick: person ? person.champion : (picks.shift() ?? 'random') };
+      });
+      const taken = places.map((p) => p.pick).filter((pick) => pick !== 'random');
+      return places.map(({ person, pick }) => {
+        if (pick !== 'random') return { team, champion: pick, person };
+        // A surprise for a person is any champion. Bots take one that their team does not have yet.
+        const free = person ? [] : CHAMPION_KEYS.filter((k) => !taken.includes(k));
+        const options = free.length ? free : CHAMPION_KEYS;
+        const champion: ChampionKey = options[Math.floor(random() * options.length)];
         taken.push(champion);
         return { team, champion, person };
       });

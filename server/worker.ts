@@ -3,6 +3,7 @@
 // and timers.
 import { DurableObject } from 'cloudflare:workers';
 import { arena01 } from '../src/data/maps/arena01';
+import { PROTOCOL } from '../src/net/messages';
 import { Room, type Line, type SavedRoom, type Seat } from '../src/net/room';
 import { parseMap } from '../src/sim/map';
 import { STEP } from '../src/sim/world';
@@ -40,7 +41,12 @@ export class GameRoom extends DurableObject<Env> {
     // Keep-alives from the phones are answered without waking the room.
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
     void ctx.blockConcurrencyWhile(async () => {
-      const saved = await ctx.storage.get<string>('room');
+      let saved = await ctx.storage.get<string>('room');
+      // Written by another version of the server: its players have to reload their page anyway.
+      if (saved && (JSON.parse(saved) as Partial<SavedRoom>).v !== PROTOCOL) {
+        await ctx.storage.deleteAll();
+        saved = undefined;
+      }
       this.alarmAt = await ctx.storage.getAlarm();
       const open = ctx.getWebSockets().flatMap((ws) => {
         const player = (ws.deserializeAttachment() as { player?: unknown } | null)?.player;

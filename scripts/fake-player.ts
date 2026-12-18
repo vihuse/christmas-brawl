@@ -1,7 +1,7 @@
 // A fake player for testing rooms alone: it joins a room over the real server, like a phone,
 // and plays with the bot of the game. It sees only what the server sends its team.
 // Run with `npm run fake-player CODE`; see `usage` below for the options.
-import { CHAMPIONS, type ChampionKey } from '../src/data/champions';
+import { CHAMPION_KEYS, isPick, type ChampionPick } from '../src/data/picks';
 import { arena01 } from '../src/data/maps/arena01';
 import { OnlineClient } from '../src/net/client';
 import type { Goodbye } from '../src/net/messages';
@@ -20,16 +20,17 @@ const FPS = 60;
 const RESULT_WAIT = 3;
 const CODE = /^[A-Z]{4}$/;
 
-const usage = `npm run fake-player CODE [count=1..7] [champion=archer|tank] [name=Elf] [server=ws://localhost:8787]
+const usage = `npm run fake-player CODE [count=1..7] [champion=archer|tank|random] [name=Elf] [server=ws://localhost:8787]
 
 Joins room CODE as players that the bot of the game moves. Create the room on the phone
 first: the phone is then the host. They are always ready, and take the places that are
-empty or have a bot, and a champion their team does not have yet. Ctrl+C stops them.`;
+empty or have a bot, and a champion their team does not have yet, or a random one when they play
+alone. Ctrl+C stops them.`;
 
 interface Options {
   code: string;
   /** Without one they pick what is missing. */
-  champion: ChampionKey | null;
+  champion: ChampionPick | null;
   name: string;
   count: number;
   server: string;
@@ -40,7 +41,7 @@ function options(args: string[]): Options {
   for (const arg of args) {
     const [key, value] = arg.includes('=') ? arg.split('=', 2) : ['code', arg];
     if (key === 'code' && CODE.test(value.toUpperCase())) found.code = value.toUpperCase();
-    else if (key === 'champion' && value in CHAMPIONS) found.champion = value as ChampionKey;
+    else if (key === 'champion' && isPick(value)) found.champion = value;
     else if (key === 'name' && /^[A-Za-z0-9 _-]{1,9}$/.test(value)) found.name = value;
     else if (key === 'count' && /^[1-7]$/.test(value)) found.count = Number(value);
     else if (key === 'server' && /^wss?:\/\//.test(value)) found.server = value.replace(/\/$/, '');
@@ -71,7 +72,7 @@ class FakePlayer {
   private match: OnlineMatch | null = null;
   private doneAt = -1;
   private tries = 0;
-  private champion: ChampionKey;
+  private champion: ChampionPick;
   private picked: boolean;
   /** The same for as long as it runs, so it gets its place back after a lost line. */
   private readonly key = crypto.randomUUID().replaceAll('-', '');
@@ -83,7 +84,7 @@ class FakePlayer {
   private last = performance.now() / 1000;
 
   constructor(private readonly options: Options, private readonly name: string, private readonly seed: number) {
-    this.champion = options.champion ?? 'archer';
+    this.champion = options.champion ?? 'random';
     this.picked = options.champion !== null;
     this.connect();
   }
@@ -117,12 +118,11 @@ class FakePlayer {
       if (this.tries > 0) this.log(`back in room ${code}`);
       this.tries = 0;
       const me = room.players.find((p) => p.id === room.you);
-      // The champion that the fewest have: first in its team, then in the room.
+      // A champion that its team lacks, bots too. Nobody knows what the other teams picked.
       if (me && !this.picked) {
-        const others = room.players.filter((p) => p !== me);
-        const count = (key: ChampionKey) =>
-          others.reduce((sum, p) => sum + (p.champion === key ? (p.team === me.team ? 10 : 1) : 0), 0);
-        this.champion = (Object.keys(CHAMPIONS) as ChampionKey[]).sort((a, b) => count(a) - count(b))[0];
+        const team = room.players.filter((p) => p !== me && p.team === me.team).map((p) => p.champion);
+        const taken = [...team, ...(room.plan.bots[me.team - 1] ?? [])];
+        this.champion = (taken.length && CHAMPION_KEYS.find((key) => !taken.includes(key))) || 'random';
         this.picked = true;
         client.pick(this.champion);
       }
@@ -136,7 +136,7 @@ class FakePlayer {
       // Always wants the next match, as soon as it is out of the last one.
       if (me && !me.ready && !this.match) client.setReady(true);
       const line =
-        `room ${code}: ${room.plan.places} places, ${room.players.map((p) => `${p.name} (${p.champion}, team ${p.team})`).join(', ')}` +
+        `room ${code}: ${room.plan.places} places, ${room.players.map((p) => `${p.name} (${p.champion ?? 'hidden'}, team ${p.team})`).join(', ')}` +
         (me && !room.players.some((p) => p !== me && !p.ready) ? '' : '. Waiting for the others.');
       if (line !== this.said) this.log(line);
       this.said = line;

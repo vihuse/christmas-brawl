@@ -461,7 +461,7 @@ export class OnlineMatch implements Play {
         this.join(unit);
         this.place(unit);
       }
-      if (!unit.unseen || e.type === 'death' || e.type === 'respawn') events.push(e);
+      if (!unit.unseen || e.type === 'death' || e.type === 'respawn' || e.type === 'respawnSoon') events.push(e);
       return false;
     });
   }

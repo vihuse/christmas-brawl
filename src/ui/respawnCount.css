@@ -1,0 +1,17 @@
+/* Low in the middle: on touch the team mate that the camera follows is never below the centre, and the sticks are gone. */
+.respawn-count {
+  position: absolute;
+  left: 50%;
+  bottom: calc(3vh + env(safe-area-inset-bottom));
+  translate: -50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  color: #fff;
+  font-size: clamp(16px, 5vh, 28px);
+  font-weight: 700;
+  text-shadow: 0 2px 0 #241f38, 0 0 10px #241f38, 0 0 4px #241f38;
+}
+.respawn-count[hidden] { display: none; }
+.respawn-count b { font-size: clamp(72px, 24vh, 170px); line-height: 1; color: #ffd23f; font-variant-numeric: tabular-nums; }
+.respawn-count small { font-size: 0.75em; }

@@ -49,15 +49,36 @@
 .screen .champion.on { border-color: #ffd23f; color: #ffd23f; }
 .screen .champion i { display: block; width: clamp(96px, 34vh, 190px); height: clamp(110px, 40vh, 220px); }
 .screen .champion b { font-size: clamp(15px, 5vh, 22px); line-height: 1.1; }
+.screen .surprise { display: flex !important; align-items: center; justify-content: center; font-size: clamp(60px, 22vh, 120px); font-style: normal; font-weight: 800; color: #ffd23f; }
+/* A face in a circle: in the lobby, where a live model does not fit. */
+.screen .face {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: clamp(26px, 8.6vh, 44px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #6f64a8 center / cover;
+  font-size: clamp(16px, 5.5vh, 26px);
+  font-style: normal;
+  font-weight: 800;
+}
+.screen .face.random { color: #ffd23f; }
+.screen .face.hidden-pick { background: #241f38; color: #a9a1cc; }
 
 /* Home: the champions on the left, the ways into a game on the right. */
 .screen .home { display: flex; align-items: center; justify-content: center; gap: clamp(20px, 5vw, 60px); width: 100%; }
-.screen .choose { display: flex; flex-direction: column; align-items: center; gap: clamp(8px, 3vh, 18px); width: min(440px, 46vw); }
-.screen .numbers { display: flex; flex-direction: column; gap: 4px; }
-/* As high as two lines of special, so that nothing jumps between champions. */
-.screen .numbers p { min-height: 2.6em; font-size: clamp(13px, 3.8vh, 17px); }
-.screen .numbers span { display: inline-block; margin: 0 7px; opacity: 0.85; }
-.screen .numbers em { color: #ffd23f; font-style: normal; font-weight: 700; }
+.screen .choose { display: flex; flex-direction: column; align-items: center; gap: clamp(8px, 3vh, 18px); width: min(460px, 50vw); }
+.screen .home .champion i { width: clamp(80px, 27vh, 170px); height: clamp(90px, 31vh, 200px); }
+.screen .numbers { width: 100%; max-width: 400px; border-collapse: collapse; font-size: clamp(12.5px, 3.7vh, 17px); line-height: 1.2; text-align: left; }
+.screen .numbers :is(th, td) { padding: clamp(1px, 0.5vh, 5px) 8px; border-bottom: 1px solid #ffffff26; vertical-align: top; }
+.screen .numbers tr:last-child > * { border-bottom: 0; }
+.screen .numbers th { width: 1%; white-space: nowrap; font-weight: 400; opacity: 0.75; }
+.screen .numbers td { font-weight: 700; font-variant-numeric: tabular-nums; }
+/* Two lines for the special, so that nothing jumps between champions. */
+.screen .numbers tr:last-child td { height: 2.4em; }
+.screen .numbers tr:last-child th { color: #ffd23f; opacity: 1; }
 .screen .home-side { display: flex; flex-direction: column; align-items: stretch; gap: clamp(6px, 2.2vh, 14px); width: min(340px, 42vw); }
 .screen .home-side h1 { font-size: clamp(26px, 8.5vh, 48px); white-space: nowrap; }
 .screen .home-side .main, .screen .home-side .back { min-height: clamp(44px, 14vh, 64px); }
@@ -173,21 +194,25 @@
 .screen .slot {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 8px;
-  min-height: clamp(28px, 9vh, 40px);
-  padding: 0 8px;
+  min-height: clamp(34px, 11vh, 52px);
+  padding: 0 6px 0 4px;
   border-radius: 8px;
   box-sizing: border-box;
   background: none;
   font-size: clamp(13px, 4vh, 16px);
   text-align: left;
 }
-.screen .size1 .slot { min-height: clamp(34px, 11vh, 48px); }
-.screen .slot span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.screen .slot small { flex: none; opacity: 0.7; }
+.screen .size1 .slot { min-height: clamp(40px, 13vh, 60px); }
+.screen .slot span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.15; }
+.screen .slot small { display: block; overflow: hidden; text-overflow: ellipsis; font-size: 0.8em; font-weight: 400; opacity: 0.75; }
+.screen .slot em { font-style: normal; font-size: 0.8em; }
+.screen :is(.choose-mine, .choose-bot) { display: flex; flex: 1; align-items: center; gap: 8px; min-width: 0; align-self: stretch; padding: 0; background: none; text-align: left; }
+/* Says that a tap changes it. */
+.screen :is(.choose-mine, .choose-bot) .face { box-shadow: 0 0 0 2px #fff9; }
+.screen .choose-mine .face { box-shadow: 0 0 0 2px #ffd23f; }
 .screen .slot.me { font-weight: 700; background: #ffffff1c; }
-.screen .slot.bot { opacity: 0.75; }
+.screen .slot.bot { opacity: 0.85; }
 .screen .slot.free, .screen .slot.away { opacity: 0.5; }
 .screen button.free { border: 2px dashed #fff8; opacity: 0.85; }
 .screen button.slot.free { justify-content: center; font-size: 22px; line-height: 1; }
@@ -202,10 +227,6 @@
 .screen .ready.on { background: #7be08a; }
 .screen .lobby-row .hint { max-width: 15em; text-align: left; font-size: 14px; opacity: 0.85; }
 .screen .main:disabled { opacity: 0.4; cursor: default; }
-.screen .lobby-row .champion { padding: 2px 2px 3px; border-radius: 12px; }
-.screen .lobby-row .champion i { width: clamp(50px, 15vh, 84px); height: clamp(50px, 15vh, 84px); }
-.screen .lobby-row .champion b { font-size: 12px; }
-.screen .slot .name { width: 100%; min-height: 0; height: 28px; padding: 0 6px; box-sizing: border-box; font-size: 16px; }
 
 /* The last matches: the only screen that scrolls. */
 .screen .match-list {

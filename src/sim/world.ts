@@ -45,6 +45,8 @@ export type SimEvent =
   | { type: 'hit'; unit: number; amount: number }
   /** `by` is the unit that gets the credit, if a unit did it. */
   | { type: 'death'; unit: number; by?: number }
+  /** In `RESPAWN.telegraph` seconds a unit comes back here. Everyone may know, enemies too. */
+  | { type: 'respawnSoon'; unit: number; team: Team; at: Vec2 }
   /** Back beside a team mate. */
   | { type: 'respawn'; unit: number }
   /** A shot touched a unit. A hit follows. `shot` is the id of the projectile and `by` its shooter. */
@@ -65,6 +67,8 @@ export class World implements SkillApi {
   units: Unit[];
   /** The dead without a body. They may come back. */
   private readonly fallen: Unit[] = [];
+  /** Where those who are about to come back will stand, by unit id. */
+  private readonly spots = new Map<number, Vec2 & { facing: number }>();
   /** Final place of each team that is out or has won. Several firsts are a draw. */
   readonly places = new Map<Team, number>();
   private time = 0;
@@ -180,12 +184,12 @@ export class World implements SkillApi {
     if (alive.size === 1) for (const team of alive) this.places.set(team, 1);
   }
 
-  /** The dead whose time has come return, if their team still lives. */
+  /** The dead whose time has come return, if their team still lives. Their place is fixed and known a moment before. */
   private bringBack(dt: number): void {
     for (let i = this.fallen.length - 1; i >= 0; i--) {
       const unit = this.fallen[i];
       unit.deadTime += dt;
-      if (unit.deadTime < RESPAWN.delay) continue;
+      if (unit.deadTime < RESPAWN.delay - RESPAWN.telegraph) continue;
       let mate: Unit | null = null;
       let best = Infinity;
       for (const u of this.units) {
@@ -196,9 +200,20 @@ export class World implements SkillApi {
         mate = u;
       }
       if (!mate) continue;
+      let spot = this.spots.get(unit.id);
+      if (!spot) {
+        const { x, z } = this.spotBeside(mate, unit.def.radius);
+        this.spots.set(unit.id, (spot = { x, z, facing: mate.facing }));
+        this.events.push({ type: 'respawnSoon', unit: unit.id, team: unit.team, at: { x, z } });
+      }
+      if (unit.deadTime < RESPAWN.delay) continue;
       this.fallen.splice(i, 1);
-      unit.respawn(this.spotBeside(mate, unit.def.radius), mate.facing);
+      this.spots.delete(unit.id);
+      // Whoever stands there is pushed aside by the next step.
+      unit.respawn(spot, spot.facing);
       unit.protect();
+      // Everyone saw the mark, so a bush there hides nothing for a moment.
+      unit.reveal();
       unit.bush = bushAt(this.map, unit);
       this.units.push(unit);
       this.events.push({ type: 'respawn', unit: unit.id });
@@ -210,7 +225,7 @@ export class World implements SkillApi {
     for (const turn of [4, 3, 5, 2, 6, 1, 7, 0]) {
       const a = mate.facing + (turn * Math.PI) / 4;
       const spot = { x: mate.x + Math.sin(a) * RESPAWN.distance, z: mate.z + Math.cos(a) * RESPAWN.distance };
-      const free = this.units.every((u) => u === mate || !u.alive || Math.hypot(u.x - spot.x, u.z - spot.z) > u.def.radius + radius);
+      const free = [...this.spots.values()].every((s) => Math.hypot(s.x - spot.x, s.z - spot.z) > 2 * radius) && this.units.every((u) => u === mate || !u.alive || Math.hypot(u.x - spot.x, u.z - spot.z) > u.def.radius + radius);
       if (free && this.paths.clear(mate, spot, radius)) return spot;
     }
     // Squeezed in: running pushes them apart.

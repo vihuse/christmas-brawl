@@ -3,16 +3,18 @@ import type { AssetLibrary } from './assets/loader';
 import { CHAMPIONS, type ChampionKey } from './data/champions';
 import { arena01 } from './data/maps/arena01';
 import { fullTeams, matchName, type Setup } from './data/modes';
+import { isPick, type ChampionPick } from './data/picks';
 import { RESPAWN } from './data/rules';
 import { Controls } from './input/controls';
+import { onGameKey } from './input/gameKeys';
 import type { ScreenPoint } from './render/camera';
 import { rangeProblems } from './render/framing';
 import { MatchView, type ShownUnit } from './render/matchView';
 import { OnlineClient } from './net/client';
 import type { Connection } from './net/connection';
 import { ActivityWatch, IDLE_LIMIT } from './net/idle';
-import { FIRST_PLAN, Lobby, type LobbyPlan } from './net/lobby';
-import type { Goodbye, RoomPlayer } from './net/messages';
+import { FIRST_PLAN, Lobby, randomBots, type LobbyPlan } from './net/lobby';
+import { isPlan, type Goodbye, type RoomPlayer } from './net/messages';
 import type { OnlineMatch } from './net/onlineMatch';
 import { SocketConnection } from './net/socket';
 import { OfflinePlay, type Play, type PlayHooks } from './play';
@@ -25,6 +27,7 @@ import { DamageNumbers } from './ui/damageNumbers';
 import { Hud } from './ui/hud';
 import { MatchReport, type FrameWindow } from './ui/matchReport';
 import { copyText } from './ui/perf';
+import { RespawnCount } from './ui/respawnCount';
 import { canShare, Screens, type LobbyActions, type LobbyView, type ReadyButton } from './ui/screens';
 import { storage } from './ui/storage';
 import { SkillIcon } from './ui/skillIcon';
@@ -41,9 +44,9 @@ function lineOptions(): string {
 }
 
 /** The champion picked last time, if any. */
-function pickedChampion(): ChampionKey | undefined {
-  const key = storage.get('champion');
-  return key && Object.hasOwn(CHAMPIONS, key) ? (key as ChampionKey) : undefined;
+function pickedChampion(): ChampionPick | undefined {
+  const pick = storage.get('champion');
+  return isPick(pick) ? pick : undefined;
 }
 
 const NOBODY_PLAYED = 'The match ended, because nobody played for a minute.';
@@ -89,11 +92,12 @@ function serverDay(): string {
 /** The game the player set up last time. */
 function savedPlan(): LobbyPlan {
   try {
-    const plan = JSON.parse(storage.get('plan') ?? 'null') as LobbyPlan | null;
+    const plan: unknown = JSON.parse(storage.get('plan') ?? 'null');
     const lobby = new Lobby();
-    if (plan && Array.isArray(plan.bots) && lobby.change(plan)) return lobby.plan;
+    // One of another version may not fit.
+    if (isPlan(plan) && lobby.change(plan)) return lobby.plan;
   } catch {
-    // Written by another version.
+    // Not JSON.
   }
   return FIRST_PLAN;
 }
@@ -135,6 +139,7 @@ export class Game {
   private readonly hud: Hud;
   private readonly numbers: DamageNumbers;
   private readonly skillIcon: SkillIcon;
+  private readonly respawnCount: RespawnCount;
   private readonly screens: Screens;
   private phase: Phase = 'menu';
   /** The last setup of this player without friends: where a new room starts from, and the game if the server is away. */
@@ -143,7 +148,7 @@ export class Game {
   private out = false;
   /** What the ready button said last. */
   private counted = '';
-  private champion: ChampionKey = pickedChampion() ?? 'archer';
+  private champion: ChampionPick = pickedChampion() ?? 'archer';
   private play: Play;
   private readonly report = new MatchReport();
   /** Sizes of the teams of this match, without empty ones. */
@@ -214,9 +219,10 @@ export class Game {
     this.hud = new Hud(overlay);
     this.numbers = new DamageNumbers(overlay);
     this.skillIcon = new SkillIcon(overlay);
+    this.respawnCount = new RespawnCount(overlay);
     this.screens = new Screens(overlay);
-    window.addEventListener('keydown', (e) => {
-      if (e.repeat || e.ctrlKey || e.metaKey || this.phase === 'menu') return;
+    onGameKey((e) => {
+      if (e.repeat || this.phase === 'menu') return;
       if (e.code === 'KeyR' && this.phase !== 'lobby') this.rematch();
       if (e.code === 'Escape') this.back();
     });
@@ -274,7 +280,7 @@ export class Game {
       name: storage.get('name') ?? '',
       champion: this.champion,
       problem,
-      rename: (name) => this.rename(name),
+      rename: (name) => storage.set('name', name),
       pick: (champion) => this.pick(champion),
       play: () => this.create(),
       join: () => this.join(),
@@ -283,23 +289,16 @@ export class Game {
     });
   }
 
-  private pick(champion: ChampionKey): void {
+  private pick(champion: ChampionPick): void {
     this.champion = champion;
     storage.set('champion', champion);
     if (this.room) this.online?.pick(champion);
   }
 
-  private rename(name: string): void {
-    storage.set('name', name);
-    if (!this.room) return;
-    this.room.name = name;
-    this.online?.setName(name);
-  }
-
   /** The ✕ and Esc: from a match to the lobby, from there to the menu. */
   back(): void {
-    if (this.phase === 'lobby') this.menu();
-    else this.toLobby();
+    if (this.phase !== 'lobby') this.toLobby();
+    else if (!this.screens.closePicker()) this.menu();
   }
 
   private matches(): void {
@@ -322,7 +321,7 @@ export class Game {
 
   /** Starts at once against bots, for the URL. */
   quick(setup: Setup | undefined, champion: ChampionKey | undefined): void {
-    if (setup) this.solo = soloLobby({ ...setup, bots: fullTeams(setup) });
+    if (setup) this.solo = soloLobby({ ...setup, bots: randomBots(fullTeams(setup)) });
     this.champion = champion ?? this.champion;
     this.rematch();
   }
@@ -335,7 +334,7 @@ export class Game {
     const name = storage.get('name') ?? '';
     if (code && name && !problem) return this.enterRoom(code);
     const go = (typed: string, asked: string) => {
-      this.rename(typed);
+      storage.set('name', typed);
       this.enterRoom(asked);
     };
     this.screens.join(name, code, go, () => this.menu(), problem);
@@ -476,7 +475,7 @@ export class Game {
       this.rememberRoom();
       this.friends = room.players.length > 1;
       const me = room.players.find((p) => p.id === room.you);
-      if (me) this.champion = me.champion;
+      if (me?.champion) this.champion = me.champion;
       if (me && room.players.length === 1) {
         this.solo = new Lobby(room.plan, [{ team: me.team }]);
         storage.set('plan', JSON.stringify(room.plan));
@@ -563,10 +562,7 @@ export class Game {
         this.pick(champion);
         if (!online) this.lobby();
       },
-      rename: (name) => {
-        this.rename(name);
-        if (!online) this.lobby();
-      },
+      pickBot: (team, nth, champion) => (online ? online.pickBot(team, nth, champion) : setSolo(() => solo.pickBot(team, nth, champion))),
       ready: () => this.rematch(),
       comeBack: () => online?.comeBack(),
       share: () => void this.share(),
@@ -678,6 +674,9 @@ export class Game {
     this.hud.update(inMatch ? this.view.shown : NO_UNITS, this.camera);
     this.skillIcon.update(this.phase === 'playing' && play.me.alive ? play.me : null);
     this.countDown();
+    const { me, world } = play;
+    const dead = this.phase === 'playing' && !me.alive && world.resultFor(me.team) === 'playing';
+    this.respawnCount.update(dead ? RESPAWN.delay - me.deadTime : null);
     this.updateStatus();
   }
 
@@ -762,7 +761,7 @@ export class Game {
   private newPlay(): Play {
     const { plan, team, champion } = this;
     const { teams } = new Lobby(plan, [{ team }]);
-    const match = new Match(this.map, { teams }, [{ team, champion }], Math.floor(Math.random() * 2 ** 31));
+    const match = new Match(this.map, { teams, bots: plan.bots }, [{ team, champion }], Math.floor(Math.random() * 2 ** 31));
     return new OfflinePlay(match, this.hooks);
   }
 
@@ -771,12 +770,10 @@ export class Game {
     if (this.phase === 'playing' && this.play.online && this.room && !this.socket) html = 'Connection lost. Reconnecting...';
     else if (this.phase === 'playing') {
       const { world, me } = this.play;
-      const dead = !me.alive && world.resultFor(me.team) === 'playing';
       const friends = this.room && !this.play.online ? (this.online?.room?.players ?? []).filter((p) => p.id !== this.online!.room!.you) : [];
       if (friends.length) html = `${friends.map((p) => p.name).join(', ')} joined your room.`;
-      else if (dead) html = `You are back in <b>${Math.max(1, Math.ceil(RESPAWN.delay - me.deadTime))} s</b>, if a team mate stays alive.`;
       else if (!world.bushesHide) html = 'Bushes no longer hide anyone!';
-      else if (!this.controls.isTouch) html = KEYS;
+      else if (!this.controls.isTouch && me.alive) html = KEYS;
     }
     if (html === this.status) return;
     this.status = html;

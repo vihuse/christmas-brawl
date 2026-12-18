@@ -169,11 +169,31 @@ export class Vfx {
     this.glow.add({ x: at.x, y: scale, z: at.z, size: 4 * scale, color: CORE, life: 0.16 });
   }
 
-  /** A ring of gold light around a unit that comes back. */
-  spawn(at: Vec2, scale: number): void {
-    for (let i = 0; i < 18; i++) {
-      const a = (i / 18) * Math.PI * 2;
-      const s = 3.2 * scale;
+  /** The light over that circle, for one frame. @param full from 0 to 1 as the moment comes nearer */
+  beacon(at: Vec2, full: number, team: THREE.Color): void {
+    const size = (1.2 + 1.6 * full) * (1 + 0.12 * Math.sin(this.time * 14));
+    this.glow.add({ x: at.x, y: 0.5, z: at.z, size: size * 1.3, color: team });
+    this.glow.add({ x: at.x, y: 1.3, z: at.z, size, color: team });
+    this.glow.add({ x: at.x, y: 0.5, z: at.z, size: size * 0.6, color: CORE });
+  }
+
+  /** One spark from the edge of the circle where someone will come back. */
+  rise(at: Vec2, radius: number, team: THREE.Color): void {
+    const a = Math.random() * Math.PI * 2;
+    const spot = { x: at.x + Math.cos(a) * radius, z: at.z + Math.sin(a) * radius };
+    this.glow.add({ ...spot, y: 0.2, vy: 2.6, size: 1, color: team, life: 0.7 });
+  }
+
+  /** Someone is back: a pillar of light in the colour of the team, and a ring of gold. */
+  spawn(at: Vec2, scale: number, team: number): void {
+    const light = new THREE.Color(team);
+    for (let i = 0; i < 9; i++) {
+      this.glow.add({ x: at.x, y: 0.3 + i * 0.55, z: at.z, vy: 3, size: 3 * scale, color: light, life: 0.35 + i * 0.04 });
+      this.glow.add({ x: at.x, y: 0.3 + i * 0.55, z: at.z, vy: 3, size: 1.5 * scale, color: CORE, life: 0.3 + i * 0.03 });
+    }
+    for (let i = 0; i < 24; i++) {
+      const a = (i / 24) * Math.PI * 2;
+      const s = 5.5 * scale;
       this.glow.add({
         x: at.x + Math.cos(a) * 0.4,
         y: 0.3,
@@ -186,7 +206,7 @@ export class Vfx {
         life: 0.6,
       });
     }
-    this.glow.add({ x: at.x, y: scale, z: at.z, size: 4.5 * scale, color: CORE, life: 0.2 });
+    this.glow.add({ x: at.x, y: scale, z: at.z, size: 6 * scale, color: CORE, life: 0.22 });
   }
 
   /** What a unit's statuses look like this frame. The shield bubble is in UnitView. */

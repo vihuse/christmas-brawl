@@ -10,6 +10,7 @@
 //  - a match starts 3 s after everyone who is there is ready, once none of them still plays
 import { CHAMPIONS, type ChampionKey } from '../data/champions';
 import { matchName } from '../data/modes';
+import type { ChampionPick } from '../data/picks';
 import type { UnitDef } from '../data/types';
 import { canSee } from '../sim/targeting';
 import type { ArenaMap } from '../sim/map';
@@ -83,7 +84,8 @@ export interface Seat {
   readonly player: number | null;
 }
 
-interface Player extends Omit<RoomPlayer, 'away'> {
+interface Player extends Omit<RoomPlayer, 'away' | 'champion'> {
+  champion: ChampionPick;
   key: string;
   /** Not a person: only host while nobody else is there. */
   guest: boolean;
@@ -107,6 +109,8 @@ type SavedPlayer = Pick<Player, 'id' | 'key' | 'guest' | 'name' | 'champion' | '
 
 /** What survives a sleep or a restart of the server. Not the match: that keeps the server awake. */
 export interface SavedRoom {
+  /** The protocol of the server that wrote it. Another version cannot read it. */
+  v: number;
   plan: LobbyPlan;
   host: number;
   nextId: number;
@@ -256,6 +260,7 @@ export class Room {
     if (!this.exists) return null;
     const pack = ({ id, key, guest, name, champion, team, awaySince, ready, heard }: Player): SavedPlayer => ({ id, key, guest, name, champion, team, awaySince, ready, heard });
     return {
+      v: PROTOCOL,
       plan: this.lobby.plan,
       host: this.host,
       nextId: this.nextId,
@@ -390,14 +395,14 @@ export class Room {
         for (const wire of message.i) if (player.activity.active(readIntent(wire)) && !player.guest) this.heard = this.tick;
         if (message.p !== undefined) this.send(player, { t: 'pong', id: message.p });
         return;
-      case 'name':
-        player.name = message.name;
-        return this.tell();
       case 'pick':
         player.champion = message.champion;
         return this.tell();
       case 'team':
         if (this.lobby.move(player, message.team)) this.startAt = null;
+        return this.tell();
+      case 'botPick':
+        if (isHost) this.lobby.pickBot(message.team, message.nth, message.champion);
         return this.tell();
       case 'bot':
       case 'plan':
@@ -501,7 +506,7 @@ export class Room {
     this.startAt = null;
     if (this.match) this.end();
     const people = this.players.map(({ team, champion }) => ({ team, champion }));
-    const match = new Match(this.map, { teams: this.lobby.teams }, people, Math.floor(this.random() * 2 ** 31));
+    const match = new Match(this.map, { teams: this.lobby.teams, bots: this.lobby.plan.bots }, people, Math.floor(this.random() * 2 ** 31));
     this.match = match;
     this.matchId++;
     this.tick = 0;
@@ -575,11 +580,15 @@ export class Room {
     if (!this.allReady) this.startAt = null;
     else this.startAt ??= now + COUNTDOWN;
     const startsIn = this.startAt === null ? null : Math.max(0, Math.round(this.startAt - now));
-    const players = this.players.map(({ id, name, champion, team, awaySince, ready }) => ({ id, name, champion, team, away: awaySince !== null, ready }));
+    // What the other teams picked never leaves the server before the match: nobody can pick against it.
+    const playersFor = (me: Player): RoomPlayer[] =>
+      this.players.map(({ id, name, champion, team, awaySince, ready }) => ({
+        id, name, champion: team === me.team ? champion : null, team, away: awaySince !== null, ready,
+      }));
     const { plan } = this.lobby;
     const busy = (this.wasBusy = this.busy);
     for (const p of this.players) {
-      this.send(p, { t: 'room', you: p.id, host: this.host, plan, players, busy, startsIn, playing: p.playing, canReturn: !p.playing && this.stillFights(p) });
+      this.send(p, { t: 'room', you: p.id, host: this.host, plan, players: playersFor(p), busy, startsIn, playing: p.playing, canReturn: !p.playing && this.stillFights(p) });
     }
   }
 
@@ -614,9 +623,9 @@ const lastHeard = (p: Player) => Math.max(p.heard, p.line?.heard?.() ?? 0);
 /** How many units each team has, from the team of each unit. */
 const sizes = (teams: readonly number[]) => Array.from({ length: Math.max(...teams) }, (_, i) => teams.filter((t) => t === i + 1).length);
 
-/** Deaths and respawns are known to all, like the places, but not where. Everything else only if the team sees the unit. */
+/** Deaths and respawns are known to all, like the places. So is the mark where someone comes back. Everything else only if the team sees the unit. */
 function mayKnow(me: Unit, event: SimEvent, units: readonly Unit[]): boolean {
-  if (event.type === 'death' || event.type === 'respawn' || event.unit === me.id) return true;
+  if (event.type === 'death' || event.type === 'respawn' || event.type === 'respawnSoon' || event.unit === me.id) return true;
   const unit = units.find((u) => u.id === event.unit);
   return unit !== undefined && canSee(me.team, unit, units);
 }

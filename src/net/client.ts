@@ -1,6 +1,6 @@
 // The client's end of the line: asks for a place in a room, says what the player picks, and
 // passes messages to the match that runs.
-import type { ChampionKey } from '../data/champions';
+import type { ChampionPick } from '../data/picks';
 import type { PlayHooks } from '../play';
 import type { ArenaMap } from '../sim/map';
 import type { Team } from '../sim/unit';
@@ -25,7 +25,7 @@ const DEAD_AFTER = 4;
 export interface Me {
   key: string;
   name: string;
-  champion: ChampionKey;
+  champion: ChampionPick;
   /** Not a person, so never host if one is there. */
   guest?: boolean;
 }
@@ -55,10 +55,7 @@ export class OnlineClient {
   hello(me: Me, plan?: LobbyPlan): void {
     this.send({ t: 'hello', v: PROTOCOL, ...me, ...(plan && { plan }) });
   }
-  setName(name: string): void {
-    this.send({ t: 'name', name });
-  }
-  pick(champion: ChampionKey): void {
+  pick(champion: ChampionPick): void {
     this.send({ t: 'pick', champion });
   }
   setTeam(team: Team): void {
@@ -70,6 +67,9 @@ export class OnlineClient {
   }
   setBot(team: Team, add: boolean): void {
     this.send({ t: 'bot', team, add });
+  }
+  pickBot(team: Team, nth: number, champion: ChampionPick): void {
+    this.send({ t: 'botPick', team, nth, champion });
   }
   setReady(on: boolean): void {
     this.send({ t: 'ready', on });

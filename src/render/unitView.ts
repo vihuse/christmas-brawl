@@ -20,6 +20,8 @@ const SINK_TIME = 0.8;
 const HIDE_RATE = 12;
 /** Seconds a unit is white after a hit, fading out. */
 const FLASH_TIME = 0.14;
+/** Seconds in which a unit that comes back grows to its size, and a bit over it on the way. */
+const POP_TIME = 0.35;
 
 /** Team ring on the ground. The player's own unit also gets a filled disc. */
 const RING = new THREE.RingGeometry(0.8, 0.98, 36).rotateX(-Math.PI / 2);
@@ -49,6 +51,8 @@ export class UnitView {
   /** Where the unit is on screen. The sim's position is up to one step ahead. Always the same object. */
   readonly pose: Pose;
   private seen = true;
+  /** Seconds left of growing after a respawn. */
+  private popLeft = 0;
 
   /** @param own whether this is the player's unit */
   constructor(lib: AssetLibrary, readonly unit: Unit, teamColor: number, own: boolean) {
@@ -84,6 +88,8 @@ export class UnitView {
     } else if (event.type === 'respawn') {
       this.animator.restart();
       this.smooth.reset(this.unit);
+      this.popLeft = POP_TIME;
+      this.look.uFlash.value = 1;
     }
   }
 
@@ -115,6 +121,11 @@ export class UnitView {
     const sunk = Math.max(0, unit.deadTime - (CORPSE_TIME - SINK_TIME)) / SINK_TIME;
     this.root.position.set(this.pose.x, -sunk * scale, this.pose.z);
     this.root.rotation.y = this.pose.facing;
+    if (this.popLeft > 0) {
+      this.popLeft = Math.max(0, this.popLeft - dt);
+      const t = 1 - this.popLeft / POP_TIME;
+      this.root.scale.setScalar(scale * (t + 0.8 * Math.sin(Math.PI * t) * t));
+    }
     this.root.visible = seen;
     this.ring.visible = unit.alive;
     if (unit.alive) {

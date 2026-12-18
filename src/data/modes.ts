@@ -1,8 +1,11 @@
 // What kind of match it is: how many may play, and in teams of how many.
+import type { ChampionPick } from './picks';
 
 /** Sizes of the teams of one match: [2, 2] is two against two. A team may be empty. */
 export interface TeamList {
   teams: readonly number[];
+  /** What the bots of each team play. Random where nothing is said. */
+  bots?: readonly (readonly ChampionPick[])[];
 }
 
 export const TEAM_SIZES = [1, 2, 3] as const;

@@ -29,6 +29,9 @@ export class TopDownCamera {
   /** Added on top while aiming. */
   private readonly shift: Vec2 = { x: 0, z: 0 };
   private readonly focus = new THREE.Vector3();
+  /** On its way to another unit: where it comes from, and the seconds left. */
+  private readonly from: Vec2 = { x: 0, z: 0 };
+  private changeLeft = 0;
   private shakeLeft = 0;
   private readonly raycaster = new THREE.Raycaster();
   private readonly plane = new THREE.Plane(new THREE.Vector3(0, 1, 0));
@@ -54,8 +57,16 @@ export class TopDownCamera {
       Math.max(0, this.halfDepth - edgeNear),
     );
     const t = damp(CAMERA.followRate, dt);
-    base.x += (x - base.x) * t;
-    base.z += (z - base.z) * t;
+    if (this.changeLeft > 0 && Number.isFinite(dt)) {
+      this.changeLeft = Math.max(0, this.changeLeft - dt);
+      const way = THREE.MathUtils.smoothstep(1 - this.changeLeft / CAMERA.changeTime, 0, 1);
+      base.x = this.from.x + (x - this.from.x) * way;
+      base.z = this.from.z + (z - this.from.z) * way;
+    } else {
+      this.changeLeft = 0;
+      base.x += (x - base.x) * t;
+      base.z += (z - base.z) * t;
+    }
 
     const wanted = aim ? this.aimShift(player, aim) : NO_SHIFT;
     const s = damp(SHIFT_RATE, dt);
@@ -67,6 +78,13 @@ export class TopDownCamera {
     this.camera.lookAt(focus);
     this.applyShake(dt);
     this.camera.updateMatrixWorld();
+  }
+
+  /** From now on it follows another unit, and gets there in `CAMERA.changeTime`. */
+  change(): void {
+    this.from.x = this.base.x;
+    this.from.z = this.base.z;
+    this.changeLeft = CAMERA.changeTime;
   }
 
   shake(): void {

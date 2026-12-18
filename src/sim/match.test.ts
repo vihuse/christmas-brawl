@@ -28,6 +28,18 @@ describe('Match', () => {
       expect(match.world.units[match.people[0]].def).toBe(CHAMPIONS.tank);
     }
   });
+  it('gives bots what was picked for them, and others of the team something else', () => {
+    for (let seed = 1; seed < 8; seed++) {
+      const { world } = new Match(map, { teams: [2, 2], bots: [['random'], ['random', 'tank']] }, [{ team: 1, champion: 'tank' }], seed);
+      expect(world.units.map((u) => u.def.name)).toEqual(['Tank', 'Archer', 'Archer', 'Tank']);
+    }
+  });
+  it('makes a random pick of a person any champion, the same for the same seed', () => {
+    const play = (seed: number) => new Match(map, { teams: [1, 1] }, [{ team: 1, champion: 'random' }], seed).world.units[0].def.name;
+    const all = Array.from({ length: 20 }, (_, seed) => play(seed));
+    expect(new Set(all).size).toBe(2);
+    expect(all).toEqual(all.map((_, seed) => play(seed)));
+  });
   it('gives a team two different champions', () => {
     const { world } = new Match(map, { teams: [2, 2] }, [{ team: 1, champion: 'archer' }], 5);
     expect(world.units.map((u) => u.def.name).slice(0, 2)).toEqual(['Archer', 'Tank']);

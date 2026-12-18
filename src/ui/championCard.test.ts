@@ -29,19 +29,19 @@ describe('championCard', () => {
       ['HP', '100'],
       ['Speed', '5.0'],
       ['Damage', '22 per hit'],
-      ['Attack', '3 shots, 1.0 s reload'],
+      ['Attack rate', '3 shots, 1.0 s reload'],
       ['Range', '11.0'],
     ]);
     expect(special).toBe('piercing arrow, 45 dmg, stuns 1.2 s, 4 hits to charge');
   });
   it('counts the swings of a fighter with ammo', () => {
     const { stats } = championCard({ ...tank, basic: { ...tank.basic, ammo: { max: 3, rechargeTime: 0.8 } } });
-    expect(stats).toContainEqual(['Attack', '3 swings, 0.8 s reload']);
+    expect(stats).toContainEqual(['Attack rate', '3 swings, 0.8 s reload']);
   });
   it('gives statuses of the same length one time', () => {
     const shield = { kind: 'shield', time: 3, amount: 0.6 } as const;
     const { stats, special } = championCard(fighter([shield, { kind: 'haste', time: 3, amount: 0.35 }]));
-    expect(stats).toContainEqual(['Attack', '1 hit / 0.8 s']);
+    expect(stats).toContainEqual(['Attack rate', '1 hit / 0.8 s']);
     expect(special).toBe('blocks 60% damage, +35% speed, 3 s, 3 hits to charge');
     expect(championCard(fighter([shield, { kind: 'haste', time: 2, amount: 0.35 }])).special).toBe(
       'blocks 60% damage for 3 s, +35% speed for 2 s, 3 hits to charge',

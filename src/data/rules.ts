@@ -19,6 +19,8 @@ export const REGEN = {
 export const RESPAWN = {
   /** Seconds from the death. Longer than a body stays (`CORPSE_TIME`). */
   delay: 10,
+  /** The place is chosen and marked on the ground for everyone this many seconds before. It does not move any more. */
+  telegraph: 2,
   /** From the team mate, in world units. */
   distance: 2.2,
 };

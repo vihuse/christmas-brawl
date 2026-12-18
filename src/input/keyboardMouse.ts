@@ -1,6 +1,7 @@
 import type { ScreenPoint } from '../render/camera';
 import type { Vec2 } from '../sim/collision';
 import { clampLength } from '../sim/movement';
+import { onGameKey } from './gameKeys';
 import { SkillPress } from './skillPress';
 
 /** Physical key positions, so WASD also works on non-QWERTY layouts. */
@@ -26,8 +27,8 @@ export class KeyboardMouse {
   private attackClicked = false;
 
   constructor(surface: HTMLElement) {
-    window.addEventListener('keydown', (e) => {
-      if (e.ctrlKey || e.metaKey || e.altKey) return;
+    onGameKey((e) => {
+      if (e.altKey) return;
       if (e.code === 'KeyE' && !e.repeat) this.skill.press();
       if (!(e.code in MOVE_KEYS)) return;
       e.preventDefault();

@@ -1,6 +1,6 @@
 # M7: multiplayer with friends
 
-**Status: M7.1 to M7.4 done. M7.5 built, waits for the user's test.** Plan written 2026-12-17, decisions taken the same day.
+**Status: M7.1 to M7.4 done. M7.5 and M7.6 built, wait for the user's test.** Plan written 2026-12-17, decisions taken the same day.
 
 Friends on phones play together: create a room, share a short code, join, play. Bots fill
 the empty places. Modes: duel, teams2v2, ffa. No accounts, no matchmaking.

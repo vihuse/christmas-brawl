@@ -2,6 +2,28 @@
 
 One entry per milestone, newest first. How things work now is in `CLAUDE.md`.
 
+## M7.6: avatars, hidden picks, random, respawn mark (2026-12-18)
+From the user's test of M7.5 on the PC. Phone, iPad and the ghost match tests of M7.5 are still to come.
+
+- **Bug:** letters that are game keys could not be typed in the name. All game keys now go through `onGameKey`, which
+  leaves them alone while a text field has focus.
+- **Home:** the numbers of a champion are a table, from the same data as before. "Random" is a third card.
+- **Lobby:** every place shows a face. A tap on the own one opens the champions, and the host can do the same for bots.
+  The name is only changed at home.
+- **Hidden picks:** what a person of another team picked shows as "?" and is not in the messages of the server until the
+  match starts. Who changes teams sees the picks of the new team and no longer those of the old one.
+- **Random** for people and bots is decided by the seed of the match as it starts. For a person it is any champion, for a
+  bot one that its team lacks. It stays "Random" for the next match.
+- **Death:** a big number counts down to the respawn. The camera stays at the body for 0.8 s (it was 2.2 s), then is at the
+  team mate in 0.3 s, and goes back as fast.
+- **Respawn mark:** 2 s before, a glowing circle in the team's colour shows everyone where someone comes back. The place is
+  chosen then and does not move, also when the team mate walks away or falls while another one lives. If the whole team
+  falls, the mark goes. The unit pops up in a pillar of light, and a bush there does not hide it for the first second.
+- `PROTOCOL` is 5: pages from before have to reload, rooms and the saved lobby setup start anew.
+
+Tried in the browser at phone size against a server on this PC with two fake players; the death and the mark in a match
+against bots.
+
 ## M7.5: live champions, whole teams, no ghost rooms (2026-12-18)
 From the user's test of M7.4.
 

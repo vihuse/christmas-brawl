@@ -9,8 +9,9 @@ import { AimHold, type SkillShot } from './aimHold';
 import { AimIndicator, type AimPreview } from './aimIndicator';
 import { ArenaView } from './arena';
 import { TopDownCamera, type ScreenPoint } from './camera';
-import { HIT_STOP, IMPACT_RANGE } from './config';
+import { CAMERA, HIT_STOP, IMPACT_RANGE } from './config';
 import { ProjectileViews, weaponHeight } from './projectileViews';
+import { SpawnMarks } from './spawnMarks';
 import { teamColor } from './teamColors';
 import { UnitView } from './unitView';
 import { Vfx } from './vfx';
@@ -42,6 +43,7 @@ export class MatchView {
   private readonly arena: ArenaView;
   private readonly view: TopDownCamera;
   private readonly vfx: Vfx;
+  private readonly marks: SpawnMarks;
   private readonly projectiles: ProjectileViews;
   private readonly indicator = new AimIndicator();
   private readonly hold = new AimHold();
@@ -56,6 +58,8 @@ export class MatchView {
   private me!: Unit;
   /** The unit the camera follows: the player's, or a team mate after its death. */
   private followed!: UnitView;
+  /** Seconds since the followed unit died. */
+  private atBody = 0;
   private mine!: UnitView;
 
   /** @param me the player's unit */
@@ -68,9 +72,10 @@ export class MatchView {
     const { map } = world;
     this.arena = new ArenaView(lib, map);
     this.vfx = new Vfx();
+    this.marks = new SpawnMarks(this.vfx);
     this.projectiles = new ProjectileViews(lib, this.vfx);
     this.view = new TopDownCamera(map.halfWidth, map.halfDepth);
-    scene.add(this.arena.group, this.projectiles.group, this.indicator.group, this.vfx.group);
+    scene.add(this.arena.group, this.projectiles.group, this.marks.group, this.indicator.group, this.vfx.group);
     this.show(world, me);
   }
 
@@ -91,6 +96,7 @@ export class MatchView {
     this.units.length = this.bars.length = this.shown.length = 0;
     this.projectiles.clear();
     this.vfx.clear();
+    this.marks.clear();
     this.hold.clear();
     for (const unit of world.units) this.add(unit);
     // Who comes back into a match may still wait for their respawn.
@@ -123,6 +129,7 @@ export class MatchView {
     this.hitStop = 0;
     for (const unit of world.units) if (!this.units.some((v) => v.unit === unit)) this.add(unit);
     for (const e of events) this.onEvent(e);
+    this.marks.update(dt, this.isOut);
     this.shown.length = 0;
     for (let i = this.units.length - 1; i >= 0; i--) {
       const view = this.units[i];
@@ -140,10 +147,11 @@ export class MatchView {
     this.projectiles.update(alpha);
 
     // A body stays in view for a moment before the camera moves on to a team mate.
-    if (me.alive) this.followed = this.mine;
-    else if (!world.units.includes(this.followed.unit)) {
+    this.atBody = this.followed.unit.alive ? 0 : this.atBody + dt;
+    if (me.alive) this.watch(this.mine);
+    else if (this.atBody >= CAMERA.stayAtBody) {
       const mate = this.units.find((v) => v.unit.team === this.team && v.unit.alive);
-      if (mate) this.followed = mate;
+      if (mate) this.watch(mate);
     }
     const { pose, unit } = this.followed;
     this.arena.update(unit.bush && unit.alive ? pose : null, dt);
@@ -153,6 +161,16 @@ export class MatchView {
     const wanted = aim && { slot: aim.slot, from: { x: pose.x, z: pose.z }, dir: aim.dir, range: aimReach(aim.shape) };
     this.view.follow(pose, look, this.hold.update(wanted, this.skillShot(), pose, dt), dt);
     vfx.draw(this.camera);
+  }
+
+  private readonly isOut = (team: Team) => this.world.resultFor(team) !== 'playing';
+
+  /** Moves the camera to a unit, quickly, if it is not there yet. */
+  private watch(view: UnitView): void {
+    if (view === this.followed) return;
+    this.followed = view;
+    this.atBody = 0;
+    this.view.change();
   }
 
   /** World point under the cursor at weapon height, so shots go to what is under it. */
@@ -174,6 +192,9 @@ export class MatchView {
   }
 
   private onEvent(e: SimEvent): void {
+    // Who comes back into a match may not have seen that unit yet.
+    if (e.type === 'respawnSoon') this.marks.show(e.unit, e.team, e.at, teamColor(e.team, this.team));
+    else if (e.type === 'respawn') this.marks.hide(e.unit);
     const view = this.units.find((v) => v.unit.id === e.unit);
     if (!view) return;
     view.onEvent(e);
@@ -191,7 +212,7 @@ export class MatchView {
     } else if (e.type === 'death') {
       this.vfx.death(pose, scale, teamColor(unit.team, this.team));
     } else if (e.type === 'respawn' && !unit.unseen && canSee(this.team, unit, this.world.units)) {
-      this.vfx.spawn(unit, scale);
+      this.vfx.spawn(unit, scale, teamColor(unit.team, this.team));
     }
   }
 }

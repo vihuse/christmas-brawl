@@ -51,7 +51,10 @@ get in its way. The current milestones are in `CLAUDE.md`.
 
 ## Bots
 Personalities by role. Today they all rush straight in, which makes matches short and predictable.
+Real players are much more careful: when the user played with a friend, both hid. So some bots should be cautious and
+some should wait in bushes.
 - Aggressive: rushes.
+- Cautious: keeps away until it has the advantage.
 - Kiter: keeps its maximum range.
 - Ambusher: waits in bushes.
 - Support: stays near a team mate.
