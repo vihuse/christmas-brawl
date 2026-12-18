@@ -133,3 +133,73 @@
 
 /* Which build runs, to tell an old one from a new one on a phone. */
 .screen .build { position: absolute; left: 10px; bottom: 6px; margin: 0; font: 10px ui-monospace, monospace; opacity: 0.45; }
+
+/* Play with friends: a name, then a new room or a code. */
+.screen .field { display: flex; align-items: center; gap: 10px; font-size: clamp(14px, 4vh, 18px); }
+.screen input {
+  min-height: 40px;
+  padding: 0 12px;
+  border: 2px solid #ffffff55;
+  border-radius: 10px;
+  background: #17132a;
+  color: #fff;
+  font: inherit;
+  font-size: 18px;
+}
+.screen input:focus { outline: none; border-color: #ffd23f; }
+.screen .friends-cards { max-width: 620px; }
+.screen .friends-cards .card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: clamp(130px, 38vh, 220px);
+  padding: 12px;
+}
+.screen .join .code { width: 5.5em; text-align: center; letter-spacing: 0.2em; text-transform: uppercase; }
+.screen .join .main { min-height: 48px; }
+.screen .problem { min-height: 1.3em; color: #ffb4a8; }
+
+/* The room: modes, teams, champion and Start, on one phone screen without scrolling. */
+.screen .pills, .screen .picks { display: flex; gap: 8px; }
+.screen .pill {
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 18px;
+  background: #3d3560;
+  font-size: 15px;
+}
+.screen .pill.on { background: #ffd23f; color: #241f38; font-weight: 700; }
+.screen .pill:disabled:not(.on) { opacity: 0.4; cursor: default; }
+.screen .teams { display: flex; gap: 10px; justify-content: center; width: 100%; max-width: 900px; }
+.screen .team {
+  flex: 1 1 0;
+  max-width: 260px;
+  padding: 6px 10px;
+  border: 3px solid var(--team);
+  border-radius: 12px;
+  background: #3d3560;
+  text-align: left;
+}
+.screen .team.open { border-style: dashed; }
+.screen .team:disabled { cursor: default; }
+.screen .team ul { margin: 0; padding: 0; list-style: none; font-size: clamp(13px, 3.8vh, 17px); line-height: 1.45; }
+.screen .team li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.screen .team li.me { font-weight: 700; }
+.screen .team li.bot { opacity: 0.5; }
+.screen .team small { opacity: 0.7; }
+.screen .lobby-row { display: flex; align-items: center; gap: 16px; }
+.screen .pick {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px 4px 4px;
+  border: 3px solid transparent;
+  border-radius: 14px;
+  background: #3d3560;
+  font-size: 15px;
+}
+.screen .pick img { width: clamp(40px, 13vh, 64px); height: clamp(40px, 13vh, 64px); border-radius: 10px; object-fit: cover; }
+.screen .pick.on { border-color: #ffd23f; }
+.in-room .screen { gap: clamp(6px, 2.6vh, 18px); }

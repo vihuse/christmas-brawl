@@ -23,8 +23,14 @@ const MOST_INPUTS = 3;
 export type WireIntent = [tick: number, mx: number, mz: number, ax: number | null, az: number | null, reach: number, buttons: number];
 
 export type ClientMessage =
-  /** `ask` comes back with the match, so that an answer to an older question is not taken for this one. */
-  | { t: 'start'; ask: number; mode: ModeKey; champion: ChampionKey }
+  /** The first message: how the others see this player. */
+  | { t: 'hello'; name: string }
+  /** The host picks the mode, everyone their champion and team. */
+  | { t: 'mode'; mode: ModeKey }
+  | { t: 'pick'; champion: ChampionKey }
+  | { t: 'team'; team: Team }
+  /** The host starts a match with everyone in the room. */
+  | { t: 'start' }
   /** Inputs of consecutive steps, oldest first, and a ping during a match. */
   | { t: 'input'; match: number; i: WireIntent[]; p?: number }
   | { t: 'leave' }
@@ -38,9 +44,27 @@ export type WireUnit = [
 /** `special` is 1 for the shot of a skill, 0 for a basic attack. `left` is how far it can still fly. */
 export type WireShot = [id: number, owner: number, special: 0 | 1, x: number, z: number, dx: number, dz: number, left: number];
 
+/** Who is in the room and what they picked. Comes after every change. */
+export interface RoomMessage {
+  t: 'room';
+  /** The player who gets it, and the one who may pick the mode and start. */
+  you: number;
+  host: number;
+  mode: ModeKey;
+  players: RoomPlayer[];
+  /** A match is on. Who joined during it plays in the next one. */
+  playing: boolean;
+}
+
+export interface RoomPlayer {
+  id: number;
+  name: string;
+  champion: ChampionKey;
+  team: Team;
+}
+
 export interface StartMessage {
   t: 'start';
-  ask: number;
   match: number;
   mode: ModeKey;
   slots: { team: Team; champion: ChampionKey }[];
@@ -63,7 +87,16 @@ export interface Snapshot {
   me: SavedUnit | null;
 }
 
-export type ServerMessage = StartMessage | Snapshot | { t: 'pong'; id: number };
+export type ServerMessage =
+  | RoomMessage
+  | StartMessage
+  | Snapshot
+  | { t: 'pong'; id: number }
+  /** The room has no place left: it is closed after this. */
+  | { t: 'full' };
+
+/** A name a player gives: letters, digits, spaces, _ and -, up to 12. */
+export const NAME = /^[\p{L}\p{N} _-]{1,12}$/u;
 
 const round = (v: number, digits: number) => Math.round(v * 10 ** digits) / 10 ** digits;
 
@@ -110,12 +143,16 @@ export function readClientMessage(text: string): ClientMessage | null {
   if (typeof m !== 'object' || m === null) return null;
   if (m.t === 'leave') return { t: 'leave' };
   if (m.t === 'ping' && isNumber(m.id)) return { t: 'ping', id: m.id };
-  if (m.t === 'start' && isNumber(m.ask)) {
-    const { mode, champion } = m;
-    if (typeof mode !== 'string' || !Object.hasOwn(MODES, mode)) return null;
-    if (typeof champion !== 'string' || !Object.hasOwn(CHAMPIONS, champion)) return null;
-    return { t: 'start', ask: m.ask, mode: mode as ModeKey, champion: champion as ChampionKey };
+  if (m.t === 'start') return { t: 'start' };
+  if (m.t === 'hello' && typeof m.name === 'string') {
+    const name = m.name.trim();
+    return NAME.test(name) ? { t: 'hello', name } : null;
   }
+  if (m.t === 'mode' && typeof m.mode === 'string' && Object.hasOwn(MODES, m.mode)) return { t: 'mode', mode: m.mode as ModeKey };
+  if (m.t === 'pick' && typeof m.champion === 'string' && Object.hasOwn(CHAMPIONS, m.champion)) {
+    return { t: 'pick', champion: m.champion as ChampionKey };
+  }
+  if (m.t === 'team' && Number.isInteger(m.team) && (m.team as number) >= 1 && (m.team as number) <= 4) return { t: 'team', team: m.team as Team };
   if (m.t === 'input' && isNumber(m.match) && Array.isArray(m.i) && m.i.length >= 1 && m.i.length <= MOST_INPUTS) {
     if (m.p !== undefined && !isNumber(m.p)) return null;
     const good = m.i.every(

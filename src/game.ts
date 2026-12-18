@@ -9,15 +9,20 @@ import { rangeProblems } from './render/framing';
 import { MatchView, type ShownUnit } from './render/matchView';
 import { OnlineClient } from './net/client';
 import type { Connection } from './net/connection';
+import type { RoomMessage } from './net/messages';
+import type { OnlineMatch } from './net/onlineMatch';
+import { SocketConnection } from './net/socket';
 import { OfflinePlay, type Play, type PlayHooks } from './play';
 import { parseMap } from './sim/map';
 import { Match } from './sim/match';
+import type { Team } from './sim/unit';
 import type { SimEvent } from './sim/world';
 import { DamageNumbers } from './ui/damageNumbers';
 import { Hud } from './ui/hud';
 import { MatchReport, type FrameWindow } from './ui/matchReport';
 import { copyText } from './ui/perf';
-import { Screens, type Portraits } from './ui/screens';
+import { Screens, type Portraits, type RoomActions } from './ui/screens';
+import { storage } from './ui/storage';
 import { SkillIcon } from './ui/skillIcon';
 
 const KEYS =
@@ -33,13 +38,34 @@ function lineOptions(): string {
   return ['lag', 'jitter', 'stall'].filter((name) => params.has(name)).map((name) => `${name}=${params.get(name)}`).join(' ');
 }
 
+/** The champion picked last time, if any. */
+function pickedChampion(): ChampionKey | undefined {
+  const key = storage.get('champion');
+  return key && Object.hasOwn(CHAMPIONS, key) ? (key as ChampionKey) : undefined;
+}
+
 /** Time to see the last unit fall before the result covers it. */
 const RESULT_DELAY = 1.3;
 const NO_UNITS: readonly ShownUnit[] = [];
 const PLACES = ['1st', '2nd', '3rd', '4th'];
 
-/** Behind the menus nothing moves; during a match and its result the sim runs. */
-type Phase = 'menu' | 'playing' | 'result';
+/** Behind the menus and the room nothing moves; during a match and its result the sim runs. */
+type Phase = 'menu' | 'room' | 'playing' | 'result';
+
+/** Letters of room codes: no I and O, which look like 1 and 0. */
+const CODE_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+const newCode = () => Array.from({ length: 4 }, () => CODE_LETTERS[Math.floor(Math.random() * CODE_LETTERS.length)]).join('');
+/** Seconds between tries after the line is lost: 1, 2, 4, 8, then 10. */
+const MOST_WAIT = 10;
+
+/** This page with ?room=CODE, or without a room for null. Keeps other options, such as ?perf. */
+function roomUrl(code: string | null, clean = false): string {
+  const url = new URL(location.href);
+  if (clean) url.search = '';
+  if (code) url.searchParams.set('room', code);
+  else url.searchParams.delete('room');
+  return url.href;
+}
 
 /**
  * Connects the parts of the client: Controls make an Intent, the Play (here or on a
@@ -63,7 +89,15 @@ export class Game {
   onBegin = () => {};
   /** Copies the match report with these lines about the device. */
   device: () => string[] = () => [];
-  private readonly online: OnlineClient | null;
+  /** The line of this match or room: the page's own server (?net=local), a room, or none. */
+  private online: OnlineClient | null;
+  /** With ?net=local, the client for the server inside the page. */
+  private readonly local: OnlineClient | null;
+  /** The room this page is in, while it is in one. */
+  private room: { code: string; name: string } | null = null;
+  private socket: SocketConnection | null = null;
+  private tries = 0;
+  private retry = 0;
   private endedFor = 0;
   /** Seconds left of a hit stop. Only the picture waits: taps are kept for the next step. */
   private frozen = 0;
@@ -84,12 +118,16 @@ export class Game {
     portraits: Portraits,
     forceTouch: boolean,
     private readonly setStatus: (html: string) => void,
-    /** Plays every match over this line. Without it they run here. */
-    connection?: Connection,
+    /** Plays every match over this line, for ?net=local. Without it they run here. */
+    connection: Connection | undefined,
+    /** The online server, such as wss://christmas-brawl.christmas-brawl.workers.dev */
+    private readonly server: string,
   ) {
     for (const problem of rangeProblems(Object.values(CHAMPIONS))) console.warn(problem);
     this.play = this.newPlay();
-    this.online = connection ? new OnlineClient(this.map, connection, this.hooks) : null;
+    this.local = connection ? this.client(connection) : null;
+    this.online = this.local;
+    this.choice.champion = pickedChampion() ?? this.choice.champion;
     this.controls = new Controls(surface, overlay, forceTouch);
     this.view = new MatchView(lib, scene, this.play.world, this.play.me.id);
     this.hud = new Hud(overlay);
@@ -99,7 +137,7 @@ export class Game {
     window.addEventListener('keydown', (e) => {
       if (e.repeat || e.ctrlKey || e.metaKey || this.phase === 'menu') return;
       if (e.code === 'KeyR') this.rematch();
-      if (e.code === 'Escape') this.menu();
+      if (e.code === 'Escape') this.back();
     });
   }
 
@@ -125,11 +163,146 @@ export class Game {
   }
 
   menu(): void {
+    this.leaveRoom();
     this.online?.leave();
     this.numbers.clear();
     this.setPhase('menu');
     this.controls.play(null);
-    this.screens.modes((mode) => this.pickChampion(mode));
+    this.screens.modes(
+      (mode) => this.pickChampion(mode),
+      () => this.friends(),
+    );
+  }
+
+  /** The ✕ and Esc: from a match in a room back to the room, otherwise to the menu. */
+  back(): void {
+    if (this.room && (this.phase === 'playing' || this.phase === 'result')) this.toRoom();
+    else this.menu();
+  }
+
+  /** Name and room code. @param code of a shared link */
+  friends(code = '', problem = ''): void {
+    this.leaveRoom();
+    this.setPhase('menu');
+    this.controls.play(null);
+    const name = storage.get('name') ?? '';
+    this.screens.friends(name, code, (typed, asked) => this.joinRoom(asked ?? newCode(), typed), () => this.menu(), problem);
+  }
+
+  private joinRoom(code: string, name: string): void {
+    storage.set('name', name);
+    this.room = { code, name };
+    this.tries = 0;
+    history.replaceState(null, '', roomUrl(code));
+    this.connect();
+  }
+
+  private connect(): void {
+    const { room } = this;
+    if (!room) return;
+    const socket = new SocketConnection(`${this.server}/room/${room.code}`);
+    const online = this.client(socket);
+    this.socket = socket;
+    this.online = online;
+    online.hello(room.name);
+    online.pick(this.choice.champion);
+    socket.onClose = () => {
+      if (this.socket === socket) this.lost();
+    };
+    this.setPhase('room');
+    this.controls.play(null);
+    this.screens.waitingRoom(room.code, 'Connecting...', () => this.menu());
+  }
+
+  /** The line broke: back to the room screen, and try again in a moment. */
+  private lost(): void {
+    const { room } = this;
+    this.socket = null;
+    this.online = null;
+    if (!room) return;
+    const wait = Math.min(MOST_WAIT, 2 ** this.tries++);
+    this.setPhase('room');
+    this.controls.play(null);
+    this.screens.waitingRoom(room.code, `Connection lost. Trying again in ${wait} s...`, () => this.menu());
+    this.retry = window.setTimeout(() => this.connect(), wait * 1000);
+  }
+
+  private leaveRoom(): void {
+    clearTimeout(this.retry);
+    if (!this.room) return;
+    const { socket } = this;
+    this.room = null;
+    this.socket = null;
+    socket?.close();
+    this.online = this.local;
+    history.replaceState(null, '', roomUrl(null));
+  }
+
+  /** A client for a line, with the room and its matches shown here. */
+  private client(connection: Connection): OnlineClient {
+    const client = new OnlineClient(this.map, connection, this.hooks);
+    client.onRoom = (room) => {
+      this.tries = 0;
+      if (this.phase === 'room') this.showRoom(room);
+    };
+    client.onMatch = (match) => this.beginOnline(client, match);
+    client.onFull = () => {
+      const code = this.room?.code ?? '';
+      this.leaveRoom();
+      this.friends('', `Room ${code} is full.`);
+    };
+    return client;
+  }
+
+  private showRoom(room: RoomMessage): void {
+    const { online } = this;
+    if (!this.room || !online) return;
+    const actions: RoomActions = {
+      mode: (mode) => online.setMode(mode),
+      pick: (champion) => {
+        this.choice.champion = champion;
+        storage.set('champion', champion);
+        online.pick(champion);
+      },
+      team: (team: Team) => online.setTeam(team),
+      start: () => online.startMatch(),
+      share: () => void this.share(),
+      leave: () => this.menu(),
+    };
+    this.screens.room(this.room.code, room, actions);
+  }
+
+  /** From a match back to the room screen. The match goes on without the player's input. */
+  private toRoom(): void {
+    this.online?.leave();
+    this.numbers.clear();
+    this.controls.play(null);
+    this.setPhase('room');
+    const room = this.online?.room;
+    if (room) this.showRoom(room);
+    else if (this.room) this.screens.waitingRoom(this.room.code, 'Connecting...', () => this.menu());
+  }
+
+  private async share(): Promise<void> {
+    const code = this.room?.code;
+    if (!code) return;
+    const url = roomUrl(code, true);
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: 'Christmas Brawl', text: `Play with me: room ${code}`, url });
+        return;
+      } catch {
+        // Closed without sharing, or not allowed: copy instead.
+      }
+    }
+    this.screens.shareNote((await copyText(url)) ? 'Link copied' : url);
+  }
+
+  private beginOnline(client: OnlineClient, match: OnlineMatch): void {
+    const room = client.room;
+    const me = room?.players.find((p) => p.id === room.you);
+    if (room && me) this.choice = { mode: room.mode, champion: me.champion };
+    this.begin(match);
   }
 
   start(mode: ModeKey, champion: ChampionKey): void {
@@ -139,7 +312,9 @@ export class Game {
 
   rematch(): void {
     const { mode, champion } = this.choice;
-    if (this.online) this.online.start(mode, champion, (play) => this.begin(play));
+    if (this.room) {
+      if (this.isHost) this.online?.startMatch();
+    } else if (this.online) this.online.start(mode, champion, (play) => this.begin(play));
     else this.begin(this.newPlay());
   }
 
@@ -165,7 +340,7 @@ export class Game {
     this.frozen -= frameTime;
     this.events.length = 0;
     let alpha = 1;
-    if (this.phase !== 'menu') {
+    if (this.phase === 'playing' || this.phase === 'result') {
       alpha = play.advance(dt, this.events);
       this.followMatch(dt);
     }
@@ -174,7 +349,8 @@ export class Game {
     this.view.update(this.events, look, aiming, dt, alpha);
     if (this.view.hitStop) this.frozen = this.view.hitStop;
     this.numbers.update(this.view.hits, this.camera, dt);
-    this.hud.update(this.phase === 'menu' ? NO_UNITS : this.view.shown, this.camera);
+    const inMatch = this.phase === 'playing' || this.phase === 'result';
+    this.hud.update(inMatch ? this.view.shown : NO_UNITS, this.camera);
     this.skillIcon.update(this.phase === 'playing' && play.me.alive ? play.me : null);
     this.updateStatus();
   }
@@ -199,7 +375,15 @@ export class Game {
     this.controls.play(null);
     const { report } = this;
     const stats = { lines: report.lines, copy: () => copyText(report.text(this.device())) };
-    this.screens.result(title, detail, () => this.rematch(), () => this.menu(), stats);
+    if (!this.room) return this.screens.result(title, detail, () => this.rematch(), () => this.menu(), stats);
+    // In a room the host starts the next match for everyone, from here or from the room.
+    const rematch = this.isHost ? () => this.rematch() : null;
+    this.screens.result(title, detail, rematch, () => this.toRoom(), stats, { rematch: 'Rematch', back: 'Room' });
+  }
+
+  private get isHost(): boolean {
+    const room = this.online?.room;
+    return room !== null && room !== undefined && room.host === room.you;
   }
 
   private pickChampion(mode: ModeKey): void {
@@ -209,7 +393,10 @@ export class Game {
   private setPhase(phase: Phase): void {
     this.phase = phase;
     document.body.classList.toggle('playing', phase === 'playing');
-    document.body.classList.toggle('in-menu', phase === 'menu');
+    // Only in the menus may the page reload itself for a new build; in a room it would leave it.
+    document.body.classList.toggle('in-menu', phase === 'menu' && !this.room);
+    document.body.classList.toggle('in-room', phase === 'room');
+    document.body.classList.toggle('with-friends', this.room !== null);
   }
 
   private newPlay(): Play {

@@ -2,6 +2,22 @@
 
 One entry per milestone, newest first. How things work now is in `CLAUDE.md`.
 
+## M7.2: rooms on Cloudflare (2026-12-18)
+
+Rooms with codes, a share link, champion and team pick, bots in the free places, host and
+rematch. `src/net/room.ts` holds all of it and runs in the page and in a Cloudflare Durable
+Object (`server/worker.ts`, a thin adapter). Tried with two browser tabs on `wrangler dev`
+and on Cloudflare itself: join, picks, 2 v 2 together, result, rematch from the room screen,
+lost line and back. Details in `docs/m7-plan.md`.
+
+Found on the way:
+- `src/assets/manifest.ts` read Vite's `import.meta.env`, which does not exist on the server
+  and would have crashed it at start. Now optional.
+- A WebSocket to a server that hangs stays "connecting" forever. Now 8 s, then a new try.
+- A match that nobody plays never ended, and kept the room awake: 60 s without input ends it.
+- On Windows, stopping `wrangler dev` leaves `workerd.exe` running, and the next one then fights
+  for the port. At first that looked like a bug in the room.
+
 ## M7.2 step 1: the message-counting test (2026-12-18)
 
 The user agreed to Cloudflare, with `wrangler` as a development dependency. Inputs now go 2 per

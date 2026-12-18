@@ -15,9 +15,10 @@
 - **Phone result after M6:** 90 fps on high with the cartoon look, the screen's maximum.
 - **M7, multiplayer**, after [docs/m7-plan.md](docs/m7-plan.md), in three steps. **M7.1 done**: the online
   game inside the page, with prediction and fake lag. The phone test said GO: `lag=100` felt like
-  offline. **Now: M7.2 on Cloudflare** (free, no card). Step 1 done: the free limit counts 20
-  WebSocket messages as one, so Cloudflare fits. Wrangler is logged in on this computer. Next:
-  rooms on a Durable Object, after the user's OK.
+  offline. **M7.2 built**: rooms on Cloudflare (free, no card), one
+  Durable Object per room, deployed at `wss://christmas-brawl.christmas-brawl.workers.dev` (the
+  user keeps that subdomain). **Now: the user tests with two phones on different networks**, from
+  https://main--capable-cocada.netlify.app/ and "With friends". Then M7.3 after their OK.
 - The public site is behind `main`: `release` still has the Archer at 140 HP.
 - History and reasons per milestone: [docs/progress.md](docs/progress.md). Add an entry at each milestone.
 
@@ -41,10 +42,17 @@ either: [docs/roadmap.md](docs/roadmap.md).
     corrects it from snapshots; others are drawn 100 ms late. Only the server decides hits,
     damage, charge and death.
   - `?net=local` runs the Room inside the page; `?lag=100&jitter=40&stall=2` makes the line bad.
+  - A Room has up to 4 people. The first is the host: picks the mode and starts. Everyone picks a
+    champion and a team; bots fill the rest. The host's Rematch starts the next match for all.
+    A match ends when every team with a person has its result, or after 60 s without any input.
+  - `socket.ts` is the WebSocket of the client. It retries a lost line: 1, 2, 4, 8, then 10 s.
   - `game.ts` plays a `Play` (`src/play.ts`): `OfflinePlay` or `OnlineMatch`. Draw from
     `play.world`, a `WorldView`, never from a `World` directly.
 - `server/` is the Cloudflare Worker (`wrangler.jsonc` at the top): only a thin adapter around
-  `src/net`. `npm run dev:server` runs it here, `npm run check:server` type-checks it,
+  `src/net`. `/room/ABCD` goes to the Durable Object `GameRoom` named ABCD. Between matches it
+  runs no timer, so it may hibernate: each WebSocket keeps its player as an attachment, storage
+  the mode. Keep it so: a timer or menu pings would keep it awake and use the free time.
+  `npm run dev:server` leaves `workerd.exe` running on Windows when stopped: end those processes. `npm run dev:server` runs it here, `npm run check:server` type-checks it,
   `npm run deploy:server` publishes it. Never commit an account id or token.
 - Clients send 2 inputs per message, 15 per second, because the free plan counts messages from
   players (`INPUTS_PER_MESSAGE` in `messages.ts`). Keep it that way.
@@ -88,7 +96,7 @@ either: [docs/roadmap.md](docs/roadmap.md).
 - R restarts, Esc goes to the menu.
 - `src/ui/skillIcon.ts` shows the super charge on computers and phones. On touch it lies
   exactly under the skill stick: both use the `--special` sizes set in `touch.css`.
-- URL options: `?mode=duel|teams2v2|ffa` and `?champion=tank` skip the menu, `?touch` (sticks on a computer), `?assets`, `?net=local` and `?lag=`, `&jitter=`, `&stall=` (online in the page).
+- URL options: `?mode=duel|teams2v2|ffa` and `?champion=tank` skip the menu, `?touch` (sticks on a computer), `?assets`, `?room=ABCD` (join a room), `?server=ws://localhost:8787` (rooms on `npm run dev:server`), `?net=local` and `?lag=`, `&jitter=`, `&stall=` (online in the page).
 
 - `src/ui/mobileShell.ts` asks for fullscreen on a phone held sideways, and the match waits.
   `public/manifest.webmanifest` does the same for "Add to Home screen" (needs https).
@@ -209,7 +217,7 @@ Original game: NEVER use Supercell names, characters or art.
   models. No game engine, no physics library: circle-vs-circle and circle-vs-box
   collisions only.
 - `npm run dev` to play, `npm run dev:phone` to also open it from a phone on the same Wi-Fi.
-  Online play runs in the page (`?net=local`) until the Cloudflare server of M7.2 is up.
+  Rooms need the Cloudflare server; `?net=local` runs online play inside the page.
 - Deploy: Netlify builds from Git with `netlify.toml`, less than a minute after a push.
   - `release` is production, the public site: https://capable-cocada.netlify.app. Only when the
     user says "release".
@@ -298,7 +306,7 @@ ui/ (HTML/CSS overlay) · assets/ · data/ · debug/
 - M6 part 1: mobile performance, quality setting, fps line — DONE
 - M6 part 2: toon shading, outlines, hit feedback + the vs-bots version on Netlify — DONE
 - M7.1 online game in the page: prediction, interpolation, fake lag — DONE
-- M7.2 Fly.io server and rooms — NEXT, after the phone test of M7.1
+- M7.2 Cloudflare server and rooms — DONE, waiting for the two-phone test
 - M7.3 disconnecting, feel and fairness
 ## Working rules
 - Keep it simple and readable. No new libraries without asking.

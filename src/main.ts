@@ -2,6 +2,8 @@
 //   /?mode=teams2v2   skip the menu: duel, teams2v2 or ffa
 //   /?champion=tank   the same, as the Tank
 //   /?touch           show the touch sticks on a computer, usable with the mouse
+//   /?room=ABCD       join that room with friends (the link the room screen shares)
+//   /?server=ws://localhost:8787   rooms on `npm run dev:server` instead of Cloudflare
 //   /?net=local       play online against a server inside the page, see src/net
 //   /?lag=100         the same with 100 ms more for a round trip. Also &jitter=40 (ms, at random)
 //                     and &stall=2 (a pause of 0.3 s about every 2 s)
@@ -77,6 +79,9 @@ function choice<T extends string>(name: string, options: Record<T, unknown>): T 
   return Object.hasOwn(options, value) ? (value as T) : undefined;
 }
 
+/** The online server for rooms. `?server=ws://localhost:8787` uses `npm run dev:server` instead. */
+const SERVER = params.get('server') ?? 'wss://christmas-brawl.christmas-brawl.workers.dev';
+
 /** A number of the URL that is at least 0. */
 const amount = (name: string) => Math.max(0, Number(params.get(name)) || 0);
 
@@ -100,13 +105,15 @@ async function start() {
     view = startAssetCheck(lib, scene, setStatus);
   } else {
     const portraits = takePortraits(renderer, lib);
-    const playing = (game = new Game(lib, scene, renderer.domElement, overlay, portraits, params.has('touch'), setStatus, localServer()));
+    const playing = (game = new Game(lib, scene, renderer.domElement, overlay, portraits, params.has('touch'), setStatus, localServer(), SERVER));
     const alias = choice('mode', MODE_ALIASES);
     const mode = alias ? MODE_ALIASES[alias] : choice<ModeKey>('mode', MODES);
     const champion = choice<ChampionKey>('champion', CHAMPIONS);
-    if (mode || champion) playing.start(mode ?? 'duel', champion ?? 'archer');
+    const room = (params.get('room') ?? '').toUpperCase();
+    if (/^[A-Z]{4}$/.test(room)) playing.friends(room);
+    else if (mode || champion) playing.start(mode ?? 'duel', champion ?? 'archer');
     else playing.menu();
-    shell = new MobileShell(overlay, () => playing.menu(), () => playing.rematch());
+    shell = new MobileShell(overlay, () => playing.back(), () => playing.rematch());
     view = playing;
   }
   camera = view.camera;

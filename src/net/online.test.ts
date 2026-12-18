@@ -98,7 +98,12 @@ describe('online match', () => {
     for (const lag of [{}, { lag: 100, jitter: 40 }, { lag: 250 }]) {
       const rig = playOnline({ mode: 'duel', lag }, busy);
       rig.run(0.5);
-      for (const u of rig.real.world.units) if (u.id !== rig.match.me.id) rig.real.world.damage(u, 1e9);
+      // The enemy stays, or the match would end, but far away and stunned.
+      for (const u of rig.real.world.units) {
+        if (u.id === rig.match.me.id) continue;
+        Object.assign(u, { x: 40, z: 34 });
+        rig.real.world.applyStatus(u, { kind: 'stun', time: 1000 });
+      }
       const fixes = (rig.match as unknown as { fixes: unknown[] }).fixes;
       fixes.length = 0;
       rig.run(10);
@@ -134,8 +139,11 @@ describe('messages from a client', () => {
     const input = (i: unknown) => JSON.stringify({ t: 'input', match: 1, i: [i] });
     for (const text of [
       'nonsense',
-      '{"t":"start","ask":1,"mode":"chess","champion":"archer"}',
-      '{"t":"start","ask":1,"mode":"duel","champion":"__proto__"}',
+      '{"t":"mode","mode":"chess"}',
+      '{"t":"pick","champion":"__proto__"}',
+      '{"t":"team","team":7}',
+      '{"t":"hello","name":"<b>loud</b>"}',
+      '{"t":"hello","name":"a very long name indeed"}',
       input([1, 'fast', 0, null, null, 0, 0]),
       input([1.5, 0, 0, null, null, 0, 0]),
       input([1, 0, 0, null, null, 0]),
@@ -191,6 +199,7 @@ describe('src/net', () => {
   const sources = import.meta.glob('./*.ts', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
   it('can run on a server: no three.js, DOM or input', () => {
     for (const [file, source] of Object.entries(sources)) {
+      if (file.endsWith('.test.ts')) continue;
       for (const [, path] of source.matchAll(/from '([^']+)'/g)) {
         expect(path, `${file} imports ${path}`).toMatch(/^(\.\/|\.\.\/(sim|data)\/|\.\.\/play$)/);
       }

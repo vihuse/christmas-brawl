@@ -101,3 +101,5 @@ body:not(.playing) .mobile-shell :is(.leave, .restart) { display: none; }
   0%, 25% { transform: rotate(0); }
   60%, 100% { transform: rotate(-90deg); }
 }
+/* In a room only the host starts the next match, from the result or the room screen. */
+body.with-friends .mobile-shell .restart { display: none; }

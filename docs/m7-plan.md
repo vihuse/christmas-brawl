@@ -1,6 +1,6 @@
 # M7: multiplayer with friends
 
-**Status: M7.1 done, phone test GO. M7.2 on Cloudflare waits for the user's OK.** Plan written 2026-12-17, decisions taken the same day.
+**Status: M7.1 done, phone test GO. M7.2 built on Cloudflare, waits for the two-phone test.** Plan written 2026-12-17, decisions taken the same day.
 
 Friends on phones play together: create a room, share a short code, join, play. Bots fill
 the empty places. Modes: duel, teams2v2, ffa. No accounts, no matchmaking.
@@ -202,6 +202,22 @@ minute to wake**: the first friend waits on the room screen. Traffic: 5 GB a mon
 a card was not checked yet; it must be before choosing it. No limit per message, so the
 inputs could stay at 30 per second.
 
+### M7.2 as built
+- "With friends" in the menu: a name, then **New room** (a random code of 4 letters without I
+  and O) or a code. The link `?room=ABCD` opens the same screen with the code filled in.
+- The room screen: mode (host only, and only modes everyone fits in), the teams with names and
+  champions, Bot in the free places, a tap on a team with room moves you there, champion pick,
+  Start (host) and Send link (the phone's share sheet, or copy). A third person in a duel turns
+  it into a free-for-all.
+- After a match: the host gets Rematch and Room, the others Room. Rematch pulls everyone in,
+  also from the room screen. ✕ in a match goes back to the room; the unit stands still.
+- A lost line: the room screen says so and tries again after 1, 2, 4, 8, then every 10 s. A
+  line that does not open within 8 s counts as lost. Back in, a player is new (M7.3 rejoins).
+- Costs: no timer between matches, so the room hibernates after 10 s and costs nothing while
+  phones wait in it; keep-alives every 30 s are answered by Cloudflare without waking it. A match
+  without any input for 60 s ends, so locked phones do not keep it awake.
+- Measured from this computer to Cloudflare: ping 83 ms, 0 corrections.
+
 ## Hosting: the first comparison
 
 Fly.io was the first choice and is dropped: it needs a card. Kept for the numbers.
@@ -316,7 +332,7 @@ its shots, fake lag, numbers in the `?perf` panel. All in `src/net`, no server y
   100 ms of delay, and the head start of the inputs. Without any lag it is 167 ms, because the
   own unit runs ahead of the server by its inputs that are on their way.
 
-### M7.2 Real server and rooms
+### M7.2 Real server and rooms: BUILT 2026-12-18, waiting for the two-phone test
 Cloudflare, see "M7.2 on Cloudflare" above: first the test of how messages count, then rooms
 with a code of 4 letters, a share link, champions, teams, modes, bots and rematch. The user makes
 the Cloudflare account first.
