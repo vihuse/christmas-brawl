@@ -13,7 +13,8 @@
     "inspect-assets": "node --experimental-strip-types scripts/inspect-assets.ts assets_raw > docs/assets.md",
     "dev:server": "wrangler dev",
     "deploy:server": "wrangler deploy",
-    "check:server": "wrangler types server/worker-configuration.d.ts && tsc -p server"
+    "check:server": "wrangler types server/worker-configuration.d.ts && tsc -p server",
+    "fake-player": "node scripts/fake-player.mjs"
   },
   "dependencies": {
     "three": "^0.187.0"

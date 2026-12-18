@@ -12,5 +12,5 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["src", "scripts/balance.ts"]
+  "include": ["src", "scripts/balance.ts", "scripts/fake-player.ts"]
 }

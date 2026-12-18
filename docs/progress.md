@@ -2,6 +2,19 @@
 
 One entry per milestone, newest first. How things work now is in `CLAUDE.md`.
 
+## M7.2: fake player and iPhone check (2026-12-18)
+
+- `npm run fake-player CODE` joins a room from the PC over the real Cloudflare server, like a
+  phone, and plays with the game's own bot. The bot now takes a `BotView` (map, units, walls,
+  paths), so it runs on the online client's copy of the world too. Tried on Cloudflare: a tab
+  hosted room FAKE, the fake Archer joined, won the match in 30 s (ping 95 ms, corrections at
+  most 0.07) and the rematch.
+- iPhone and iPad Safari, checked in the code and in the Browser pane with fullscreen switched
+  off; no real Apple device here. iPhone: the prompt gives the Home Screen tip and "Play here";
+  the room screens fit at 667 x 320. Fixed: text fields could refuse typing on iOS (the page
+  turns selection off), autocorrect on the name and code, and Safari's own sign of the Home
+  Screen app (`navigator.standalone`). The build needs iOS 16.4 or newer.
+
 ## M7.2: rooms on Cloudflare (2026-12-18)
 
 Rooms with codes, a share link, champion and team pick, bots in the free places, host and

@@ -83,10 +83,15 @@ export class MobileShell {
     this.update();
   }
 
+  /** Opened from the home screen. Safari on iOS also says so in its own way. */
+  private get isInstalled(): boolean {
+    return this.installed.matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
+  }
+
   /** Asks for fullscreen on a phone held sideways, until it is on or the player says no. */
   private update(): void {
     const phone = document.body.classList.contains('touch') && !this.portrait.matches;
-    this.prompt.hidden = !phone || this.answered || this.installed.matches || document.fullscreenElement !== null;
+    this.prompt.hidden = !phone || this.answered || this.isInstalled || document.fullscreenElement !== null;
   }
 }
 

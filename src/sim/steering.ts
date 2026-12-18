@@ -4,7 +4,8 @@
 import { BOT } from '../data/bots';
 import type { Vec2 } from './collision';
 import type { Unit } from './unit';
-import { STEP, type World } from './world';
+import type { BotView } from './bot';
+import { STEP } from './world';
 
 /** A change of more than 15 degrees counts as a new direction. */
 const SAME_DIRECTION = Math.cos(Math.PI / 12);
@@ -39,7 +40,7 @@ export class Steering {
   private heading: Vec2 | null = null;
 
   /** The direction to a place, around rocks. Looks for a new path a few times per second. */
-  towards(me: Unit, goal: Vec2, world: World): Vec2 {
+  towards(me: Unit, goal: Vec2, world: BotView): Vec2 {
     this.pathLeft -= STEP;
     if (this.pathLeft <= 0) {
       this.pathLeft = BOT.repathTime;
@@ -50,7 +51,7 @@ export class Steering {
   }
 
   /** Call once per step with the direction the bot wants, or null to stand still. */
-  move(me: Unit, wanted: Vec2 | null, world: World): Vec2 {
+  move(me: Unit, wanted: Vec2 | null, world: BotView): Vec2 {
     this.keepLeft -= STEP;
     if (!wanted) {
       this.chosen = this.heading = null;
@@ -67,12 +68,12 @@ export class Steering {
   }
 
   /** Leaves a direction early only for one that is really better, or it would flip at every bump. */
-  private shouldDodge(me: Unit, from: Vec2, to: Vec2, world: World): boolean {
+  private shouldDodge(me: Unit, from: Vec2, to: Vec2, world: BotView): boolean {
     const kept = BOT.keepDirection - this.keepLeft;
     return kept >= BOT.keepBlocked && this.blocked(me, from, world) && !this.blocked(me, to, world);
   }
 
-  private blocked(me: Unit, dir: Vec2, world: World): boolean {
+  private blocked(me: Unit, dir: Vec2, world: BotView): boolean {
     const ahead = { x: me.x + dir.x * BLOCKED_WITHIN, z: me.z + dir.z * BLOCKED_WITHIN };
     return !world.paths.clear(me, ahead, me.def.radius * BODY_FIT);
   }

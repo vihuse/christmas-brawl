@@ -11,6 +11,9 @@ import { canSee } from './targeting';
 import { IDLE, type Intent, type Unit } from './unit';
 import { STEP, type World } from './world';
 
+/** What a bot needs to know: a World, or the copy of one that an online client keeps. */
+export type BotView = Pick<World, 'map' | 'units' | 'solids' | 'paths'>;
+
 /** Close enough to a place to call it reached. */
 const ARRIVED = 1.2;
 /** How far ahead it looks for rocks when it runs sideways or backwards. */
@@ -55,7 +58,7 @@ export class Bot {
   }
 
   /** Call once per step of the world. */
-  think(world: World): Intent {
+  think(world: BotView): Intent {
     const me = world.units.find((u) => u.id === this.unitId);
     if (!me?.alive) return IDLE;
     this.hurtLeft = me.hp < this.lastHp ? BOT.hurtTime : Math.max(0, this.hurtLeft - STEP);
@@ -66,7 +69,7 @@ export class Bot {
   }
 
   /** Picks the nearest enemy in sight. Null if there is none. */
-  private look(me: Unit, world: World): Target | null {
+  private look(me: Unit, world: BotView): Target | null {
     let nearest: Unit | null = null;
     let best = Infinity;
     for (const u of world.units) {
@@ -95,7 +98,7 @@ export class Bot {
     return this.target;
   }
 
-  private fight(me: Unit, target: Target, world: World): Intent {
+  private fight(me: Unit, target: Target, world: BotView): Intent {
     const { basic, skill } = me.def;
     const { unit: enemy, at } = target;
     const distance = Math.hypot(at.x - me.x, at.z - me.z);
@@ -135,7 +138,7 @@ export class Bot {
   }
 
   /** Melee units run at the enemy. Shooters keep their distance and move sideways. */
-  private footwork(me: Unit, { at }: Target, distance: number, canShoot: boolean, world: World): Vec2 | null {
+  private footwork(me: Unit, { at }: Target, distance: number, canShoot: boolean, world: BotView): Vec2 | null {
     const { basic } = me.def;
     const approach = this.steering.towards(me, at, world);
     if (!canShoot) return approach;
@@ -162,7 +165,7 @@ export class Bot {
   }
 
   /** Nobody in sight: walks from bush to bush, because that is where enemies hide. */
-  private search(me: Unit, world: World): Intent {
+  private search(me: Unit, world: BotView): Intent {
     const { bushes } = world.map;
     if (this.goal && Math.hypot(this.goal.x - me.x, this.goal.z - me.z) < ARRIVED) this.goal = null;
     if (!this.goal) {

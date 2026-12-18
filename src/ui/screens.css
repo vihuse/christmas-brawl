@@ -145,6 +145,9 @@
   color: #fff;
   font: inherit;
   font-size: 18px;
+  /* The page turns selection off; Safari on iOS then may not let anyone type here. */
+  -webkit-user-select: text;
+  user-select: text;
 }
 .screen input:focus { outline: none; border-color: #ffd23f; }
 .screen .friends-cards { max-width: 620px; }

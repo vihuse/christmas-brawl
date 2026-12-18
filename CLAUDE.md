@@ -46,6 +46,10 @@ either: [docs/roadmap.md](docs/roadmap.md).
     champion and a team; bots fill the rest. The host's Rematch starts the next match for all.
     A match ends when every team with a person has its result, or after 60 s without any input.
   - `socket.ts` is the WebSocket of the client. It retries a lost line: 1, 2, 4, 8, then 10 s.
+  - `npm run fake-player CODE` (`scripts/fake-player.ts`) joins a room over the real server from
+    this PC and plays with the game's `Bot` on the client's copy of the world (`BotView`). Options:
+    `champion=tank`, `name=`, `count=1..3`, `server=ws://localhost:8787`. Stopping its task leaves
+    the node process running on Windows: end it by its process id.
   - `game.ts` plays a `Play` (`src/play.ts`): `OfflinePlay` or `OnlineMatch`. Draw from
     `play.world`, a `WorldView`, never from a `World` directly.
 - `server/` is the Cloudflare Worker (`wrangler.jsonc` at the top): only a thin adapter around
@@ -100,6 +104,10 @@ either: [docs/roadmap.md](docs/roadmap.md).
 
 - `src/ui/mobileShell.ts` asks for fullscreen on a phone held sideways, and the match waits.
   `public/manifest.webmanifest` does the same for "Add to Home screen" (needs https).
+- iPhone Safari has no fullscreen for pages: the prompt there says Share, then Add to Home Screen,
+  and offers "Play here". iPad Safari has it. The build needs iOS 16.4 or newer. A shared link
+  opens in Safari, not in the Home Screen app: there, type the code. Text fields need
+  `user-select: text`, because the page turns selection off.
 
 ### Camera and performance
 - On touch the player stays at or above the centre of the screen and away from the side edges

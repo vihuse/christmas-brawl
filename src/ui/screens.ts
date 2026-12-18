@@ -69,11 +69,11 @@ export class Screens {
    */
   friends(name: string, code: string, onGo: (name: string, code: string | null) => void, onBack: () => void, problem = ''): void {
     this.show(`<header><button class="back">‹ Back</button><h2>Play with friends</h2></header>
-      <label class="field">Your name <input class="name" maxlength="12" autocomplete="nickname" value="${escape(name)}"></label>
+      <label class="field">Your name <input class="name" maxlength="12" autocomplete="nickname" autocorrect="off" spellcheck="false" enterkeyhint="done" value="${escape(name)}"></label>
       <div class="cards friends-cards">
         ${code ? '' : '<button class="card create"><b>New room</b><p>You get a link to send</p></button>'}
         <div class="card join"><b>${code ? `Room ${escape(code)}` : 'Join a room'}</b>
-          <input class="code" maxlength="4" placeholder="CODE" autocapitalize="characters" autocomplete="off" spellcheck="false" value="${escape(code)}" ${code ? 'hidden' : ''}>
+          <input class="code" maxlength="4" placeholder="CODE" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go" value="${escape(code)}" ${code ? 'hidden' : ''}>
           <button class="main go">Join</button></div>
       </div>
       <p class="problem">${escape(problem)}</p>`);
