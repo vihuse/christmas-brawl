@@ -55,10 +55,10 @@ class Rig {
       },
       /** The line breaks without a word. */
       drop: () => seat.closed(),
-      /** An input for the next step, so that nobody is taken for gone. */
-      input: () => {
+      /** An input for the next step, so that nobody is taken for gone. @param move whether someone touches the stick */
+      input: (move = 0) => {
         const tick = (this.room as unknown as { tick: number }).tick + 1;
-        say({ t: 'input', match: last<StartMessage>('start')!.match, i: [[tick, 0, 0, null, null, 0, 0]] });
+        say({ t: 'input', match: last<StartMessage>('start')!.match, i: [[tick, move, 0, null, null, 0, 0]] });
       },
     };
   }
@@ -90,11 +90,11 @@ class Rig {
   }
 
   /** The server sleeps and wakes up. Lines that are not given are lost meanwhile. */
-  restart(open: { seat: Seat; line: Line }[] = []): void {
+  restart(open: { seat: Seat; line: Line }[] = []): Seat[] {
     const saved = JSON.parse(JSON.stringify(this.room.save())) as SavedRoom;
     const lines = open.map(({ seat, line }) => ({ line, player: seat.player! }));
     this.room = this.make();
-    this.room.load(saved, lines);
+    return this.room.load(saved, lines);
   }
 
   /** Everyone stays alive, whatever the bots do. */
@@ -422,6 +422,79 @@ describe('Room: leaving and coming back', () => {
     const { rig } = started();
     rig.play(70);
     expect(rig.room.playing).toBe(false);
+  });
+
+  it('ends it too when the pages are open but nobody touches them, and says so', () => {
+    const { rig, all } = started();
+    const [a, b] = all;
+    rig.play(55, a, b);
+    expect(rig.room.playing).toBe(true);
+    a.input(1);
+    rig.play(55, a, b);
+    expect(rig.room.playing).toBe(true);
+    expect(a.room.playing).toBe(true);
+    rig.play(10, a, b);
+    expect(rig.room.playing).toBe(false);
+    expect([a.room.playing, b.room.playing]).toEqual([false, false]);
+  });
+
+  it('ends for the last one who is there, however busy fake players are', () => {
+    const rig = new Rig();
+    const a = rig.connect('Ana', EMPTY);
+    const b = rig.connect('Bo');
+    const elf = rig.connect('Elf', undefined, true);
+    rig.go(a, b, elf);
+    rig.nobodyDies();
+    b.say({ t: 'quit' });
+    const busy = { input: () => elf.input(1) };
+    // Ana's phone is locked: the line is open, but nothing comes.
+    rig.play(58, busy);
+    expect(rig.room.playing).toBe(true);
+    rig.play(5, busy);
+    expect(rig.room.playing).toBe(false);
+  });
+
+  it('expires when the only line is that of a sleeping phone, also if the server slept too', () => {
+    const rig = new Rig();
+    const a = rig.connect('Ana', EMPTY);
+    rig.wait(5 * 60 * SECOND);
+    rig.restart([a]);
+    rig.wait(4 * 60 * SECOND);
+    expect(rig.room.save()).not.toBeNull();
+    rig.wait(2 * 60 * SECOND);
+    expect(a.bye).toBe('gone');
+    expect(rig.room.save()).toBeNull();
+    expect(rig.room.due).toBeNull();
+    expect(rig.connect('Ana').bye).toBe('gone');
+  });
+
+  it('expires 10 minutes after the last person, even with fake players in it', () => {
+    const rig = new Rig();
+    const a = rig.connect('Ana', EMPTY);
+    const elf = rig.connect('Elf', undefined, true);
+    a.drop();
+    for (let i = 0; i < 9; i++) {
+      rig.wait(60 * SECOND);
+      elf.say({ t: 'ping', id: 1 });
+    }
+    expect(elf.open).toBe(true);
+    rig.wait(61 * SECOND);
+    expect(elf.bye).toBe('gone');
+    expect(rig.connect('Ana').bye).toBe('gone');
+  });
+
+  it('finds dead lines although the server sleeps in between', () => {
+    const rig = new Rig();
+    const a = rig.connect('Ana', EMPTY);
+    const b = rig.connect('Bo');
+    let seats = [a.seat, b.seat];
+    for (let i = 0; i < 5; i++) {
+      seats[1].receive('{"t":"ping","id":1}');
+      rig.wait(30 * SECOND);
+      seats = rig.restart([a, b]);
+    }
+    expect(b.room.players[0]).toMatchObject({ name: 'Ana', away: true });
+    expect(b.isHost).toBe(true);
   });
 });
 

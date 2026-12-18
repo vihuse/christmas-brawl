@@ -10,7 +10,7 @@ import type { SimEvent } from '../sim/world';
 import type { LobbyPlan } from './lobby';
 
 /** Goes up when an old page could not play with a new server. The page then has to reload. */
-export const PROTOCOL = 3;
+export const PROTOCOL = 4;
 
 /** The server sends a snapshot after every this many sim steps: 15 per second. */
 export const SNAPSHOT_EVERY = 2;
@@ -36,7 +36,7 @@ export type ClientMessage =
   | { t: 'name'; name: string }
   /** The host decides about teams and bots, everyone about their champion and team. */
   | { t: 'plan'; plan: LobbyPlan }
-  /** One bot more or fewer in a team. The team after the last one is a new team. */
+  /** One bot more or fewer, or a whole team of them in teams of 2 or 3. The team after the last one is a new one. */
   | { t: 'bot'; team: Team; add: boolean }
   | { t: 'pick'; champion: ChampionKey }
   | { t: 'team'; team: Team }
@@ -71,6 +71,8 @@ export interface RoomMessage {
   busy: boolean;
   /** Everyone is ready: the match starts in this many ms. */
   startsIn: number | null;
+  /** The receiver is in a match. Not any more if it ended early because nobody played. */
+  playing: boolean;
   /** The receiver's unit still fights, or comes back soon, played by a bot: they can go back into the match. */
   canReturn: boolean;
 }

@@ -10,10 +10,28 @@ get in its way. The current milestones are in `CLAUDE.md`.
 - **M8: Showdown loop**, for free-for-all and teams. A shrinking zone and breakable power-up boxes, starting
   with one kind: more HP and damage that stack. A bigger map for 6 to 8 players. Later more kinds
   of box: heal, traps, debuffs. The zone replaces the rule that bushes stop hiding after 90 s.
-- **M9: six new champions in one batch**, from the table below, with tests and the balance sim.
+- **M9: new champions in one batch**, with tests and the balance sim. Which ones comes from the user's own ideas,
+  see below; the table of champions is only a first list. Ask first.
 - **M10: map editor in the menu** that writes the ASCII format, plus new maps and kinds of obstacle. The lobby
   already has a place for the choice of map.
 - **Later:** match stats per player and champion, and a simple ranking.
+
+## Direction: its own game (decided 2026-12-18)
+- It should stop feeling like a Brawl Stars clone. New modes and champions come from the user's own ideas.
+  **Ask before adding or designing any.**
+- **Lobby switches** for fun rules, set by the host. First ideas: giant heads, ice floor.
+
+## Way of working (decided 2026-12-18)
+- Feel (controls, netcode, camera): small steps, each tested by the user.
+- Content (champions, maps, boxes), once its system exists: big batches, with tests, the balance sim and one
+  playtest by the user.
+- The user mostly tests alone: phone and PC, `npm run fake-player`, "Last matches". The time of friends is for when it
+  is polished.
+- No release until the user says so, to save Netlify credits.
+
+## To watch
+- **Respawn of 10 s** in team modes: maybe too long in 2 v 2. The value stays in `src/data/rules.ts`.
+- **Spawn shield** also blocks stuns and slows, and bots do not shoot at it. Decided: it stays so.
 
 ## The game
 - Mobile-first, landscape, played with friends on phones.
@@ -49,6 +67,17 @@ Personalities by role. Today they all rush straight in, which makes matches shor
 | Mage | Sleep |
 | Knight | Frenzy aura |
 | Rogue | Traps and poison |
+
+### Unused assets for future champions
+All in `assets_raw`, checked against [assets.md](assets.md). Names are files of KayKit Adventurers unless said otherwise.
+- **Barbarian:** `mug_full`, `mug_empty`, `axe_1handed`, `axe_2handed`, `shield_round_barbarian`.
+- **Mage:** `staff`, `wand`, `spellbook_open`, `spellbook_closed`.
+- **Ranger:** a real bow, `bow` and `bow_withString`, with `arrow_bow` and `quiver`.
+- **Rogue:** `dagger`, one for each hand, and `smokebomb`.
+- **For anyone:** `sword_2handed`, `axe_2handed`, and shields with spikes, `shield_spikes` and `shield_spikes_color`.
+- **Mannequin:** `Mannequin_Medium`, with the clip `T-Pose`.
+- **Four skeletons:** Mage, Minion, Rogue, Warrior.
+- **Animation sets** `Rig_Medium_Special`, `Rig_Medium_Tools` and `Rig_Medium_Simulation`. All fit every character here.
 
 ## Online multiplayer
 - An authoritative server over WebSockets. The plan is in [m7-plan.md](m7-plan.md).

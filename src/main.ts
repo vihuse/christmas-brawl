@@ -15,10 +15,10 @@ import { arena01 } from './data/maps/arena01';
 import { PRESETS } from './data/modes';
 import { startAssetCheck } from './debug/assetCheck';
 import { Game } from './game';
+import { ChampionStage } from './render/championStage';
 import { QUALITY } from './render/config';
 import { LocalServer } from './net/localServer';
 import { SKY, SUN, SUN_DIRECTION } from './render/ground';
-import { takePortraits } from './render/portraits';
 import { QUALITY_CHOICES, QualitySetting, type QualityChoice } from './render/quality';
 import { OUTLINE_LAYER } from './render/toon';
 import { parseMap } from './sim/map';
@@ -101,11 +101,12 @@ async function start() {
   let view: { camera: THREE.PerspectiveCamera; update: (dt: number) => void };
   let shell: MobileShell | undefined;
   let game: Game | undefined;
+  let stage: ChampionStage | undefined;
   if (params.has('assets')) {
     view = startAssetCheck(lib, scene, setStatus);
   } else {
-    const portraits = takePortraits(renderer, lib);
-    const playing = (game = new Game(lib, scene, renderer.domElement, overlay, portraits, params.has('touch'), setStatus, localServer(), SERVER));
+    stage = new ChampionStage(renderer, lib);
+    const playing = (game = new Game(lib, scene, renderer.domElement, overlay, params.has('touch'), setStatus, localServer(), SERVER));
     const mode = choice('mode', PRESETS);
     const champion = choice<ChampionKey>('champion', CHAMPIONS);
     const room = (params.get('room') ?? '').toUpperCase();
@@ -133,20 +134,25 @@ async function start() {
   window.addEventListener('resize', resize);
 
   // Compile every shader now, also of hidden objects, so first uses do not stutter.
-  await renderer.compileAsync(scene, view.camera);
+  await Promise.all([renderer.compileAsync(scene, view.camera), stage?.compile()]);
 
   const timer = new THREE.Timer();
   renderer.setAnimationLoop((t) => {
     timer.update(t);
+    // Below 10 fps, and after coming back to the tab, the game slows down instead of jumping.
+    const dt = Math.min(timer.getDelta(), 0.1);
     if (shell?.blocking) {
       game?.idle();
+      const models = game?.menuModels;
+      if (models) stage!.render(models, dt);
       return perf.pause();
     }
     perf.begin();
-    // Below 10 fps, and after coming back to the tab, the game slows down instead of jumping.
-    view.update(Math.min(timer.getDelta(), 0.1));
+    view.update(dt);
     perf.beginRender();
-    renderer.render(scene, view.camera);
+    const models = game?.menuModels;
+    if (models) stage!.render(models, dt);
+    else renderer.render(scene, view.camera);
     perf.end();
   });
 }

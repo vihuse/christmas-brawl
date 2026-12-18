@@ -2,6 +2,30 @@
 
 One entry per milestone, newest first. How things work now is in `CLAUDE.md`.
 
+## M7.5: live champions, whole teams, no ghost rooms (2026-12-18)
+From the user's test of M7.4.
+
+- **Home screen:** the champions stand there as small live models that turn slowly. A tap picks one, with its numbers
+  below. The name is a field in place. The champion page and the name page are gone, also from the lobby, where the same
+  models are smaller. The game's own renderer draws them into windows of the page at 30 pictures per second, and no
+  longer draws the arena behind the menus.
+- **Teams of 2 and 3** are always full and equal: bots fill the places without a person. "+" adds a team, "×" takes out a
+  team of bots. A team with people in it has no "×", and two teams always stay. Free-for-all is as before, per place.
+- **Stale matches.** What was wrong:
+  - A page sends inputs all the time, also when nobody touches it, and so does a fake player. So the rule of 60 s
+    without input hardly ever counted. Now only what a person does counts: moving, attacking, aiming elsewhere.
+  - When the server ended such a match it did not say so. The page thought the line was dead, reconnected, and
+    landed in the same room. Now it goes to the lobby and says why. Matches against bots follow the same rule.
+  - The open line of a sleeping phone kept its room alive for hours, and after a sleep the server forgot when it last
+    heard from anyone. Now a room expires 10 minutes after the last sign of life of a person, fake players or not.
+  - The page tries for 30 s, then goes to the menu. It does not try while nobody looks at it.
+  - Who comes back to their own room after it expired gets a new one with a new code at once.
+- `PROTOCOL` is 4: pages from before have to reload.
+- Decisions about direction and way of working are in [roadmap.md](roadmap.md).
+
+Tried in the browser against a server on this PC: idle end alone and with a fake player, a server that goes away in
+a match and in a match against bots, an expired room. The 10 minutes are only tested with a clock turned by hand.
+
 
 ## M7.4: home screen, ready check, team respawn (2026-12-18)
 The user's test of M7.3 worked: phone and PC in one team against bots. 8 players on the PC: 60 fps, 171k triangles.

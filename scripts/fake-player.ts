@@ -126,6 +126,13 @@ class FakePlayer {
         this.picked = true;
         client.pick(this.champion);
       }
+      // The server ended the match, because no person played.
+      if (this.match && !room.playing && this.match.world.resultFor(this.match.me.team) === 'playing') {
+        this.log('match ended, nobody played');
+        this.match = null;
+        this.bot = null;
+        client.leave();
+      }
       // Always wants the next match, as soon as it is out of the last one.
       if (me && !me.ready && !this.match) client.setReady(true);
       const line =

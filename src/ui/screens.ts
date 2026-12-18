@@ -8,21 +8,21 @@ import { championCard } from './championCard';
 import { matchTime, type SavedMatch } from './lastMatches';
 import './screens.css';
 
-export type Portraits = Record<ChampionKey, string>;
-
 /** What the lobby shows: a room on the server, or a game against bots on this device. */
 export interface LobbyView extends Omit<RoomMessage, 't' | 'startsIn'> {
   /** Null without a room. */
   code: string | null;
+  /** What just happened, or empty. */
+  note: string;
 }
 
 /** What the lobby can ask for. */
 export interface LobbyActions {
   size(teamSize: TeamSize): void;
-  /** One bot more or fewer in a team; the team after the last one is a new team. */
+  /** One bot more or fewer, or a whole team in teams of 2 or 3. The team after the last one is a new one. */
   bot(team: Team, add: boolean): void;
-  champion(): void;
-  name(): void;
+  pick(champion: ChampionKey): void;
+  rename(name: string): void;
   team(team: Team): void;
   /** Starts at once for someone alone; with friends it says that this player is ready, or not any more. */
   ready(): void;
@@ -34,10 +34,13 @@ export interface LobbyActions {
 
 /** What the home screen shows and can do. */
 export interface MenuActions {
+  /** Empty the first time. */
   name: string;
   champion: ChampionKey;
-  rename(): void;
-  pick(): void;
+  /** In red, such as why the last game ended. Or empty. */
+  problem: string;
+  rename(name: string): void;
+  pick(champion: ChampionKey): void;
   play(): void;
   join(): void;
   matches(): void;
@@ -70,76 +73,99 @@ const CHAMPION_KEYS = Object.keys(CHAMPIONS) as ChampionKey[];
 const SIZE_NAMES: Record<TeamSize, string> = { 1: 'Free-for-all', 2: 'Teams of 2', 3: 'Teams of 3' };
 const css = (color: number) => `#${color.toString(16).padStart(6, '0')}`;
 
+const BAD_NAME = 'Names use letters, digits, spaces, _ and -.';
+const nameInput = (name: string) =>
+  `<input class="name" maxlength="12" placeholder="Your name" aria-label="Your name" autocomplete="nickname" autocorrect="off" spellcheck="false" enterkeyhint="done" value="${escape(name)}">`;
+/** @returns null if it cannot be a name */
+const readName = (input: HTMLInputElement) => (NAME.test(input.value.trim()) ? input.value.trim() : null);
+
 /** Keeps a number and its unit on the same line. */
 const keepUnits = (text: string) => text.replace(/(\d) (?=s\b|dmg|hits)/g, '$1&nbsp;');
 
 /**
- * Everything around a match: the menu, the lobby, champions, the result.
+ * Everything around a match: the home screen, the lobby, the result.
  * One screen at a time, made of big buttons. Shows things and reports taps;
  * what happens next is up to the Game.
  */
 export class Screens {
   private readonly el = document.createElement('div');
+  /** Windows in the screen where ChampionStage draws a live champion. */
+  models: readonly HTMLElement[] = [];
+  /** Someone types their name in the lobby. News from the room must not take the field away. */
+  private typing = false;
+  /** Draws the lobby with the last news. */
+  private redraw = () => {};
 
-  constructor(overlay: HTMLElement, private readonly portraits: Portraits) {
+  constructor(overlay: HTMLElement) {
     this.el.className = 'screen';
     this.el.hidden = true;
     overlay.append(this.el);
   }
 
   hide(): void {
+    this.typing = false;
     this.el.hidden = true;
     this.el.replaceChildren();
+    this.models = [];
   }
 
-  /** Home: who I am, and the way into a game. */
-  menu({ name, champion, rename, pick, play, join, matches, back }: MenuActions): void {
+  /** Home: who I am, and the way into a game. Everything is changed in place. */
+  menu({ name, champion, problem, rename, pick, play, join, matches, back }: MenuActions): void {
     this.show(`<div class="home">
-        <button class="card hero"><img src="${this.portraits[champion]}" alt="" draggable="false"><span><b>${CHAMPIONS[champion].name}</b><small>Tap to change</small></span></button>
+        <div class="choose">${championRow(champion)}<div class="numbers">${numbers(champion)}</div></div>
         <div class="home-side"><h1>Christmas Brawl</h1>
-          <button class="pill rename" aria-label="Change your name">${escape(name)} <small>✎</small></button>
+          <label class="rename">${nameInput(name)}<span>✎</span></label>
+          <p class="problem">${escape(problem)}</p>
           ${back ? `<button class="main again">Back to your game</button>` : ''}
-          <button class="main play">${back ? 'New game' : 'Play'}</button>
-          <button class="back join">Join with code</button>
+          <div class="ways${back ? ' beside' : ''}"><button class="main play">${back ? 'New game' : 'Play'}</button><button class="back join">${back ? 'Join code' : 'Join with code'}</button></div>
         </div>
       </div>
       <button class="pill matches">Last matches</button><p class="build">${__BUILD__}</p>`);
-    this.onTap('.hero', pick);
-    this.onTap('.rename', rename);
-    this.onTap('.play', play);
-    this.onTap('.join', join);
+    const input = this.el.querySelector<HTMLInputElement>('.name')!;
+    let saved = name;
+    const save = () => {
+      const typed = readName(input);
+      this.problem(typed ? '' : input.value.trim() ? BAD_NAME : 'Type your name first.');
+      if (typed && typed !== saved) rename((saved = typed));
+      return typed !== null;
+    };
+    input.addEventListener('change', save);
+    input.addEventListener('keydown', (e) => e.key === 'Enter' && input.blur());
+    const named = (then: () => void) => () => (save() ? then() : input.focus());
+    this.onPick((key) => {
+      pick(key);
+      this.el.querySelector('.numbers')!.innerHTML = numbers(key);
+    });
+    this.onTap('.play', named(play));
+    this.onTap('.join', named(join));
     this.onTap('.matches', matches);
-    if (back) this.onTap('.again', back.go);
+    if (back) this.onTap('.again', named(back.go));
   }
 
   /**
-   * Asks for a name, and for the code of a room unless it is known.
-   * @param code null if only the name is missing
-   * @param onBack null the first time, when there is nothing to go back to
+   * Asks for the code of a room, and for a name if there is none yet, such as after opening a link.
    * @param problem shown in red, such as "That room is full"
    */
-  ask(title: string, name: string, code: string | null, onGo: (name: string, code: string) => void, onBack: (() => void) | null, problem = ''): void {
-    const codeField =
-      code === null
-        ? ''
-        : `<label class="field">Code <input class="code" maxlength="4" placeholder="ABCD" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go" value="${escape(code)}"></label>`;
-    this.show(`<header>${onBack ? '<button class="back">‹ Back</button>' : ''}<h2>${escape(title)}</h2></header>
+  join(name: string, code: string, onGo: (name: string, code: string) => void, onBack: () => void, problem = ''): void {
+    const nameField = name ? '' : `<label class="field">Your name ${nameInput('')}</label>`;
+    const codeField = `<label class="field">Code <input class="code" maxlength="4" placeholder="ABCD" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go" value="${escape(code)}"></label>`;
+    this.show(`<header><button class="back">‹ Back</button><h2>Join with code</h2></header>
       <div class="fields">
-        <label class="field">Your name <input class="name" maxlength="12" autocomplete="nickname" autocorrect="off" spellcheck="false" enterkeyhint="go" value="${escape(name)}"></label>
-        ${codeField}<button class="main go">${code === null ? 'OK' : 'Join'}</button>
+        ${nameField}${codeField}<button class="main go">Join</button>
       </div>
       <p class="problem">${escape(problem)}</p>`);
     const field = (selector: string) => this.el.querySelector<HTMLInputElement>(selector);
     const go = () => {
-      const typed = field('.name')!.value.trim() || 'Player';
-      const asked = field('.code')?.value.trim().toUpperCase() ?? '';
-      if (!NAME.test(typed)) return this.problem('Names use letters, digits, spaces, _ and -.');
-      if (code !== null && !/^[A-Z]{4}$/.test(asked)) return this.problem('A code has 4 letters.');
+      const input = field('.name');
+      const typed = input ? readName(input) : name;
+      const asked = field('.code')!.value.trim().toUpperCase();
+      if (!typed) return this.problem(input!.value.trim() ? BAD_NAME : 'Type your name first.');
+      if (!/^[A-Z]{4}$/.test(asked)) return this.problem('A code has 4 letters.');
       onGo(typed, asked);
     };
     this.onTap('.go', go);
     this.el.querySelectorAll('input').forEach((input) => input.addEventListener('keydown', (e) => e.key === 'Enter' && go()));
-    if (onBack) this.onTap('.back', onBack);
+    this.onTap('.back', onBack);
   }
 
   /**
@@ -155,7 +181,9 @@ export class Screens {
 
   /** Who plays, in which team and with which champion. Drawn again after every change. */
   lobby(view: LobbyView, ready: ReadyButton, act: LobbyActions): void {
-    const { code, plan, players, you, host, busy, canReturn } = view;
+    this.redraw = () => this.lobby(view, ready, act);
+    if (this.typing) return;
+    const { code, note, plan, players, you, host, busy, canReturn } = view;
     const lobby = new Lobby(plan, players.map((p) => ({ ...p })));
     const me = players.find((p) => p.id === you)!;
     const isHost = you === host;
@@ -173,13 +201,15 @@ export class Screens {
         const text = `<span>${escape(p.name)}${p.id === host && players.length > 1 ? ' ♛' : ''}</span><small>${state}</small>`;
         return p.id === you ? `<button class="slot me">${text}</button>` : `<div class="slot${p.away ? ' away' : ''}">${text}</div>`;
       });
-      const bot = `<div class="slot bot"><span>Bot</span>${isHost ? `<button class="drop" data-team="${team}" aria-label="Remove this bot">×</button>` : ''}</div>`;
+      const remove = (label: string) =>
+        isHost && lobby.mayRemove(team) ? `<button class="drop" data-team="${team}" aria-label="${label}">×</button>` : '';
+      const bot = `<div class="slot bot"><span>Bot</span>${inTeams ? '' : remove('Remove this bot')}</div>`;
       const free = isHost
         ? `<button class="slot free" data-team="${team}" aria-label="Add a bot">+</button>`
         : '<div class="slot free"><span>Empty</span></div>';
       const slots = [...people, ...Array(lobby.botsIn(team)).fill(bot), ...Array(lobby.emptyIn(team)).fill(free)];
-      const open = inTeams && team !== me.team && (lobby.emptyIn(team) > 0 || lobby.botsIn(team) > 0);
-      const title = inTeams ? `<header><span>Team ${team}</span>${open ? `<button class="join" data-team="${team}">Join</button>` : ''}</header>` : '';
+      const open = inTeams && team !== me.team && lobby.botsIn(team) > 0;
+      const title = inTeams ? `<header><span>Team ${team}</span>${open ? `<button class="join" data-team="${team}">Join</button>` : ''}${remove('Remove this team')}</header>` : '';
       return `<div class="team" style="--team:${css(teamColor(team, me.team))}">${title}${slots.join('')}</div>`;
     });
     if (isHost && lobby.mayGrow) {
@@ -190,24 +220,53 @@ export class Screens {
     const start = canReturn
       ? '<button class="main return">Back to the match</button>'
       : `<button class="main ready${ready.on ? ' on' : ''}" ${lobby.canStart ? '' : 'disabled'}>${escape(ready.label)}</button>`;
-    const hint = lobby.canStart ? (busy ? 'A match is on. You play in the next one.' : ready.hint) : 'Add a bot or invite a friend to play against.';
+    const next = lobby.canStart ? (busy ? 'A match is on. You play in the next one.' : ready.hint) : 'Add a bot or invite a friend to play against.';
+    const hint = `${note} ${next}`.trim();
     const friends = code && players.length < MOST_PLACES ? `<button class="pill share">${canShare() ? 'Invite' : 'Copy link'}</button>` : '';
 
     this.show(`<header class="top"><button class="back">‹ ${code ? 'Leave' : 'Menu'}</button><h2>${code ? `Room ${escape(code)}` : 'Against bots'}</h2>${friends}</header>
       <div class="pills">${sizes.join('')}</div>
       <div class="teams size${teamSize}" style="--columns:${teams.length > 4 ? Math.ceil(teams.length / 2) : teams.length}">${teams.join('')}</div>
-      <div class="lobby-row"><button class="pick"><img src="${this.portraits[me.champion]}" alt="" draggable="false"><span>${CHAMPIONS[me.champion].name}<small>Change</small></span></button>${start}<p class="hint">${escape(hint)}</p></div>`);
+      <div class="lobby-row">${championRow(me.champion)}${start}<p class="hint">${escape(hint)}</p></div>`);
     const teamOf = (e: Event) => Number((e.currentTarget as HTMLElement).dataset.team);
     this.onTap('.top .back', act.leave);
     this.onTap('.size', (i) => act.size(TEAM_SIZES[i]));
     this.onTap('.drop', (_, e) => act.bot(teamOf(e), false));
     this.onTap('button.free', (_, e) => act.bot(teamOf(e), true));
     this.onTap('.join', (_, e) => act.team(teamOf(e)));
-    this.onTap('.me', act.name);
-    this.onTap('.pick', act.champion);
+    this.onTap('.me', () => this.typeName(me.name, act.rename));
+    this.onPick(act.pick);
     this.onTap('.ready', act.ready);
     this.onTap('.return', act.comeBack);
     this.onTap('.share', act.share);
+  }
+
+  /** Turns the player's own place in the lobby into a field for their name, until they are done. */
+  private typeName(name: string, rename: (name: string) => void): void {
+    const slot = this.el.querySelector('.me')!;
+    const field = document.createElement('div');
+    field.className = 'slot me';
+    field.innerHTML = nameInput(name);
+    slot.replaceWith(field);
+    const input = field.querySelector('input')!;
+    this.typing = true;
+    const done = (save: boolean) => {
+      // Also when the match has begun meanwhile and took the field away.
+      if (!this.typing || !input.isConnected) return;
+      this.typing = false;
+      const typed = readName(input);
+      this.redraw();
+      if (save && typed && typed !== name) rename(typed);
+      else if (save && !typed) this.el.querySelector('.hint')!.textContent = BAD_NAME;
+    };
+    input.addEventListener('blur', () => done(true));
+    input.addEventListener('keydown', (e) => {
+      // Escape would also leave the room.
+      if (e.key === 'Escape') e.stopPropagation();
+      if (e.key === 'Enter' || e.key === 'Escape') done(e.key === 'Enter');
+    });
+    input.focus();
+    input.select();
   }
 
   /** Counts down on the ready button, without drawing the screen again. */
@@ -227,20 +286,13 @@ export class Screens {
     if (p) p.textContent = text;
   }
 
-  /** @param onBack null the first time: there is no champion to go back to */
-  champions(onPick: (champion: ChampionKey) => void, onBack: (() => void) | null): void {
-    const cards = CHAMPION_KEYS.map((key) => {
-      const { name, stats, special } = championCard(CHAMPIONS[key]);
-      const rows = stats.map(([label, value]) => `<tr><th>${label}</th><td>${keepUnits(value)}</td></tr>`).join('');
-      return `<button class="card champion">
-        <img src="${this.portraits[key]}" alt="" draggable="false">
-        <div><b>${name}</b><table>${rows}</table>${special ? `<p><em>Special:</em> ${keepUnits(special)}</p>` : ''}</div>
-      </button>`;
+  /** Marks the champion at once; the room may take a moment to say the same. */
+  private onPick(act: (champion: ChampionKey) => void): void {
+    const all = [...this.el.querySelectorAll('.champion')];
+    this.onTap('.champion', (picked) => {
+      all.forEach((el, i) => el.classList.toggle('on', i === picked));
+      act(CHAMPION_KEYS[picked]);
     });
-    this.show(`<header>${onBack ? '<button class="back">‹ Back</button>' : ''}<h2>Pick your champion</h2></header>
-      <div class="cards">${cards.join('')}</div>`);
-    this.onTap('.card', (i) => onPick(CHAMPION_KEYS[i]));
-    if (onBack) this.onTap('.back', onBack);
   }
 
   result({ title, detail, next, back, backLabel, stats }: ResultView): void {
@@ -274,14 +326,31 @@ export class Screens {
   }
 
   private show(html: string): void {
+    this.typing = false;
     this.el.className = 'screen';
     this.el.hidden = false;
     this.el.innerHTML = html;
+    this.models = [...this.el.querySelectorAll<HTMLElement>('[data-champion]')];
   }
 
   private onTap(selector: string, act: (index: number, event: Event) => void): void {
     this.el.querySelectorAll(selector).forEach((b, i) => b.addEventListener('click', (e) => act(i, e)));
   }
+}
+
+/** All champions to pick from. Their models are drawn into the empty windows, see ChampionStage. */
+function championRow(picked: ChampionKey): string {
+  const all = CHAMPION_KEYS.map(
+    (key) => `<button class="champion${key === picked ? ' on' : ''}"><i data-champion="${key}"></i><b>${CHAMPIONS[key].name}</b></button>`,
+  );
+  return `<div class="champions">${all.join('')}</div>`;
+}
+
+/** The numbers of one champion, and its special. */
+function numbers(key: ChampionKey): string {
+  const { stats, special } = championCard(CHAMPIONS[key]);
+  const all = stats.map(([label, value]) => `<span>${label} <b>${keepUnits(value)}</b></span>`).join('');
+  return `<p>${all}</p>${special ? `<p><em>Special:</em> ${keepUnits(special)}</p>` : ''}`;
 }
 
 /** Phones have a share sheet. Computers may too, but a link on the clipboard is quicker there. */

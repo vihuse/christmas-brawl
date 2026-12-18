@@ -17,12 +17,20 @@
   rooms on Cloudflare (free, no card), one Durable Object per room, at
   `wss://christmas-brawl.christmas-brawl.workers.dev` (the user keeps that subdomain). The first real
   test with a friend, PC against PC, was smooth. **M7.3 done**: one lobby for 2 to 8 players instead of
-  fixed modes, rejoining, reconnecting, last matches. **M7.4 built**: home screen, ready check, team
-  respawn, spawn shield. **Now: the user tests it** (8 players on the phone, iPad), from
-  https://main--capable-cocada.netlify.app/.
+  fixed modes, rejoining, reconnecting, last matches. **M7.4 done**: home screen, ready check, team
+  respawn, spawn shield. **M7.5 built**: live champions on the home screen, whole teams, no ghost rooms.
+  **Now: the user tests it**, from https://main--capable-cocada.netlify.app/.
 - **Next: the online players list, then M8 to M10** in [docs/roadmap.md](docs/roadmap.md), after the user's OK.
+- **Direction:** not a Brawl Stars clone. New modes and champions come from the user's own ideas: ask before adding any.
+  Later, lobby switches (giant heads, ice floor). Unused assets for champions are listed in the roadmap.
 - The public site is behind `main`: `release` still has the Archer at 140 HP.
 - History and reasons per milestone: [docs/progress.md](docs/progress.md). Add an entry at each milestone.
+
+### Way of working
+- Feel (controls, netcode, camera) in small steps. Content in big batches once its system exists: tests, balance sim, one
+  playtest by the user.
+- The user mostly tests alone: phone and PC, fake-player, "Last matches". Friends only when it is polished.
+- No release until the user says "release": it saves Netlify credits.
 
 **The target is mobile, landscape.** Design for touch first; keyboard and mouse are
 for development. Long-term vision, not to build yet but not to design against
@@ -44,9 +52,10 @@ either: [docs/roadmap.md](docs/roadmap.md).
     corrects it from snapshots; others are drawn 100 ms late. Only the server decides hits,
     damage, charge and death.
   - `?net=local` runs the Room inside the page; `?lag=100&jitter=40&stall=2` makes the line bad.
-  - `lobby.ts` has the rules for who plays where: places (2 to 8), team size (1, 2, 3), people, bots and
-    empty places, which are left out of the match. The server's room and the game against bots share it.
-    From the third on, a team with nobody in it disappears, and the ones after it move up.
+  - `lobby.ts` has the rules for who plays where: places (2 to 8), team size (1, 2, 3), people and bots. The server's
+    room and the game against bots share it. In a free-for-all a place may be empty; it is left out of the match, and
+    from the third on it disappears. Teams of 2 and 3 are always full and equal: bots fill them, and the host
+    adds and removes whole teams, never one with people and never the second last.
   - A player is the secret key of their device (`src/ui/deviceKey.ts`, one per open tab). The same key gets
     the same place back: 60 s in the room, the whole match in a match. A bot plays the unit of who leaves
     or is silent for 3 s. Never send a key to other players.
@@ -54,15 +63,17 @@ either: [docs/roadmap.md](docs/roadmap.md).
     (fake players) are host only while no person is there. The host only sets up teams and bots.
   - Ready check: `COUNTDOWN` (3 s) after everyone who is there is ready, and nobody still plays, the match starts.
     `tell()` in `room.ts` starts and stops the countdown, `upkeep()` ends it. Lost lines do not count.
-  - A room exists after someone made it, and until it was empty for 10 minutes. `PROTOCOL` in
+  - A room exists after someone made it, and until 10 minutes after the last sign of life of a person. Open lines of
+    sleeping phones and fake players do not keep it. Who comes back to their own expired room gets a new one. `PROTOCOL` in
     `messages.ts` goes up when old pages cannot play with a new server; they are told to reload.
     Deploy the server and push the page together then.
-  - A match ends when everyone there has a result, or after 60 s without any input.
+  - A match ends when everyone there has a result, or after 60 s in which no person did anything (`idle.ts`, also
+    against bots). Pages send inputs without pause, so only moving, attacking or aiming elsewhere counts.
   - Play always makes a room. Someone alone in it plays offline, at once: only matches with friends use the server.
   - An enemy shot that comes at the own unit is drawn in the time of that unit (`onlineShots.ts`), so
     what you dodge on the screen does not hurt later.
   - `socket.ts` is the WebSocket of the client. It notices a line that died in silence. The page
-    retries: at once, then after 1, 2, 4, 8, then 10 s.
+    retries: at once, then after 1, 2, 4, 8, then 10 s, and goes to the menu after 30 s. Hidden pages do not retry.
   - `npm run fake-player CODE` (`scripts/fake-player.ts`) joins a room over the real server from
     this PC and plays with the game's `Bot` on the client's copy of the world (`BotView`). It takes the free places and a champion its team lacks. Options:
     `count=1..7`, `champion=tank`, `name=`, `server=ws://localhost:8787`. Stopping its task leaves
@@ -122,6 +133,10 @@ either: [docs/roadmap.md](docs/roadmap.md).
   exactly under the skill stick: both use the `--special` sizes set in `touch.css`.
 - URL options: `?mode=duel|teams2v2|teams3v3|duos|ffa|ffa6|ffa8` and `?champion=tank` skip the menu, `?touch` (sticks on a computer), `?assets`, `?room=ABCD` (join a room), `?server=ws://localhost:8787` (rooms on `npm run dev:server`), `?net=local` and `?lag=`, `&jitter=`, `&stall=` (online in the page).
 
+- The champions in the menus are live models (`src/render/championStage.ts`). The game's renderer draws them into the
+  empty `data-champion` elements of the screen, on the canvas behind it. So menus have no background of their
+  own, and nothing around such a window may have one. The arena is not drawn meanwhile.
+- Name and champion are changed in place, at home and in the lobby. There are no pages for them.
 - `src/ui/mobileShell.ts` asks for fullscreen on a phone held sideways, and the match waits.
   `public/manifest.webmanifest` does the same for "Add to Home screen" (needs https).
 - iPhone Safari has no fullscreen for pages: the prompt there says Share, then Add to Home Screen,
@@ -156,7 +171,7 @@ either: [docs/roadmap.md](docs/roadmap.md).
 - After an aimed skill shot the shift holds until the shot is gone, 1 s at most (`aimHold.ts`).
 - `src/render/toon.ts` has the cartoon look of units and rocks: light in steps and outlines. An
   outline is a bigger copy drawn inside out, on `OUTLINE_LAYER`, which the quality setting
-  switches. `dressUnit` in `unitMaterial.ts` puts it on a character, also for the portraits.
+  switches. `dressUnit` in `unitMaterial.ts` puts it on a character, also in the menus.
 - Walls, rocks and bushes are instanced. Walls, bushes and ground are Lambert. About 17 to 22
   draw calls and 90k to 110k triangles in a free-for-all of 4 on high, up to 29 and 152k with 8.
 - All shaders compile while loading. Do not toggle a material's `transparent` during play:
@@ -225,7 +240,7 @@ either: [docs/roadmap.md](docs/roadmap.md).
 
 ### UI text
 - Players see "Special", never skill or super. Code names can stay.
-- Champion cards show a name, numbers and one "Special" line, all written from the data by
+- A champion shows a name, numbers and one "Special" line, all written from the data by
   `src/ui/championCard.ts`. No descriptions or flavour text. A new status kind needs its words there.
 
 ### Animation choices
@@ -297,7 +312,7 @@ Stats and skills are data (hp, speed, radius, model, tint, scale, basic, skill)
    Basic: short melee arc, 3 ammo like the Archer. Special "Shield" (Bulwark in some code): immune to damage for 1.5 s,
    not to statuses, charged by 3 basic hits. Anims: 1H melee / block loop.
 
-Planned (don't build yet, keep the systems ready): Support (root), Healer
+First ideas (ask the user before building any, keep the systems ready): Support (root), Healer
 (heal), Phantom (summons skeleton minions), Mage (sleep), Knight (frenzy aura),
 Rogue (map traps + poison). Animation slots already reserved: spellcast_shoot,
 spellcast_charge, 2h_spin, dualwield_stab, throw.
@@ -341,8 +356,9 @@ ui/ (HTML/CSS overlay) · assets/ · data/ · debug/
 - M7.1 online game in the page: prediction, interpolation, fake lag — DONE
 - M7.2 Cloudflare server and rooms — DONE
 - M7.3 lobby for 2 to 8, rejoining, reconnecting, last matches — DONE
-- M7.4 home screen, ready check, team respawn, spawn shield — BUILT, waiting for the user's test
-- M8 Showdown loop, M9 six champions, M10 map editor: see docs/roadmap.md
+- M7.4 home screen, ready check, team respawn, spawn shield — DONE
+- M7.5 live champions, whole teams, stale matches and rooms — BUILT, waiting for the user's test
+- M8 Showdown loop, M9 new champions, M10 map editor: see docs/roadmap.md
 ## Working rules
 - Keep it simple and readable. No new libraries without asking.
 - After each milestone: build, tests, no console errors, then commit and push `main`

@@ -1,6 +1,6 @@
 # M7: multiplayer with friends
 
-**Status: M7.1 to M7.3 done. M7.4 built, waits for the user's test.** Plan written 2026-12-17, decisions taken the same day.
+**Status: M7.1 to M7.4 done. M7.5 built, waits for the user's test.** Plan written 2026-12-17, decisions taken the same day.
 
 Friends on phones play together: create a room, share a short code, join, play. Bots fill
 the empty places. Modes: duel, teams2v2, ffa. No accounts, no matchmaking.
@@ -360,7 +360,7 @@ the Cloudflare account first.
 
 Since M7.4 team modes are near the first column, because the dead come back. Only time in matches counts, not the lobby. The day starts at 00:00 UTC. Time awake allows about 28 h.
 
-### M7.4 Home screen, ready check, team respawn: BUILT, waits for the user's test
+### M7.4 Home screen, ready check, team respawn: DONE
 See [progress.md](progress.md). The countdown uses the room's alarm, so the server may sleep while people get ready.
 
 ## Risks

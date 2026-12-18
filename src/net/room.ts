@@ -6,6 +6,7 @@
 //  - a player is known by the secret key of their device. Who comes back gets the same place,
 //    and their unit if it still fights; a bot plays it meanwhile
 //  - there is always a host who is really there, as long as anyone is
+//  - a match that no person plays for 60 s ends, and a room that nobody is in for 10 min expires
 //  - a match starts 3 s after everyone who is there is ready, once none of them still plays
 import { CHAMPIONS, type ChampionKey } from '../data/champions';
 import { matchName } from '../data/modes';
@@ -15,11 +16,13 @@ import type { ArenaMap } from '../sim/map';
 import { Match } from '../sim/match';
 import type { Intent, Unit } from '../sim/unit';
 import { STEP, type SimEvent } from '../sim/world';
+import { ActivityWatch, IDLE_LIMIT } from './idle';
 import { InputQueue } from './inputQueue';
 import { Lobby, type LobbyPlan } from './lobby';
 import {
   PROTOCOL,
   readClientMessage,
+  readIntent,
   SNAPSHOT_EVERY,
   type ClientMessage,
   type Goodbye,
@@ -36,10 +39,10 @@ const CHAMPION_KEYS = Object.keys(CHAMPIONS) as ChampionKey[];
 /** Steps after the end of a match before the room is free again, so the last hit is seen. */
 const END_STEPS = 60;
 /**
- * Steps without any input from anyone before a match ends anyway: 60 s. Phones that were locked
- * would otherwise keep the server awake for nothing, and the free plan counts that time.
+ * Steps without any person doing anything before a match ends anyway. Phones that were locked or
+ * put down would otherwise keep the server awake for nothing, and the free plan counts that time.
  */
-const IDLE_STEPS = 60 * 30;
+const IDLE_STEPS = IDLE_LIMIT * 30;
 /** Steps without input before a bot plays someone's unit: 3 s. */
 const BOT_AFTER = 3 * 30;
 /** Steps without input before nobody waits for a player any more: 10 s. */
@@ -51,7 +54,7 @@ const KEEP_PLACE = 60_000;
 const KEEP_HOST = 10_000;
 /** From the moment that everyone is ready. */
 export const COUNTDOWN = 3000;
-/** An empty room keeps its code for this long. */
+/** A room keeps its code for this long after the last sign of life from a person. */
 const KEEP_ROOM = 10 * 60_000;
 /** How often to look for lines that died without a word, while people wait in the room. */
 const LOOK_EVERY = 60_000;
@@ -96,10 +99,11 @@ interface Player extends Omit<RoomPlayer, 'away'> {
   /** The step of the last input. */
   lastInput: number;
   inputs: InputQueue;
+  activity: ActivityWatch;
   events: Snapshot['events'];
 }
 
-type SavedPlayer = Pick<Player, 'id' | 'key' | 'guest' | 'name' | 'champion' | 'team' | 'awaySince' | 'ready'>;
+type SavedPlayer = Pick<Player, 'id' | 'key' | 'guest' | 'name' | 'champion' | 'team' | 'awaySince' | 'ready' | 'heard'>;
 
 /** What survives a sleep or a restart of the server. Not the match: that keeps the server awake. */
 export interface SavedRoom {
@@ -109,6 +113,7 @@ export interface SavedRoom {
   matchId: number;
   emptySince: number | null;
   startAt: number | null;
+  looked: number;
   players: SavedPlayer[];
   left: SavedPlayer[];
 }
@@ -130,6 +135,7 @@ export class Room {
   private exists = false;
   private host = 0;
   private nextId = 1;
+  /** Since when no person has a line here. */
   private emptySince: number | null = null;
   private looked = 0;
   /** When the next match starts, if everyone stays ready. */
@@ -141,7 +147,7 @@ export class Room {
   private teams: number[] = [];
   private tick = 0;
   private endIn = -1;
-  /** The step of the last input from any player. */
+  /** The step at which a person last did something. */
   private heard = 0;
   private wasBusy = false;
   private readonly random: () => number;
@@ -204,7 +210,7 @@ export class Room {
       this.looked = now;
       for (const p of this.players) {
         if (!p.line) continue;
-        const heard = Math.max(p.heard, p.line.heard?.() ?? 0);
+        const heard = lastHeard(p);
         const silent = now - heard > SILENT;
         if (silent === (p.awaySince !== null)) continue;
         p.awaySince = silent ? heard : null;
@@ -216,7 +222,12 @@ export class Room {
       this.lobby.leave(p);
       changed = true;
     }
-    if (this.emptySince !== null && now - this.emptySince >= KEEP_ROOM) this.clear();
+    // Lines of sleeping phones can stay open for hours. A room must not wait for them, nor for fake players.
+    const sign = this.lastSign;
+    if (sign !== null && now - sign >= KEEP_ROOM) {
+      for (const p of this.players) if (p.line) this.bye(p.line, 'gone');
+      this.clear();
+    }
     if (this.findHost() || changed) this.tell();
     if (this.startAt !== null && now >= this.startAt) {
       this.start();
@@ -235,7 +246,7 @@ export class Room {
       // Only worth waking up for if someone else could be host.
       if (p.id === this.host && this.players.some((o) => o.awaySince === null)) times.push(p.awaySince + KEEP_HOST);
     }
-    if (this.emptySince !== null) times.push(this.emptySince + KEEP_ROOM);
+    if (this.lastSign !== null) times.push(this.lastSign + KEEP_ROOM);
     if (this.players.filter((p) => p.line).length > 1) times.push(this.looked + LOOK_EVERY);
     return times.length ? Math.min(...times) : null;
   }
@@ -243,7 +254,7 @@ export class Room {
   /** Null for a room that nobody made, or that has expired. */
   save(): SavedRoom | null {
     if (!this.exists) return null;
-    const pack = ({ id, key, guest, name, champion, team, awaySince, ready }: Player): SavedPlayer => ({ id, key, guest, name, champion, team, awaySince, ready });
+    const pack = ({ id, key, guest, name, champion, team, awaySince, ready, heard }: Player): SavedPlayer => ({ id, key, guest, name, champion, team, awaySince, ready, heard });
     return {
       plan: this.lobby.plan,
       host: this.host,
@@ -251,6 +262,7 @@ export class Room {
       matchId: this.matchId,
       emptySince: this.emptySince,
       startAt: this.startAt,
+      looked: this.looked,
       players: this.players.map(pack),
       left: this.left.map(pack),
     };
@@ -266,15 +278,22 @@ export class Room {
     this.exists = true;
     this.lobby = new Lobby(saved.plan, saved.players.map(unpack));
     this.left = saved.left.map(unpack);
-    Object.assign(this, { host: saved.host, nextId: saved.nextId, matchId: saved.matchId, emptySince: saved.emptySince, startAt: saved.startAt ?? null, looked: now });
+    Object.assign(this, { host: saved.host, nextId: saved.nextId, matchId: saved.matchId, emptySince: saved.emptySince, startAt: saved.startAt ?? null, looked: saved.looked ?? now });
     const seats = lines.map(({ line, player }) => {
       const p = this.players.find((q) => q.id === player) ?? null;
       if (p) p.line = line;
       return this.seat(line, p);
     });
     for (const p of this.players) if (!p.line) p.awaySince ??= now;
-    if (!this.players.some((p) => p.line)) this.emptySince ??= now;
+    if (!this.hasPerson) this.emptySince ??= now;
     return seats;
+  }
+
+  /** When a person last gave a sign of life. Null if there never was one. */
+  private get lastSign(): number | null {
+    const signs = this.players.filter((p) => p.line && !p.guest).map(lastHeard);
+    if (this.emptySince !== null) signs.push(this.emptySince);
+    return signs.length ? Math.max(...signs) : null;
   }
 
   private get players(): Player[] {
@@ -282,7 +301,7 @@ export class Room {
   }
 
   private player(saved: SavedPlayer): Player {
-    return { ...saved, line: null, heard: this.now(), unit: null, playing: false, lastInput: 0, inputs: new InputQueue(), events: [] };
+    return { ...saved, heard: saved.heard ?? this.now(), line: null, unit: null, playing: false, lastInput: 0, inputs: new InputQueue(), activity: new ActivityWatch(), events: [] };
   }
 
   private seat(line: Line, player: Player | null): Seat {
@@ -330,7 +349,7 @@ export class Room {
         this.lobby.change(plan);
         this.exists = true;
       }
-      me = back ?? this.player({ id: this.nextId, key, guest, name, champion, team: 0, awaySince: null, ready: false });
+      me = back ?? this.player({ id: this.nextId, key, guest, name, champion, team: 0, awaySince: null, ready: false, heard: this.now() });
       if (!this.lobby.join(me, me.team)) return this.bye(line, 'full');
       this.players.sort((a, b) => a.id - b.id);
       this.nextId = Math.max(this.nextId, me.id + 1);
@@ -343,7 +362,7 @@ export class Room {
     }
     Object.assign(me, { line, name, champion, awaySince: null, heard: this.now() });
     me.ready = false;
-    this.emptySince = null;
+    if (!me.guest) this.emptySince = null;
     this.looked ||= this.now();
     this.findHost();
     // Back into the match, if their unit has lived on with the bot.
@@ -366,7 +385,9 @@ export class Room {
       case 'input':
         if (message.match !== this.matchId || !player.unit || !player.playing) return;
         for (const wire of message.i) player.inputs.add(wire, this.tick + 1);
-        this.heard = player.lastInput = this.tick;
+        player.lastInput = this.tick;
+        // Every one of them, so that the watch knows the last aim.
+        for (const wire of message.i) if (player.activity.active(readIntent(wire)) && !player.guest) this.heard = this.tick;
         if (message.p !== undefined) this.send(player, { t: 'pong', id: message.p });
         return;
       case 'name':
@@ -382,8 +403,8 @@ export class Room {
       case 'plan':
         if (isHost) {
           if (message.t === 'plan') this.lobby.change(message.plan);
-          else if (message.add) this.lobby.addBot(message.team);
-          else this.lobby.dropBot(message.team);
+          else if (message.add) this.lobby.add(message.team);
+          else this.lobby.remove(message.team);
           // The countdown begins again, so that everyone sees the change.
           this.startAt = null;
         }
@@ -419,14 +440,20 @@ export class Room {
     this.gone();
   }
 
+  private get hasPerson(): boolean {
+    return this.players.some((p) => p.line && !p.guest);
+  }
+
   private gone(): void {
-    if (!this.players.some((p) => p.line)) this.emptySince = this.now();
+    if (!this.hasPerson) this.emptySince ??= this.now();
     this.findHost();
     this.tell();
   }
 
   private clear(): void {
     if (this.match) this.end();
+    // Whoever is left must not go on talking to the next room.
+    for (const p of this.players) p.line = null;
     this.lobby = new Lobby<Player>();
     this.left = [];
     this.exists = false;
@@ -552,7 +579,7 @@ export class Room {
     const { plan } = this.lobby;
     const busy = (this.wasBusy = this.busy);
     for (const p of this.players) {
-      this.send(p, { t: 'room', you: p.id, host: this.host, plan, players, busy, startsIn, canReturn: !p.playing && this.stillFights(p) });
+      this.send(p, { t: 'room', you: p.id, host: this.host, plan, players, busy, startsIn, playing: p.playing, canReturn: !p.playing && this.stillFights(p) });
     }
   }
 
@@ -580,6 +607,9 @@ export class Room {
     player.events = [];
   }
 }
+
+/** Cloudflare answers keep-alives without waking the room, so the line may know of a later one. */
+const lastHeard = (p: Player) => Math.max(p.heard, p.line?.heard?.() ?? 0);
 
 /** How many units each team has, from the team of each unit. */
 const sizes = (teams: readonly number[]) => Array.from({ length: Math.max(...teams) }, (_, i) => teams.filter((t) => t === i + 1).length);

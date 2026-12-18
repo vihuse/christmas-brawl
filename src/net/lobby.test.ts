@@ -11,28 +11,45 @@ const FFA: LobbyPlan = { places: 4, teamSize: 1, bots: [0, 1, 1, 1] };
 describe('Lobby', () => {
   it('adds and removes bots in a free-for-all, between 2 and 8 players', () => {
     const l = lobby(FFA);
-    l.dropBot(2);
+    l.remove(2);
     expect(l.plan).toEqual({ places: 3, teamSize: 1, bots: [0, 1, 1] });
-    for (let i = 0; i < 9; i++) l.addBot(l.teamCount + 1);
+    for (let i = 0; i < 9; i++) l.add(l.teamCount + 1);
     expect(l.teams).toEqual(Array(8).fill(1));
     expect(l.mayGrow).toBe(false);
-    for (let i = 0; i < 9; i++) l.dropBot(2);
+    for (let i = 0; i < 9; i++) l.remove(2);
     // The place stays, for a bot or a friend.
     expect(l.plan).toEqual({ places: 2, teamSize: 1, bots: [0, 0] });
     expect(l.canStart).toBe(false);
-    l.addBot(2);
+    l.add(2);
     expect(l.canStart).toBe(true);
   });
 
-  it('adds teams of bots, and takes a team out with its last bot', () => {
+  it('adds and removes whole teams, never one with people and never the second last', () => {
     const l = lobby({ places: 4, teamSize: 2, bots: [1, 2] });
-    l.addBot(3);
+    l.remove(2);
+    expect(l.teamCount).toBe(2);
+    l.add(3);
     expect(l.plan).toEqual({ places: 6, teamSize: 2, bots: [1, 2, 2] });
-    l.dropBot(2);
-    expect(l.teams).toEqual([2, 1, 2]);
-    l.dropBot(2);
-    expect(l.plan).toEqual({ places: 4, teamSize: 2, bots: [1, 2] });
+    l.remove(1);
+    expect(l.teamCount).toBe(3);
+    l.move(l.people[0], 3);
+    l.remove(1);
+    expect(l.people[0].team).toBe(2);
+    expect(l.plan).toEqual({ places: 4, teamSize: 2, bots: [2, 1] });
     expect(lobby({ places: 6, teamSize: 3, bots: [2, 3] }).mayGrow).toBe(false);
+  });
+
+  it('keeps teams equal whoever comes, moves and goes', () => {
+    const l = lobby({ places: 4, teamSize: 2, bots: [0, 0] });
+    expect(l.teams).toEqual([2, 2]);
+    for (let i = 0; i < 4; i++) l.join({ team: 0 });
+    // The fifth friend opens a new team, with a bot.
+    expect(l.teams).toEqual([2, 2, 2]);
+    expect(l.plan.bots).toEqual([0, 0, 1]);
+    l.move(l.people[0], 3);
+    expect(l.plan.bots).toEqual([1, 0, 0]);
+    l.leave(l.people[2]);
+    expect(l.teams).toEqual([2, 2, 2]);
   });
 
   it('moves the teams after a missing one up, with their people', () => {
