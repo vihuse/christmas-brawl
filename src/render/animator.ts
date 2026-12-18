@@ -137,6 +137,15 @@ export class Animator {
     action.play();
   }
 
+  /** Back on its feet after `finish`. */
+  restart(): void {
+    this.inst.mixer.stopAllAction();
+    this.lower.clear();
+    this.upper.clear();
+    this.base = '';
+    this.actionLeft = 0;
+  }
+
   update(dt: number): void {
     this.actionLeft = Math.max(0, this.actionLeft - dt);
     this.lower.update(dt);

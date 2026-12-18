@@ -60,7 +60,11 @@ export class StatusSet {
   }
   /** Multiplies incoming damage. */
   get damageRate(): number {
-    return 1 - this.amount('shield');
+    return this.has('spawnShield') ? 0 : 1 - this.amount('shield');
+  }
+
+  remove(kind: StatusKind): void {
+    this.active.delete(kind);
   }
 
   /** Any damage wakes a sleeping unit. */

@@ -23,7 +23,7 @@ const CODE = /^[A-Z]{4}$/;
 const usage = `npm run fake-player CODE [count=1..7] [champion=archer|tank] [name=Elf] [server=ws://localhost:8787]
 
 Joins room CODE as players that the bot of the game moves. Create the room on the phone
-first: the phone is then the host and starts the matches. They take the places that are
+first: the phone is then the host. They are always ready, and take the places that are
 empty or have a bot, and a champion their team does not have yet. Ctrl+C stops them.`;
 
 interface Options {
@@ -126,10 +126,11 @@ class FakePlayer {
         this.picked = true;
         client.pick(this.champion);
       }
-      const host = room.players.find((p) => p.id === room.host);
+      // Always wants the next match, as soon as it is out of the last one.
+      if (me && !me.ready && !this.match) client.setReady(true);
       const line =
         `room ${code}: ${room.plan.places} places, ${room.players.map((p) => `${p.name} (${p.champion}, team ${p.team})`).join(', ')}` +
-        (me && host && host !== me ? `. ${host.name} starts.` : '');
+        (me && !room.players.some((p) => p !== me && !p.ready) ? '' : '. Waiting for the others.');
       if (line !== this.said) this.log(line);
       this.said = line;
     };
@@ -156,7 +157,7 @@ class FakePlayer {
     this.last = now;
     this.client.poll(now);
     const { match } = this;
-    if (!match || this.client.waiting) return;
+    if (!match) return;
     // The view keeps the same arrays, but online the list of units can be replaced.
     if (this.view) this.view.units = match.world.units;
     this.events.length = 0;

@@ -97,7 +97,9 @@ export class OnlineMatch implements Play {
   /** Inputs not sent yet. */
   private readonly unsent: WireIntent[] = [];
   /** My unit has been where the server says. Who comes back starts somewhere else. */
-  private placed = false;
+  private placed: boolean;
+  /** My unit just came back from the dead, and the picture does not know yet. */
+  private back = false;
   /** Steps since something was sent. */
   private quiet = 0;
   /** A ping for the next message, set by the client. */
@@ -135,6 +137,7 @@ export class OnlineMatch implements Play {
     this.me = base.units[start.you];
     this.slots = start.slots.map((s) => s.team);
     this.id = start.match;
+    this.placed = start.tick === 0;
     const shots = (this.shots = new OnlineShots(this.me, base.units, base.solids));
     this.world = {
       map,
@@ -150,6 +153,7 @@ export class OnlineMatch implements Play {
     };
     // Someone who comes back into the match: without those who are out already.
     for (const id of start.gone) this.units[id].hp = 0;
+    this.me.deadTime = start.deadFor;
     this.world.units = base.units.filter((u) => !start.gone.includes(u.id));
     // By now the server is a few steps in. Inputs for those would come too late.
     this.commands.begin(now, start.tick + ping / STEP + 2);
@@ -183,6 +187,11 @@ export class OnlineMatch implements Play {
     if (this.arrived !== null) this.playback.sample(now, this.arrived);
     this.arrived = null;
     if (this.fresh) this.correct();
+    if (this.back) {
+      this.back = false;
+      this.join(this.me);
+      events.push({ type: 'respawn', unit: this.me.id });
+    }
     const command = this.commands.at(now);
     const view = this.playback.at(now);
     if (command - this.tick > MOST_STEPS) this.tick = Math.floor(command) - 1;
@@ -270,8 +279,13 @@ export class OnlineMatch implements Play {
       inputs.delete(at);
     }
     if (!saved) return;
-    const { x, z } = me;
+    const { x, z, alive } = me;
     me.load(saved);
+    // Back from the dead, somewhere else. That is no correction.
+    if (!alive && me.alive) {
+      this.placed = false;
+      this.back = true;
+    }
     let last = this.settled;
     let missing = 0;
     for (let at = tick + 1; at <= this.tick; at++) {
@@ -282,7 +296,7 @@ export class OnlineMatch implements Play {
     }
     const off = { x: x - me.x, z: z - me.z };
     const size = Math.hypot(off.x - fix.x, off.z - fix.z);
-    const placed = this.placed || this.start.tick === 0;
+    const { placed } = this;
     this.placed = true;
     if (placed && size > FIX_COUNTS) {
       this.fixes = this.fixes.filter((f) => f.at > this.now - STATS_TIME);
@@ -290,7 +304,7 @@ export class OnlineMatch implements Play {
       this.fixCount++;
       this.fixBiggest = Math.max(this.fixBiggest, size);
     }
-    const jump = Math.hypot(off.x, off.z) > FIX_JUMP;
+    const jump = !placed || Math.hypot(off.x, off.z) > FIX_JUMP;
     fix.x = jump ? 0 : off.x;
     fix.z = jump ? 0 : off.z;
     me.x += fix.x;
@@ -419,6 +433,11 @@ export class OnlineMatch implements Play {
     return { x: known[1] + x * steps, z: known[2] + z * steps };
   }
 
+  /** Back into the world after its death. */
+  private join(unit: Unit): void {
+    if (!this.world.units.includes(unit)) this.world.units = [...this.world.units, unit];
+  }
+
   private playEvents(events: SimEvent[]): void {
     const { me, view } = this;
     this.expected = this.expected.filter((e) => e.tick > this.tick - 2 * SAME);
@@ -432,10 +451,17 @@ export class OnlineMatch implements Play {
         return false;
       }
       // Movements belong to the late picture of a unit. Hits are shown as soon as it can be seen.
-      const due = action || unit.unseen ? view : view + VIEW_DELAY;
+      // My own respawn is shown as soon as my unit can move again.
+      if (e.type === 'respawn' && unit === me) return false;
+      const due = action || unit.unseen || e.type === 'respawn' ? view : view + VIEW_DELAY;
       if (tick > due) return true;
       if (e.type === 'death' && unit !== me) unit.hp = 0;
-      if (!unit.unseen || e.type === 'death') events.push(e);
+      if (e.type === 'respawn') {
+        Object.assign(unit, { hp: unit.def.hp, deadTime: 0, unseen: true });
+        this.join(unit);
+        this.place(unit);
+      }
+      if (!unit.unseen || e.type === 'death' || e.type === 'respawn') events.push(e);
       return false;
     });
   }

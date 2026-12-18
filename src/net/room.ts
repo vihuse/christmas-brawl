@@ -1,4 +1,4 @@
-// One room on the server: friends join it, pick, and the host starts matches. During a match it
+// One room on the server: friends join it, pick and say that they are ready. During a match it
 // takes Intents and sends each player what their team may see. Runs in a page (?net=local) and
 // in a Cloudflare Durable Object (server/worker.ts), so it knows neither.
 //
@@ -6,7 +6,7 @@
 //  - a player is known by the secret key of their device. Who comes back gets the same place,
 //    and their unit if it still fights; a bot plays it meanwhile
 //  - there is always a host who is really there, as long as anyone is
-//  - the host can start as soon as nobody who is there still plays
+//  - a match starts 3 s after everyone who is there is ready, once none of them still plays
 import { CHAMPIONS, type ChampionKey } from '../data/champions';
 import { matchName } from '../data/modes';
 import type { UnitDef } from '../data/types';
@@ -49,6 +49,8 @@ const GIVEN_UP = 10 * 30;
 const KEEP_PLACE = 60_000;
 /** A host whose line is lost stays host for this long. */
 const KEEP_HOST = 10_000;
+/** From the moment that everyone is ready. */
+export const COUNTDOWN = 3000;
 /** An empty room keeps its code for this long. */
 const KEEP_ROOM = 10 * 60_000;
 /** How often to look for lines that died without a word, while people wait in the room. */
@@ -97,7 +99,7 @@ interface Player extends Omit<RoomPlayer, 'away'> {
   events: Snapshot['events'];
 }
 
-type SavedPlayer = Pick<Player, 'id' | 'key' | 'guest' | 'name' | 'champion' | 'team' | 'awaySince'>;
+type SavedPlayer = Pick<Player, 'id' | 'key' | 'guest' | 'name' | 'champion' | 'team' | 'awaySince' | 'ready'>;
 
 /** What survives a sleep or a restart of the server. Not the match: that keeps the server awake. */
 export interface SavedRoom {
@@ -106,6 +108,7 @@ export interface SavedRoom {
   nextId: number;
   matchId: number;
   emptySince: number | null;
+  startAt: number | null;
   players: SavedPlayer[];
   left: SavedPlayer[];
 }
@@ -129,6 +132,8 @@ export class Room {
   private nextId = 1;
   private emptySince: number | null = null;
   private looked = 0;
+  /** When the next match starts, if everyone stays ready. */
+  private startAt: number | null = null;
   private match: Match | null = null;
   private matchId = 0;
   /** By unit id, also of units that are gone. */
@@ -184,7 +189,7 @@ export class Room {
     }
     if (this.endIn < 0 && (this.decided() || this.tick - this.heard > IDLE_STEPS)) this.endIn = END_STEPS;
     if (this.endIn >= 0 && this.endIn-- === 0) return this.end();
-    if (this.tick % 30 === 0) this.upkeep();
+    if (this.tick % 30 === 0 || this.startAt !== null) this.upkeep();
     if (this.busy !== this.wasBusy) this.tell();
   }
 
@@ -213,12 +218,17 @@ export class Room {
     }
     if (this.emptySince !== null && now - this.emptySince >= KEEP_ROOM) this.clear();
     if (this.findHost() || changed) this.tell();
+    if (this.startAt !== null && now >= this.startAt) {
+      this.start();
+      this.tell();
+    }
   }
 
   /** When `upkeep` has something to do next, in ms, or null. During a match `step` takes care of it. */
   get due(): number | null {
     if (this.match || !this.exists) return null;
     const times = this.left.map((p) => p.awaySince! + KEEP_PLACE);
+    if (this.startAt !== null) times.push(this.startAt);
     for (const p of this.players) {
       if (p.awaySince === null) continue;
       if (!p.line) times.push(p.awaySince + KEEP_PLACE);
@@ -233,13 +243,14 @@ export class Room {
   /** Null for a room that nobody made, or that has expired. */
   save(): SavedRoom | null {
     if (!this.exists) return null;
-    const pack = ({ id, key, guest, name, champion, team, awaySince }: Player): SavedPlayer => ({ id, key, guest, name, champion, team, awaySince });
+    const pack = ({ id, key, guest, name, champion, team, awaySince, ready }: Player): SavedPlayer => ({ id, key, guest, name, champion, team, awaySince, ready });
     return {
       plan: this.lobby.plan,
       host: this.host,
       nextId: this.nextId,
       matchId: this.matchId,
       emptySince: this.emptySince,
+      startAt: this.startAt,
       players: this.players.map(pack),
       left: this.left.map(pack),
     };
@@ -255,7 +266,7 @@ export class Room {
     this.exists = true;
     this.lobby = new Lobby(saved.plan, saved.players.map(unpack));
     this.left = saved.left.map(unpack);
-    Object.assign(this, { host: saved.host, nextId: saved.nextId, matchId: saved.matchId, emptySince: saved.emptySince, looked: now });
+    Object.assign(this, { host: saved.host, nextId: saved.nextId, matchId: saved.matchId, emptySince: saved.emptySince, startAt: saved.startAt ?? null, looked: now });
     const seats = lines.map(({ line, player }) => {
       const p = this.players.find((q) => q.id === player) ?? null;
       if (p) p.line = line;
@@ -319,7 +330,7 @@ export class Room {
         this.lobby.change(plan);
         this.exists = true;
       }
-      me = back ?? this.player({ id: this.nextId, key, guest, name, champion, team: 0, awaySince: null });
+      me = back ?? this.player({ id: this.nextId, key, guest, name, champion, team: 0, awaySince: null, ready: false });
       if (!this.lobby.join(me, me.team)) return this.bye(line, 'full');
       this.players.sort((a, b) => a.id - b.id);
       this.nextId = Math.max(this.nextId, me.id + 1);
@@ -331,6 +342,7 @@ export class Room {
       this.bye(old, 'moved');
     }
     Object.assign(me, { line, name, champion, awaySince: null, heard: this.now() });
+    me.ready = false;
     this.emptySince = null;
     this.looked ||= this.now();
     this.findHost();
@@ -364,14 +376,21 @@ export class Room {
         player.champion = message.champion;
         return this.tell();
       case 'team':
-        this.lobby.move(player, message.team);
+        if (this.lobby.move(player, message.team)) this.startAt = null;
         return this.tell();
+      case 'bot':
       case 'plan':
-        if (isHost) this.lobby.change(message.plan);
+        if (isHost) {
+          if (message.t === 'plan') this.lobby.change(message.plan);
+          else if (message.add) this.lobby.addBot(message.team);
+          else this.lobby.dropBot(message.team);
+          // The countdown begins again, so that everyone sees the change.
+          this.startAt = null;
+        }
         // Also when refused, so that the screen shows what is true.
         return this.tell();
-      case 'start':
-        if (isHost && !this.busy && this.lobby.ready) this.start();
+      case 'ready':
+        player.ready = message.on;
         return this.tell();
       case 'leave':
         player.playing = false;
@@ -386,7 +405,7 @@ export class Room {
 
   private quit(player: Player): void {
     const { line } = player;
-    Object.assign(player, { line: null, playing: false, awaySince: this.now() });
+    Object.assign(player, { line: null, playing: false, awaySince: this.now(), ready: false });
     if (player.unit) this.match?.botPlays(player.unit.id, true);
     this.lobby.leave(player);
     this.left.push(player);
@@ -396,7 +415,7 @@ export class Room {
 
   /** The line broke. The place stays theirs for a while. */
   private lost(player: Player): void {
-    Object.assign(player, { line: null, playing: false, awaySince: player.awaySince ?? this.now() });
+    Object.assign(player, { line: null, playing: false, awaySince: player.awaySince ?? this.now(), ready: false });
     this.gone();
   }
 
@@ -413,6 +432,7 @@ export class Room {
     this.exists = false;
     this.host = 0;
     this.emptySince = null;
+    this.startAt = null;
   }
 
   /** Someone who is there has to be host. Who was host stays it through a short break. */
@@ -429,8 +449,9 @@ export class Room {
     return changed;
   }
 
-  private stillFights(player: Player): boolean {
-    return this.match !== null && player.unit !== null && player.unit.alive && this.endIn < 0;
+  /** Also while their unit waits for its respawn. */
+  private stillFights({ unit }: Player): boolean {
+    return this.match !== null && unit !== null && this.endIn < 0 && this.match.world.resultFor(unit.team) === 'playing';
   }
 
   /** Someone who is there has not got their result yet. */
@@ -442,7 +463,15 @@ export class Room {
     );
   }
 
+  /** Every person who is there wants to play, and can. Nobody waits for who is away. */
+  private get allReady(): boolean {
+    const here = this.players.filter((p) => p.awaySince === null);
+    return here.some((p) => !p.guest) && here.every((p) => p.ready) && !this.busy && this.lobby.canStart;
+  }
+
   private start(): void {
+    for (const p of this.players) p.ready = false;
+    this.startAt = null;
     if (this.match) this.end();
     const people = this.players.map(({ team, champion }) => ({ team, champion }));
     const match = new Match(this.map, { teams: this.lobby.teams }, people, Math.floor(this.random() * 2 ** 31));
@@ -472,6 +501,7 @@ export class Room {
       slots: this.defs.map((def, id) => ({ team: teams[id], champion: CHAMPION_KEYS.find((k) => CHAMPIONS[k] === def)! })),
       you: player.unit!.id,
       gone: this.defs.map((_, id) => id).filter((id) => !units.some((u) => u.id === id && u.alive)),
+      deadFor: round(player.unit!.deadTime),
     });
   }
 
@@ -514,11 +544,15 @@ export class Room {
 
   /** Tells everyone who is in the room. */
   private tell(): void {
-    const players = this.players.map(({ id, name, champion, team, awaySince }) => ({ id, name, champion, team, away: awaySince !== null }));
+    const now = this.now();
+    if (!this.allReady) this.startAt = null;
+    else this.startAt ??= now + COUNTDOWN;
+    const startsIn = this.startAt === null ? null : Math.max(0, Math.round(this.startAt - now));
+    const players = this.players.map(({ id, name, champion, team, awaySince, ready }) => ({ id, name, champion, team, away: awaySince !== null, ready }));
     const { plan } = this.lobby;
     const busy = (this.wasBusy = this.busy);
     for (const p of this.players) {
-      this.send(p, { t: 'room', you: p.id, host: this.host, plan, players, busy, canReturn: !p.playing && this.stillFights(p) });
+      this.send(p, { t: 'room', you: p.id, host: this.host, plan, players, busy, startsIn, canReturn: !p.playing && this.stillFights(p) });
     }
   }
 
@@ -550,9 +584,9 @@ export class Room {
 /** How many units each team has, from the team of each unit. */
 const sizes = (teams: readonly number[]) => Array.from({ length: Math.max(...teams) }, (_, i) => teams.filter((t) => t === i + 1).length);
 
-/** Deaths are known to all, like the places. Everything else only if the team sees the unit. */
+/** Deaths and respawns are known to all, like the places, but not where. Everything else only if the team sees the unit. */
 function mayKnow(me: Unit, event: SimEvent, units: readonly Unit[]): boolean {
-  if (event.type === 'death' || event.unit === me.id) return true;
+  if (event.type === 'death' || event.type === 'respawn' || event.unit === me.id) return true;
   const unit = units.find((u) => u.id === event.unit);
   return unit !== undefined && canSee(me.team, unit, units);
 }

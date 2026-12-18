@@ -13,13 +13,14 @@
 - **M6 part 1 done** (`1cc2244`): performance, quality setting, fps line.
 - **M6 part 2 done** (`f7ea0ec`): cartoon look, hit feedback, new touch layout, fullscreen. Netlify since `ccafc77`.
 - **Phone result after M6:** 90 fps on high with the cartoon look, the screen's maximum.
-- **M7, multiplayer**, after [docs/m7-plan.md](docs/m7-plan.md), in three steps. **M7.1 and M7.2 done**:
+- **M7, multiplayer**, after [docs/m7-plan.md](docs/m7-plan.md), in four steps. **M7.1 to M7.3 done**:
   rooms on Cloudflare (free, no card), one Durable Object per room, at
   `wss://christmas-brawl.christmas-brawl.workers.dev` (the user keeps that subdomain). The first real
-  test with a friend, PC against PC, was smooth. **M7.3 built**: one lobby for 2 to 8 players instead of
-  fixed modes, rejoining, reconnecting, last matches. **Now: the user tests it**, alone with
-  `fake-player` and with friends, from https://main--capable-cocada.netlify.app/.
-- **Next: M8 to M10** in [docs/roadmap.md](docs/roadmap.md), after the user's OK.
+  test with a friend, PC against PC, was smooth. **M7.3 done**: one lobby for 2 to 8 players instead of
+  fixed modes, rejoining, reconnecting, last matches. **M7.4 built**: home screen, ready check, team
+  respawn, spawn shield. **Now: the user tests it** (8 players on the phone, iPad), from
+  https://main--capable-cocada.netlify.app/.
+- **Next: the online players list, then M8 to M10** in [docs/roadmap.md](docs/roadmap.md), after the user's OK.
 - The public site is behind `main`: `release` still has the Archer at 140 HP.
 - History and reasons per milestone: [docs/progress.md](docs/progress.md). Add an entry at each milestone.
 
@@ -45,17 +46,19 @@ either: [docs/roadmap.md](docs/roadmap.md).
   - `?net=local` runs the Room inside the page; `?lag=100&jitter=40&stall=2` makes the line bad.
   - `lobby.ts` has the rules for who plays where: places (2 to 8), team size (1, 2, 3), people, bots and
     empty places, which are left out of the match. The server's room and the game against bots share it.
+    From the third on, a team with nobody in it disappears, and the ones after it move up.
   - A player is the secret key of their device (`src/ui/deviceKey.ts`, one per open tab). The same key gets
     the same place back: 60 s in the room, the whole match in a match. A bot plays the unit of who leaves
     or is silent for 3 s. Never send a key to other players.
   - The host passes on at once when they leave, after 10 s on a lost line, and it does not go back. Guests
-    (fake players) are host only while no person is there. The host can start once nobody who is there
-    still plays. The server answers every `start`, so no page waits forever.
+    (fake players) are host only while no person is there. The host only sets up teams and bots.
+  - Ready check: `COUNTDOWN` (3 s) after everyone who is there is ready, and nobody still plays, the match starts.
+    `tell()` in `room.ts` starts and stops the countdown, `upkeep()` ends it. Lost lines do not count.
   - A room exists after someone made it, and until it was empty for 10 minutes. `PROTOCOL` in
     `messages.ts` goes up when old pages cannot play with a new server; they are told to reload.
     Deploy the server and push the page together then.
   - A match ends when everyone there has a result, or after 60 s without any input.
-  - Someone alone in a room plays offline: only matches with friends use the server.
+  - Play always makes a room. Someone alone in it plays offline, at once: only matches with friends use the server.
   - An enemy shot that comes at the own unit is drawn in the time of that unit (`onlineShots.ts`), so
     what you dodge on the screen does not hurt later.
   - `socket.ts` is the WebSocket of the client. It notices a line that died in silence. The page
@@ -178,9 +181,13 @@ either: [docs/roadmap.md](docs/roadmap.md).
 - What kind of match it is is data in `src/data/modes.ts`: places and team size. `matchName` names it.
 - Teams are numbers. `teamColors.ts` gives colours as the viewer sees them: own team blue,
   each other team its own warm colour. Enemy shots are red.
-- The last team standing wins;
+- The last team standing wins. In teams the dead come back after `RESPAWN.delay` (10 s) beside a living mate
+  (`World.bringBack`), so a team is out when all are dead at once. `world.units` loses a unit when its body is
+  gone and gets the same object back. Views stay hidden meanwhile. Values in `rules.ts`.
+- `spawnShield` is a status of 3 s at the start and after a respawn: no damage, no harmful status. `Unit.step` ends it when an
+  attack or the special starts. `Match` gives it, not `World`, so most tests are without it.
   `World.places` has the order.
-- Every damage gives a `hit` event with the amount after shields, 0 if all was blocked; a
+- Every damage gives a `hit` event with the amount after shields, 0 if all was blocked, also if the unit had less left; a
   `death` follows the last one.
 - A heavy hit stops the picture for `HIT_STOP` in `game.ts`. The sim only gets no time, so
   taps are kept and its rules do not know about it.
@@ -276,8 +283,8 @@ propose the closest substitute.
 - Controls, touch first: floating move stick (left), attack and skill sticks (right)
   with tap to auto-aim and drag to aim. For development: WASD/arrows, mouse aim,
   left click = attack, right click or E = skill, R = restart.
-- Match: 2 to 8 players, free-for-all or teams of 2 or 3. The host puts bots in empty places.
-- Flow: menu, "Create game" (the lobby, also without friends), match, result, then rematch or back.
+- Match: 2 to 8 players, free-for-all or teams of 2 or 3. The host adds and removes bots and teams.
+- Flow: home (name, champion), Play or "Join with code", the lobby, Ready, match, result, then Ready again or back.
 
 ## Champions (data-driven: src/data/champions.ts)
 Stats and skills are data (hp, speed, radius, model, tint, scale, basic, skill)
@@ -333,7 +340,8 @@ ui/ (HTML/CSS overlay) · assets/ · data/ · debug/
 - M6 part 2: toon shading, outlines, hit feedback + the vs-bots version on Netlify — DONE
 - M7.1 online game in the page: prediction, interpolation, fake lag — DONE
 - M7.2 Cloudflare server and rooms — DONE
-- M7.3 lobby for 2 to 8, rejoining, reconnecting, last matches — DONE, waiting for the user's test
+- M7.3 lobby for 2 to 8, rejoining, reconnecting, last matches — DONE
+- M7.4 home screen, ready check, team respawn, spawn shield — BUILT, waiting for the user's test
 - M8 Showdown loop, M9 six champions, M10 map editor: see docs/roadmap.md
 ## Working rules
 - Keep it simple and readable. No new libraries without asking.

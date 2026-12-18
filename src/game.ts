@@ -2,7 +2,8 @@ import type * as THREE from 'three';
 import type { AssetLibrary } from './assets/loader';
 import { CHAMPIONS, type ChampionKey } from './data/champions';
 import { arena01 } from './data/maps/arena01';
-import { matchName, type Setup } from './data/modes';
+import { fullTeams, matchName, type Setup } from './data/modes';
+import { RESPAWN } from './data/rules';
 import { Controls } from './input/controls';
 import type { ScreenPoint } from './render/camera';
 import { rangeProblems } from './render/framing';
@@ -23,7 +24,7 @@ import { DamageNumbers } from './ui/damageNumbers';
 import { Hud } from './ui/hud';
 import { MatchReport, type FrameWindow } from './ui/matchReport';
 import { copyText } from './ui/perf';
-import { Screens, type LobbyActions, type LobbyView, type Portraits } from './ui/screens';
+import { canShare, Screens, type LobbyActions, type LobbyView, type Portraits, type ReadyButton } from './ui/screens';
 import { storage } from './ui/storage';
 import { SkillIcon } from './ui/skillIcon';
 
@@ -85,13 +86,19 @@ function serverDay(): string {
 function savedPlan(): LobbyPlan {
   try {
     const plan = JSON.parse(storage.get('plan') ?? 'null') as LobbyPlan | null;
-    const me = { team: 1 };
-    const lobby = new Lobby(undefined, [me]);
+    const lobby = new Lobby();
     if (plan && Array.isArray(plan.bots) && lobby.change(plan)) return lobby.plan;
   } catch {
     // Written by another version.
   }
   return FIRST_PLAN;
+}
+
+/** The lobby of one person, in the first empty place. */
+function soloLobby(plan: LobbyPlan): Lobby<{ team: number }> {
+  const lobby = new Lobby<{ team: number }>(plan);
+  lobby.join({ team: 0 });
+  return lobby;
 }
 
 /** The room this device was in a moment ago, if it may still be there. */
@@ -123,8 +130,12 @@ export class Game {
   private readonly skillIcon: SkillIcon;
   private readonly screens: Screens;
   private phase: Phase = 'menu';
-  /** The game against bots that the player sets up, and where a room with friends starts from. */
-  private readonly solo: Lobby<{ team: number }>;
+  /** The last setup of this player without friends: where a new room starts from, and the game if the server is away. */
+  private solo = soloLobby(savedPlan());
+  /** The controls are off because the player's unit is dead. */
+  private out = false;
+  /** What the ready button said last. */
+  private counted = '';
   private champion: ChampionKey = pickedChampion() ?? 'archer';
   private play: Play;
   private readonly report = new MatchReport();
@@ -143,6 +154,8 @@ export class Game {
   private readonly local: OnlineClient | null;
   /** The room this page is in, while it is in one. */
   private room: { code: string; name: string; plan?: LobbyPlan } | null = null;
+  /** Others are in the room, by its last news: the line can be gone for a moment. */
+  private friends = false;
   /** The player types their name or picks a champion, so the lobby must not cover that. */
   private editing = false;
   /** What the result screen shows, to draw it again when someone else becomes host. */
@@ -176,14 +189,11 @@ export class Game {
     private readonly server: string,
   ) {
     for (const problem of rangeProblems(Object.values(CHAMPIONS))) console.warn(problem);
-    const me = { team: 1 };
-    this.solo = new Lobby(FIRST_PLAN, [me]);
-    this.solo.change(savedPlan());
     this.play = this.newPlay();
     this.local = connection ? this.client(connection) : null;
     this.online = this.local;
     this.controls = new Controls(surface, overlay, forceTouch);
-    this.view = new MatchView(lib, scene, this.play.world, this.play.me.id);
+    this.view = new MatchView(lib, scene, this.play.world, this.play.me);
     this.hud = new Hud(overlay);
     this.numbers = new DamageNumbers(overlay);
     this.skillIcon = new SkillIcon(overlay);
@@ -196,6 +206,8 @@ export class Game {
     // Back from another app, or on another network: find out at once whether the line still works.
     document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && this.wake());
     window.addEventListener('online', () => this.wake());
+    // The way back counts from now, also after a long match without news from the room.
+    window.addEventListener('pagehide', () => this.room && this.rememberRoom());
   }
 
   /** Numbers about the connection, for the perf panel. */
@@ -224,13 +236,38 @@ export class Game {
     this.numbers.clear();
     this.controls.play(null);
     this.setPhase('menu');
+    this.introduce(() => this.home(), null);
+  }
+
+  private home(): void {
     const code = lastRoom();
+    const again = () => this.home();
     this.screens.menu({
-      create: () => this.create(),
+      name: storage.get('name')!,
+      champion: this.champion,
+      rename: () => this.askName(again, again),
+      pick: () => this.pickChampion(again, again),
+      play: () => this.create(),
       join: () => this.join(),
       matches: () => this.matches(),
       ...(code && { back: { code, go: () => this.join(code) } }),
     });
+  }
+
+  /** Asks for what is not known yet, the name and the champion, and goes on. Only the first time. */
+  private introduce(then: () => void, onBack: (() => void) | null): void {
+    if (!storage.get('name')) this.askName(() => this.introduce(then, onBack), onBack);
+    else if (!pickedChampion()) this.pickChampion(then, onBack);
+    else then();
+  }
+
+  private pickChampion(then: () => void, onBack: (() => void) | null): void {
+    this.screens.champions((champion) => {
+      this.champion = champion;
+      storage.set('champion', champion);
+      this.online?.pick(champion);
+      then();
+    }, onBack);
   }
 
   /** The ✕ and Esc: from a match to the lobby, from there to the menu. */
@@ -245,19 +282,22 @@ export class Game {
     this.screens.matches(matches, () => copyText(matchesText(matches, this.device())), () => this.menu());
   }
 
-  /** The lobby without a room: a game against bots, or the start of one with friends. */
+  /** Makes a room, also for a game against bots: friends can come at any time. */
   private create(): void {
     this.leaveRoom();
+    if (this.local) return this.withoutRoom();
+    this.enterRoom(newCode(), this.solo.plan);
+  }
+
+  /** The same lobby on this device alone, for when the server does not answer. */
+  private withoutRoom(): void {
     this.setPhase('lobby');
     this.lobby();
   }
 
   /** Starts at once against bots, for the URL. */
   quick(setup: Setup | undefined, champion: ChampionKey | undefined): void {
-    if (setup) {
-      this.solo.change({ ...setup, bots: [] });
-      this.solo.change(this.solo.fill(true));
-    }
+    if (setup) this.solo = soloLobby({ ...setup, bots: fullTeams(setup) });
     this.champion = champion ?? this.champion;
     this.rematch();
   }
@@ -268,19 +308,15 @@ export class Game {
     this.setPhase('menu');
     this.controls.play(null);
     const name = storage.get('name') ?? '';
-    if (code && name && !problem) return this.enterRoom(code, name);
-    this.screens.ask('Join game', name, code, (typed, asked) => this.enterRoom(asked, typed), () => this.menu(), problem);
+    if (code && name && !problem) return this.enterRoom(code);
+    const go = (typed: string, asked: string) => {
+      storage.set('name', typed);
+      this.enterRoom(asked);
+    };
+    this.screens.ask('Join with code', name, code, go, () => this.menu(), problem);
   }
 
-  /** Makes a room with the game that is set up here. */
-  private invite(): void {
-    const name = storage.get('name');
-    if (name) return this.enterRoom(newCode(), name, this.solo.plan);
-    this.askName(() => this.invite());
-  }
-
-  private askName(then: () => void): void {
-    this.editing = true;
+  private askName(then: () => void, onBack: (() => void) | null): void {
     const go = (name: string) => {
       storage.set('name', name);
       if (this.room) {
@@ -289,14 +325,15 @@ export class Game {
       }
       then();
     };
-    this.screens.ask('What do friends call you?', storage.get('name') ?? '', null, go, () => this.lobby());
+    this.screens.ask('What do friends call you?', storage.get('name') ?? '', null, go, onBack);
   }
 
   /** @param plan makes the room; without one it has to be there */
-  private enterRoom(code: string, name: string, plan?: LobbyPlan): void {
-    storage.set('name', name);
-    this.room = { code, name, plan };
+  private enterRoom(code: string, plan?: LobbyPlan): void {
+    if (!pickedChampion()) return this.introduce(() => this.enterRoom(code, plan), () => this.menu());
+    this.room = { code, name: storage.get('name') ?? 'Player', plan };
     this.tries = 0;
+    this.friends = false;
     history.replaceState(null, '', roomUrl(code));
     this.setPhase('lobby');
     this.controls.play(null);
@@ -345,7 +382,11 @@ export class Game {
 
   private waiting(text: string): void {
     this.editing = false;
-    this.screens.waitingRoom(this.room?.code ?? '', text, () => this.menu());
+    const alone = () => {
+      this.leaveRoom();
+      this.withoutRoom();
+    };
+    this.screens.waitingRoom(this.room?.code ?? '', text, () => this.menu(), this.tries > 1 ? alone : null);
   }
 
   /** Out of the room for good. The server keeps the player for a minute, in case it was a mistake. */
@@ -361,12 +402,18 @@ export class Game {
 
   private forgetRoom(): void {
     const { socket, room } = this;
-    if (room) storage.set('room', `${room.code} ${Date.now()}`);
+    // A room that the server never heard of has no way back.
+    if (room && !room.plan) this.rememberRoom();
     this.room = null;
     this.socket = null;
     socket?.close();
     this.online = this.local;
     history.replaceState(null, '', roomUrl(null));
+  }
+
+  /** For the way back, also after the page was closed. */
+  private rememberRoom(): void {
+    if (this.room && !this.room.plan) storage.set('room', `${this.room.code} ${Date.now()}`);
   }
 
   /** A client for a line, with the room and its matches shown here. */
@@ -376,12 +423,19 @@ export class Game {
     client.onRoom = (room) => {
       if (!this.room) return;
       this.tries = 0;
-      // For the way back, also after the page was closed.
-      storage.set('room', `${this.room.code} ${Date.now()}`);
       // From now on a new line finds the room; it must not be made again.
       this.room.plan = undefined;
+      this.rememberRoom();
+      this.friends = room.players.length > 1;
       const me = room.players.find((p) => p.id === room.you);
       if (me) this.champion = me.champion;
+      if (me && room.players.length === 1) {
+        this.solo = new Lobby(room.plan, [{ team: me.team }]);
+        storage.set('plan', JSON.stringify(room.plan));
+        // Without friends the match runs here, so the server must not start one.
+        if (me.ready) client.setReady(false);
+      }
+      this.setPhase(this.phase);
       // Back after a lost line, but the match is over or this player is out of it.
       if (this.phase === 'playing' && this.play.online && this.play !== match) this.toLobby();
       else if (this.phase === 'lobby' && !this.editing) this.lobby();
@@ -396,7 +450,7 @@ export class Game {
       if (!room) return;
       const { code, plan } = room;
       this.forgetRoom();
-      if (why === 'taken') return this.enterRoom(newCode(), room.name, plan);
+      if (why === 'taken') return this.enterRoom(newCode(), plan);
       storage.set('room', '');
       this.join(code, GOODBYES[why](code));
     };
@@ -414,37 +468,53 @@ export class Game {
       champion: this.champion,
       team: this.solo.people[0].team,
       away: false,
+      ready: false,
     };
     const view: LobbyView = room
       ? { ...room, code: this.room!.code }
       : { code: null, you: 1, host: 1, plan: this.solo.plan, players: [me], busy: false, canReturn: false };
-    this.screens.lobby(view, this.lobbyActions(room ? this.online : null));
+    this.screens.lobby(view, this.readyButton, this.lobbyActions(room ? this.online : null));
+  }
+
+  /** What the big button of the lobby and the result says. */
+  private get readyButton(): ReadyButton {
+    const room = this.alone ? null : this.online?.room;
+    const on = room?.players.find((p) => p.id === room.you)?.ready ?? false;
+    const left = this.online?.startsIn ?? null;
+    if (left !== null) return { label: `Starts in ${Math.max(1, Math.ceil(left))}`, on, hint: '' };
+    if (!room) return { label: this.phase === 'result' ? 'Rematch' : 'Play', on, hint: '' };
+    const others = room.players.filter((p) => p.id !== room.you && !p.away && !p.ready).map((p) => p.name);
+    const hint = others.length ? `${on ? 'Waiting for' : 'Not ready:'} ${others.join(', ')}` : on ? '' : 'Everyone waits for you.';
+    return { label: on ? 'Ready ✓' : 'Ready', on, hint };
   }
 
   /** @param online the room to tell, or null for the game against bots */
   private lobbyActions(online: OnlineClient | null): LobbyActions {
     const { solo } = this;
+    const done = () => this.lobby();
     const setSolo = (change: () => unknown) => {
       change();
       storage.set('plan', JSON.stringify(solo.plan));
       this.lobby();
     };
     return {
-      plan: (plan) => (online ? online.setPlan(plan) : setSolo(() => solo.change(plan))),
+      size: (size) => {
+        const room = online?.room;
+        if (room) online!.setPlan(new Lobby(room.plan, [...room.players]).resized(size));
+        else setSolo(() => solo.change(solo.resized(size)));
+      },
+      bot: (team, add) => (online ? online.setBot(team, add) : setSolo(() => (add ? solo.addBot(team) : solo.dropBot(team)))),
       team: (team) => (online ? online.setTeam(team) : setSolo(() => solo.move(solo.people[0], team))),
       champion: () => {
         this.editing = true;
-        this.screens.champions((champion) => {
-          this.champion = champion;
-          storage.set('champion', champion);
-          this.online?.pick(champion);
-          this.lobby();
-        }, () => this.lobby());
+        this.pickChampion(done, done);
       },
-      name: () => this.askName(() => this.lobby()),
-      start: () => this.rematch(),
+      name: () => {
+        this.editing = true;
+        this.askName(done, done);
+      },
+      ready: () => this.rematch(),
       comeBack: () => online?.comeBack(),
-      invite: () => this.invite(),
       share: () => void this.share(),
       leave: () => this.menu(),
     };
@@ -463,7 +533,7 @@ export class Game {
     const code = this.room?.code;
     if (!code) return;
     const url = roomUrl(code, true);
-    if (navigator.share) {
+    if (canShare()) {
       try {
         await navigator.share({ title: 'Christmas Brawl', text: `Play with me: room ${code}`, url });
         return;
@@ -476,24 +546,30 @@ export class Game {
 
   /** Nobody else is in the room, or there is none: the match runs here and costs no server time. */
   private get alone(): boolean {
-    return !this.room || this.online?.room?.players.length === 1;
+    return !this.room || !this.friends;
   }
 
-  /** The next match, with what the lobby says now. */
+  /**
+   * The next match, with what the lobby says now. With friends it only says that this player is
+   * ready, or not any more: the match starts when all are.
+   */
   rematch(): void {
+    const room = this.online?.room;
     if (!this.alone) {
-      if (this.mayStart) this.online?.startMatch();
+      const on = room?.players.find((p) => p.id === room.you)?.ready ?? false;
+      if (this.phase !== 'playing') this.online?.setReady(!on);
     } else if (!this.room && this.local) void this.startLocal(this.local);
-    else if (new Lobby(this.plan, [{ team: this.team }]).ready) this.begin(this.newPlay());
+    else if (new Lobby(this.plan, [{ team: this.team }]).canStart) this.begin(this.newPlay());
   }
 
   /** With ?net=local every match runs on the server in the page. */
   private async startLocal(local: OnlineClient): Promise<void> {
+    if (this.phase === 'playing') this.toLobby();
     local.hello({ key: await deviceKey(), name: 'Player', champion: this.champion }, this.solo.plan);
     local.pick(this.champion);
     local.setPlan(this.solo.plan);
     local.setTeam(this.team);
-    local.startMatch();
+    local.setReady(true);
   }
 
   /** @param id of a match on the server, the same when the player comes back into it */
@@ -503,9 +579,11 @@ export class Game {
     this.frozen = 0;
     this.redrawResult = null;
     this.numbers.clear();
-    this.view.show(play.world, play.me.id);
+    this.out = !play.me.alive;
+    this.editing = false;
+    this.view.show(play.world, play.me);
     this.screens.hide();
-    this.controls.play(play.me.def);
+    this.controls.play(this.out ? null : play.me.def);
     this.setPhase('playing');
     if (!id || id !== this.reported) {
       const sizes = new Map<number, number>();
@@ -543,14 +621,25 @@ export class Game {
     const inMatch = this.phase === 'playing' || this.phase === 'result';
     this.hud.update(inMatch ? this.view.shown : NO_UNITS, this.camera);
     this.skillIcon.update(this.phase === 'playing' && play.me.alive ? play.me : null);
+    this.countDown();
     this.updateStatus();
   }
 
-  /** Hides the controls once the player is out, and shows the result when it is decided. */
+  /** Keeps the number on the ready button right, without drawing the screen every frame. */
+  private countDown(): void {
+    if (this.phase === 'playing' || this.phase === 'menu' || this.online?.startsIn == null) return;
+    const { label } = this.readyButton;
+    if (label !== this.counted) this.screens.countdown((this.counted = label));
+  }
+
+  /** Hides the controls while the player is dead, and shows the result when it is decided. */
   private followMatch(dt: number): void {
     if (this.phase !== 'playing') return;
     const { world, me } = this.play;
-    if (!me.alive) this.controls.play(null);
+    if (me.alive === this.out) {
+      this.out = !me.alive;
+      this.controls.play(this.out ? null : me.def);
+    }
     if (world.resultFor(me.team) === 'playing') return;
     this.endedFor += dt;
     if (this.endedFor >= RESULT_DELAY) this.showResult();
@@ -568,33 +657,27 @@ export class Game {
     const { lines } = report;
     saveMatch({ at: Date.now(), result: `${title} ${detail}.`, lines: report.allLines });
     const draw = () => {
-      const { mayStart } = this;
       const room = this.alone ? null : this.online?.room;
       const others = room?.busy ? '. The others still play.' : '';
+      const { label, on, hint } = this.readyButton;
       this.screens.result({
         title,
         detail: detail + others,
-        rematch: mayStart ? () => this.rematch() : null,
+        next: { label, on, hint, go: () => this.rematch() },
         back: () => this.toLobby(),
         backLabel: this.room ? 'Room' : 'Change game',
         stats: { lines, copy: () => copyText(report.text(this.device())) },
       });
-      return mayStart + others;
+      return label + hint + others;
     };
     let shown = draw();
-    // Another host, or the others are done: only then, so that a tap on Copy stays visible.
+    // Someone is ready, or the others are done: only then, so that a tap on Copy stays visible.
     this.redrawResult = () => {
       const room = this.online?.room;
-      const next = this.mayStart + (!this.alone && room?.busy ? '. The others still play.' : '');
+      const { label, hint } = this.readyButton;
+      const next = label + hint + (!this.alone && room?.busy ? '. The others still play.' : '');
       if (next !== shown) shown = draw();
     };
-  }
-
-  /** In a room the host starts the next match for everyone, once nobody plays any more. */
-  private get mayStart(): boolean {
-    if (this.alone) return true;
-    const room = this.online?.room;
-    return !!room && room.host === room.you && !room.busy;
   }
 
   /** What the lobby says now, and the player's team in it. */
@@ -612,7 +695,7 @@ export class Game {
     // Only in the menus may the page reload itself for a new build; in a room it would leave it.
     document.body.classList.toggle('in-menu', phase === 'menu' && !this.room);
     document.body.classList.toggle('in-room', phase === 'lobby');
-    document.body.classList.toggle('with-friends', this.room !== null);
+    document.body.classList.toggle('with-friends', !this.alone);
   }
 
   private newPlay(): Play {
@@ -624,14 +707,13 @@ export class Game {
 
   private updateStatus(): void {
     let html = '';
-    if (this.online?.waiting) html = 'Connecting...';
-    else if (this.phase === 'playing' && this.play.online && this.room && !this.socket) html = 'Connection lost. Reconnecting...';
+    if (this.phase === 'playing' && this.play.online && this.room && !this.socket) html = 'Connection lost. Reconnecting...';
     else if (this.phase === 'playing') {
       const { world, me } = this.play;
-      const watching = !me.alive && world.resultFor(me.team) === 'playing';
+      const dead = !me.alive && world.resultFor(me.team) === 'playing';
       const friends = this.room && !this.play.online ? (this.online?.room?.players ?? []).filter((p) => p.id !== this.online!.room!.you) : [];
       if (friends.length) html = `${friends.map((p) => p.name).join(', ')} joined your room.`;
-      else if (watching) html = 'You are out. Watching your team.';
+      else if (dead) html = `You are back in <b>${Math.max(1, Math.ceil(RESPAWN.delay - me.deadTime))} s</b>, if a team mate stays alive.`;
       else if (!world.bushesHide) html = 'Bushes no longer hide anyone!';
       else if (!this.controls.isTouch) html = KEYS;
     }

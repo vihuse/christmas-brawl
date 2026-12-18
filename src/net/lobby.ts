@@ -1,7 +1,7 @@
 // Who plays where before a match: teams with people, bots and empty places. The room on the
 // server and the game against bots without a server use the same rules. An empty place is left
-// out of the match.
-import { fitSetup, fullTeams, isSetup, type Setup } from '../data/modes';
+// out of the match. From the third on, a team with nobody in it disappears.
+import { fitSetup, fullTeams, isSetup, MOST_PLACES, type Setup, type TeamSize } from '../data/modes';
 import type { Team } from '../sim/unit';
 
 /** What the host decides, as plain data. `bots` is how many there are in each team. */
@@ -47,8 +47,13 @@ export class Lobby<M extends { team: Team }> {
   }
 
   /** A match needs two teams with someone in them. */
-  get ready(): boolean {
+  get canStart(): boolean {
     return this.teams.filter((size) => size > 0).length >= 2;
+  }
+
+  /** Whether there is room for one more team. */
+  get mayGrow(): boolean {
+    return (this.teamCount + 1) * this.setup.teamSize <= MOST_PLACES;
   }
 
   /** Every place is taken, and bots are among them. Then bots also take the places of those who go. */
@@ -57,7 +62,8 @@ export class Lobby<M extends { team: Team }> {
   }
 
   /**
-   * Finds a place: the one asked for, else the first empty one, else that of a bot. Friends fill
+   * Finds a place: the one asked for, else the first empty one, else that of a bot,
+   * else in a new team. Friends fill
    * a team before the next one, so two of them play together against bots.
    * @returns false if people have taken every place
    */
@@ -65,10 +71,12 @@ export class Lobby<M extends { team: Team }> {
     const all = this.bots.map((_, i) => i + 1);
     if (all.includes(wanted)) all.unshift(wanted);
     const team = all.find((t) => this.emptyIn(t) > 0) ?? all.find((t) => this.botsIn(t) > 0);
-    if (!team) return false;
-    if (this.emptyIn(team) === 0) this.bots[team - 1]--;
-    person.team = team;
+    if (!team && !this.mayGrow) return false;
+    if (!team) this.setBots([...this.bots, 0]);
+    else if (this.emptyIn(team) === 0) this.bots[team - 1]--;
+    person.team = team ?? this.teamCount;
     this.people.push(person);
+    this.tidy();
     return true;
   }
 
@@ -78,6 +86,7 @@ export class Lobby<M extends { team: Team }> {
     const { filled } = this;
     this.people.splice(at, 1);
     if (filled) this.bots[person.team - 1]++;
+    this.tidy();
   }
 
   /** To another team, if it has an empty place or a bot, which then changes places. */
@@ -89,7 +98,20 @@ export class Lobby<M extends { team: Team }> {
       this.bots[person.team - 1]++;
     }
     person.team = team;
+    this.tidy();
     return true;
+  }
+
+  /** One bot in an empty place of a team, or a new team of bots after the last one. */
+  addBot(team: Team): void {
+    if (this.emptyIn(team) > 0) this.bots[team - 1]++;
+    else if (team === this.teamCount + 1 && this.mayGrow) this.setBots([...this.bots, this.setup.teamSize]);
+  }
+
+  /** Takes a bot out, and the team too if it was the last one in it. */
+  dropBot(team: Team): void {
+    if (this.botsIn(team) > 0) this.bots[team - 1]--;
+    this.tidy();
   }
 
   /**
@@ -106,27 +128,30 @@ export class Lobby<M extends { team: Team }> {
     for (const p of homeless) p.team = 0;
     for (const p of homeless) p.team = this.bots.findIndex((_, i) => this.emptyIn(i + 1) > 0) + 1;
     this.bots = this.bots.map((_, i) => Math.max(0, Math.min(bots[i] ?? 0, this.emptyIn(i + 1))));
+    this.tidy();
     return true;
   }
 
-  /** Puts a bot in every empty place, or takes all of them out. */
-  fill(on: boolean): LobbyPlan {
-    const bots = this.bots.map((n, i) => (on ? n + this.emptyIn(i + 1) : 0));
-    return { ...this.setup, bots };
+  /** The same people and bots in teams of another size, with more bots where a team is not full. */
+  resized(teamSize: TeamSize): LobbyPlan {
+    const fighters = this.teams.reduce((a, b) => a + b, 0);
+    const next = fitSetup(teamSize, fighters);
+    return { ...next, bots: fullTeams(next) };
   }
 
-  /** The same with one bot more or fewer in a team. */
-  withBot(team: Team, change: 1 | -1): LobbyPlan {
-    const { plan } = this;
-    plan.bots[team - 1] += change;
-    return plan;
+  /** Teams that nobody is in go, but two always stay. The ones after them move up. */
+  private tidy(): void {
+    // Before the first person is in, their place is the empty one.
+    if (!this.people.length) return;
+    for (let team = this.teamCount; team >= 1 && this.teamCount > 2; team--) {
+      if (this.teams[team - 1] > 0) continue;
+      this.setBots(this.bots.filter((_, i) => i !== team - 1));
+      for (const p of this.people) if (p.team > team) p.team--;
+    }
   }
 
-  /** The same for another setup. Bots still take every place if they did before. */
-  resized(setup: Partial<Setup>): LobbyPlan {
-    const next = fitSetup(setup.teamSize ?? this.setup.teamSize, Math.max(setup.places ?? this.setup.places, this.people.length));
-    const teams = fullTeams(next);
-    const bots = teams.map((size, i) => (this.filled ? size : next.teamSize === this.setup.teamSize ? this.botsIn(i + 1) : 0));
-    return { ...next, bots };
+  private setBots(bots: number[]): void {
+    this.bots = bots;
+    this.setup = { ...this.setup, places: bots.length * this.setup.teamSize };
   }
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CHAMPIONS } from '../data/champions';
-import { BUSHES_HIDE_FOR } from '../data/rules';
+import { BUSHES_HIDE_FOR, RESPAWN } from '../data/rules';
 import { parseMap } from '../sim/map';
 import { canSee } from '../sim/targeting';
 import { IDLE, type Intent } from '../sim/unit';
@@ -126,11 +126,60 @@ describe('online match', () => {
   it('ends the match on the client as on the server', () => {
     const rig = playOnline({ plan: FFA, lag: { lag: 80 } }, busy);
     rig.run(0.5);
-    for (const u of rig.real.world.units) if (u.id !== rig.match.me.id) rig.real.world.damage(u, 1e9);
+    for (const u of rig.real.world.units) {
+      if (u.id === rig.match.me.id) continue;
+      u.status.clear();
+      rig.real.world.damage(u, 1e9);
+    }
     // Long enough for the bodies to go.
     rig.run(3);
     expect(rig.match.world.resultFor(rig.match.me.team)).toBe('won');
     expect(rig.match.world.units).toEqual([rig.match.me]);
+  });
+});
+
+describe('respawn online', () => {
+  const PAIRS = { places: 4, teamSize: 2, bots: [1, 2] } as const;
+  /** Only the given units can die, by hand. */
+  const rigged = (victims: number[]) => {
+    const rig = playOnline({ plan: { ...PAIRS, bots: [...PAIRS.bots] }, lag: { lag: 100, jitter: 40 } }, () => ({}));
+    rig.run(0.5);
+    const { world } = rig.real;
+    const { me } = rig.match;
+    for (const u of world.units) if (!victims.includes(u.id)) Object.defineProperty(u, 'hp', { get: () => 100, set: () => {} });
+    for (const id of victims) {
+      world.units[id].status.clear();
+      world.damage(world.units[id], 1e9);
+    }
+    rig.events.length = 0;
+    return { rig, world, me };
+  };
+
+  it('brings my unit back where the server puts it, without counting it as a correction', () => {
+    const { rig, world, me } = rigged([0]);
+    rig.run(3);
+    expect(me.alive).toBe(false);
+    expect(rig.match.world.units).not.toContain(me);
+    const { fixes } = rig.match.totals;
+    rig.run(RESPAWN.delay - 2);
+    expect(me.alive).toBe(true);
+    expect(rig.match.world.units).toContain(me);
+    expect(me.status.has('spawnShield')).toBe(true);
+    expect(rig.match.totals.fixes - fixes).toBeLessThanOrEqual(1);
+    const truth = world.units.find((u) => u.id === me.id)!;
+    expect(Math.hypot(truth.x - me.x, truth.z - me.z)).toBeLessThan(0.5);
+    expect(rig.events.filter((e) => e.type === 'respawn')).toEqual([{ type: 'respawn', unit: me.id }]);
+  });
+
+  it('brings the others back, once each', () => {
+    const { rig } = rigged([1, 2]);
+    rig.run(3);
+    expect(rig.match.world.units.map((u) => u.id)).toEqual([0, 3]);
+    rig.run(RESPAWN.delay);
+    expect(rig.match.world.units.map((u) => u.id).sort()).toEqual([0, 1, 2, 3]);
+    expect(rig.match.world.units.every((u) => u.alive)).toBe(true);
+    const back = rig.events.flatMap((e) => (e.type === 'respawn' ? [e.unit] : []));
+    expect(back.sort()).toEqual([1, 2]);
   });
 });
 
@@ -141,10 +190,13 @@ describe('messages from a client', () => {
       'nonsense',
       '{"t":"plan","plan":{"places":5,"teamSize":2,"bots":[]}}',
       '{"t":"plan","plan":{"places":4,"teamSize":1,"bots":[0,99]}}',
-      '{"t":"hello","v":2,"key":"short","name":"Ana","champion":"tank"}',
-      '{"t":"hello","v":2,"key":"0123456789abcdef","name":"<b>loud</b>","champion":"tank"}',
+      '{"t":"hello","v":3,"key":"short","name":"Ana","champion":"tank"}',
+      '{"t":"hello","v":3,"key":"0123456789abcdef","name":"<b>loud</b>","champion":"tank"}',
       '{"t":"pick","champion":"__proto__"}',
       '{"t":"team","team":9}',
+      '{"t":"bot","team":2}',
+      '{"t":"bot","team":0,"add":true}',
+      '{"t":"ready"}',
       '{"t":"name","name":"<b>loud</b>"}',
       '{"t":"name","name":"a very long name indeed"}',
       input([1, 'fast', 0, null, null, 0, 0]),

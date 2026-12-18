@@ -25,7 +25,7 @@ export default {
 /**
  * One room. Between matches nothing runs, so Cloudflare may put it to sleep (hibernation) with
  * the phones still connected: who is in the room is in storage, and each WebSocket knows its
- * player. An alarm wakes it when a place, the host or the whole room expires. During a match a
+ * player. An alarm wakes it when the countdown ends, or when a place, the host or the whole room expires. During a match a
  * timer keeps it awake.
  */
 export class GameRoom extends DurableObject<Env> {
@@ -85,6 +85,8 @@ export class GameRoom extends DurableObject<Env> {
     this.alarmAt = null;
     this.room.upkeep();
     this.remember();
+    // The countdown may just have ended.
+    this.run();
   }
 
   private line(ws: WebSocket): Line {

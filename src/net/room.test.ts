@@ -3,7 +3,7 @@ import { arena01 } from '../data/maps/arena01';
 import { parseMap } from '../sim/map';
 import type { LobbyPlan } from './lobby';
 import { PROTOCOL, type Goodbye, type RoomMessage, type ServerMessage, type Snapshot, type StartMessage } from './messages';
-import { Room, type Line, type SavedRoom, type Seat } from './room';
+import { COUNTDOWN, Room, type Line, type SavedRoom, type Seat } from './room';
 
 const map = parseMap(arena01);
 const EMPTY: LobbyPlan = { places: 4, teamSize: 1, bots: [0, 0, 0, 0] };
@@ -72,6 +72,14 @@ class Rig {
     }
   }
 
+  /** Everyone given is ready, and the countdown passes. */
+  go(...all: { say(m: object): void }[]): void {
+    for (const p of all) p.say({ t: 'ready', on: true });
+    if (this.room.playing) this.play(COUNTDOWN / SECOND + 0.1);
+    // A match that was decided may end meanwhile; the countdown goes on.
+    if (!this.room.playing) this.wait(COUNTDOWN);
+  }
+
   /** Time in a match. @param there who keeps sending */
   play(seconds: number, ...there: { input(): void }[]): void {
     for (let i = 0; i < seconds * 30 && this.room.playing; i++) {
@@ -106,8 +114,8 @@ describe('Room: who is in it', () => {
     expect(a.isHost).toBe(true);
     expect(b.isHost).toBe(false);
     expect(a.room.players).toEqual([
-      { id: 1, name: 'Ana', champion: 'archer', team: 1, away: false },
-      { id: 2, name: 'Bo', champion: 'tank', team: 2, away: false },
+      { id: 1, name: 'Ana', champion: 'archer', team: 1, away: false, ready: false },
+      { id: 2, name: 'Bo', champion: 'tank', team: 2, away: false, ready: false },
     ]);
     // The secrets of the others stay secret.
     expect(JSON.stringify(b.got)).not.toContain('ana0000');
@@ -129,9 +137,9 @@ describe('Room: who is in it', () => {
     rig.connect('Bo');
     rig.connect('Cy');
     expect(a.room.plan.bots).toEqual([0, 0, 0]);
-    expect(rig.connect('Di').bye).toBe('full');
-    a.say({ t: 'plan', plan: { places: 8, teamSize: 1, bots: Array(8).fill(0) } });
+    // Without bots the game grows, up to 8.
     for (const name of ['Di', 'Ed', 'Flo', 'Gus', 'Hal']) rig.connect(name);
+    expect(rig.connect('Ida').bye).toBe('full');
     expect(names(a.room)).toHaveLength(8);
     expect(new Set(a.room.players.map((p) => p.team)).size).toBe(8);
   });
@@ -155,7 +163,7 @@ describe('Room: what the host sets up', () => {
     a.say({ t: 'plan', plan: { ...PAIRS, bots: [0, 2] } });
     expect(b.room.players.map((p) => p.team)).toEqual([1, 1]);
     expect(b.room.plan.bots).toEqual([0, 2]);
-    a.say({ t: 'start' });
+    rig.go(a, b);
     expect(a.start!.slots.map((s) => s.team)).toEqual([1, 1, 2, 2]);
     expect([a.start!.you, b.start!.you]).toEqual([0, 1]);
   });
@@ -166,20 +174,19 @@ describe('Room: what the host sets up', () => {
     const b = rig.connect('Bo');
     rig.connect('Cy');
     b.say({ t: 'plan', plan: PAIRS });
-    b.say({ t: 'start' });
-    expect(a.room.plan.teamSize).toBe(1);
-    expect(rig.room.playing).toBe(false);
+    b.say({ t: 'bot', team: 4, add: true });
+    expect(a.room.plan).toEqual({ places: 3, teamSize: 1, bots: [0, 0, 0] });
     a.say({ t: 'plan', plan: { places: 2, teamSize: 1, bots: [0, 0] } });
-    expect(a.room.plan.places).toBe(4);
+    expect(a.room.plan.places).toBe(3);
   });
 
   it('leaves empty places out of the match, and needs two teams', () => {
     const rig = new Rig();
     const a = rig.connect('Ana', EMPTY);
-    a.say({ t: 'start' });
+    rig.go(a);
     expect(rig.room.playing).toBe(false);
-    rig.connect('Bo');
-    a.say({ t: 'start' });
+    const b = rig.connect('Bo');
+    rig.go(a, b);
     expect(a.start!.slots).toHaveLength(2);
   });
 
@@ -200,7 +207,7 @@ describe('Room: what the host sets up', () => {
       const rig = new Rig();
       const people = 'Ana Bo Cy Di Ed Flo Gus Hal'.split(' ').slice(0, plan.places);
       const all = people.map((name, i) => rig.connect(name, i ? undefined : { ...plan, bots: Array(plan.places / plan.teamSize).fill(0) }));
-      all[0].say({ t: 'start' });
+      rig.go(...all);
       expect(new Set(all.map((p) => p.start!.you)).size).toBe(plan.places);
       rig.play(1, ...all);
       expect(all.at(-1)!.snapshot!.tick).toBeGreaterThan(20);
@@ -212,7 +219,7 @@ describe('Room: leaving and coming back', () => {
   const started = (count = 2, plan = EMPTY) => {
     const rig = new Rig();
     const all = ['Ana', 'Bo', 'Cy'].slice(0, count).map((name, i) => rig.connect(name, i ? undefined : plan));
-    all[0].say({ t: 'start' });
+    rig.go(...all);
     rig.nobodyDies();
     rig.play(1, ...all);
     return { rig, all };
@@ -238,8 +245,8 @@ describe('Room: leaving and coming back', () => {
     b.say({ t: 'leave' });
     rig.play(3);
     expect(rig.room.playing).toBe(false);
-    b.say({ t: 'plan', plan: { ...EMPTY, bots: [1, 0, 0, 0] } });
-    b.say({ t: 'start' });
+    b.say({ t: 'bot', team: 1, add: true });
+    rig.go(b);
     expect(b.start!.match).toBe(2);
   });
 
@@ -288,12 +295,14 @@ describe('Room: leaving and coming back', () => {
     const { rig, all } = started();
     const [a, b] = all;
     a.say({ t: 'leave' });
-    a.say({ t: 'start' });
+    a.say({ t: 'ready', on: true });
+    rig.play(5, b);
     expect(a.start!.match).toBe(1);
+    expect(a.room.startsIn).toBeNull();
     // Bo is in a tunnel: after 10 s without a word nobody waits for him.
     rig.play(11);
     expect(a.room.busy).toBe(false);
-    a.say({ t: 'start' });
+    rig.go(b);
     expect(a.start!.match).toBe(2);
     expect(b.start!.match).toBe(2);
   });
@@ -302,13 +311,14 @@ describe('Room: leaving and coming back', () => {
     const { rig, all } = started();
     const [a, b] = all;
     const { world } = rig.room.current!;
+    world.units[b.start!.you].status.clear();
     Object.defineProperty(world.units[b.start!.you], 'hp', { value: 1, writable: true });
     world.damage(world.units[b.start!.you], 1e9);
     rig.play(0.1, a, b);
     expect(a.room.busy).toBe(false);
-    a.say({ t: 'start' });
+    rig.go(a, b);
     expect([a.start!.match, b.start!.match]).toEqual([2, 2]);
-    expect(rig.log[0]).toBe('match: 1 v 1, 1 s, Archer person team 1 place 1, Archer person team 2 place 2');
+    expect(rig.log[0]).toMatch(/^match: 1 v 1, \d s, Archer person team 1 place 1, Archer person team 2 place 2$/);
   });
 
   it('passes the host on when the host leaves, at once or after 10 s without a line', () => {
@@ -404,7 +414,7 @@ describe('Room: leaving and coming back', () => {
     const [a, b] = [rig.connect('Ana'), rig.connect('Bo')];
     expect(a.isHost).toBe(true);
     expect(b.room).toMatchObject({ busy: false, canReturn: false });
-    a.say({ t: 'start' });
+    rig.go(a, b);
     expect(b.start!.match).toBe(2);
   });
 
@@ -412,5 +422,114 @@ describe('Room: leaving and coming back', () => {
     const { rig } = started();
     rig.play(70);
     expect(rig.room.playing).toBe(false);
+  });
+});
+
+describe('Room: the ready check', () => {
+  const two = () => {
+    const rig = new Rig();
+    const a = rig.connect('Ana', EMPTY);
+    const b = rig.connect('Bo');
+    return { rig, a, b };
+  };
+  const ready = { t: 'ready', on: true };
+
+  it('starts 3 s after the last one is ready, not before', () => {
+    const { rig, a, b } = two();
+    a.say(ready);
+    rig.wait(10 * SECOND);
+    expect(rig.room.playing).toBe(false);
+    expect(b.room.players.map((p) => p.ready)).toEqual([true, false]);
+    expect(b.room.startsIn).toBeNull();
+    b.say(ready);
+    expect([a.room.startsIn, b.room.startsIn]).toEqual([COUNTDOWN, COUNTDOWN]);
+    rig.wait(COUNTDOWN - 1);
+    expect(rig.room.playing).toBe(false);
+    rig.wait(1);
+    expect([a.start!.match, b.start!.match]).toEqual([1, 1]);
+    // For the next match everyone says it again.
+    expect(a.room.players.some((p) => p.ready)).toBe(false);
+  });
+
+  it('stops when someone is not ready any more, or comes in', () => {
+    const { rig, a, b } = two();
+    a.say(ready);
+    b.say(ready);
+    rig.wait(2 * SECOND);
+    a.say({ t: 'ready', on: false });
+    expect(b.room.startsIn).toBeNull();
+    rig.wait(5 * SECOND);
+    expect(rig.room.playing).toBe(false);
+    a.say(ready);
+    rig.wait(2 * SECOND);
+    const c = rig.connect('Cy');
+    expect(a.room.startsIn).toBeNull();
+    rig.wait(5 * SECOND);
+    expect(rig.room.playing).toBe(false);
+    c.say(ready);
+    rig.wait(COUNTDOWN);
+    expect(c.start!.slots).toHaveLength(3);
+  });
+
+  it('begins again when the teams change', () => {
+    const { rig, a, b } = two();
+    a.say(ready);
+    b.say(ready);
+    rig.wait(2 * SECOND);
+    a.say({ t: 'bot', team: 3, add: true });
+    expect(b.room.startsIn).toBe(COUNTDOWN);
+    rig.wait(2 * SECOND);
+    expect(rig.room.playing).toBe(false);
+    rig.wait(SECOND);
+    expect(b.start!.slots).toHaveLength(3);
+  });
+
+  it('does not wait for a lost line, and fake players alone never start', () => {
+    const { rig, a, b } = two();
+    a.say(ready);
+    b.drop();
+    expect(a.room.startsIn).toBe(COUNTDOWN);
+    rig.wait(COUNTDOWN);
+    expect(a.start!.slots).toHaveLength(2);
+    const other = new Rig();
+    const c = other.connect('Cy', EMPTY);
+    const elf = other.connect('Elf', undefined, true);
+    elf.say(ready);
+    other.connect('Elk', undefined, true).say(ready);
+    c.say({ t: 'quit' });
+    other.wait(10 * SECOND);
+    expect(other.room.playing).toBe(false);
+  });
+
+  it('counts on when the server slept meanwhile', () => {
+    const { rig, a, b } = two();
+    a.say(ready);
+    b.say(ready);
+    rig.restart([a, b]);
+    rig.wait(COUNTDOWN);
+    expect(b.start!.match).toBe(1);
+  });
+});
+
+describe('Room: who is dead in a team', () => {
+  it('can leave and come back while waiting for the respawn', () => {
+    const rig = new Rig();
+    const a = rig.connect('Ana', { ...PAIRS, bots: [0, 2] });
+    const b = rig.connect('Bo');
+    rig.go(a, b);
+    const { world } = rig.room.current!;
+    const [mine] = world.units;
+    for (const u of world.units) if (u !== mine) Object.defineProperty(u, 'hp', { get: () => 100, set: () => {} });
+    mine.status.clear();
+    world.damage(mine, 1e9);
+    rig.play(4, a, b);
+    expect(a.snapshot!.me).toBeNull();
+    a.say({ t: 'leave' });
+    expect(a.room.canReturn).toBe(true);
+    a.say({ t: 'return' });
+    expect(a.start!.gone).toEqual([0]);
+    expect(a.start!.deadFor).toBeGreaterThan(3.5);
+    rig.play(7, a, b);
+    expect(a.snapshot!.me).not.toBeNull();
   });
 });

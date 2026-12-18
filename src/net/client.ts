@@ -35,12 +35,12 @@ export class OnlineClient {
   room: RoomMessage | null = null;
   /** Called after every change in the room. */
   onRoom: (room: RoomMessage) => void = () => {};
-  /** Called when the host starts a match, or when this player comes back into one. */
+  /** Called when a match starts, or when this player comes back into one. */
   onMatch: (match: OnlineMatch) => void = () => {};
   /** The server closes the line, and it makes no sense to try again at once. */
   onBye: (why: Goodbye) => void = () => {};
   private match: OnlineMatch | null = null;
-  private asked = false;
+  private startAt: number | null = null;
   private now = 0;
   private pingAt = 0;
   private menuPings = 0;
@@ -64,19 +64,25 @@ export class OnlineClient {
   setTeam(team: Team): void {
     this.send({ t: 'team', team });
   }
-  /** Places, teams and bots. Only the host's counts, also for the start. */
+  /** Teams and bots. Only the host's counts. */
   setPlan(plan: LobbyPlan): void {
     this.send({ t: 'plan', plan });
   }
-  startMatch(): void {
-    this.asked = true;
-    this.send({ t: 'start' });
+  setBot(team: Team, add: boolean): void {
+    this.send({ t: 'bot', team, add });
+  }
+  setReady(on: boolean): void {
+    this.send({ t: 'ready', on });
+  }
+
+  /** Seconds until the match starts, once everyone is ready. */
+  get startsIn(): number | null {
+    return this.startAt === null ? null : Math.max(0, this.startAt - this.now);
   }
 
   /** Out of the match, back in the room. A bot plays on. */
   leave(): void {
     this.match = null;
-    this.asked = false;
     this.send({ t: 'leave' });
   }
   /** Back into the match that still runs. */
@@ -87,11 +93,6 @@ export class OnlineClient {
   quit(): void {
     this.match = null;
     this.send({ t: 'quit' });
-  }
-
-  /** Asked for a match that has not come yet. */
-  get waiting(): boolean {
-    return this.asked && !this.match;
   }
 
   /** In a match, and nothing has come for a while: the line is gone, even if nobody said so. */
@@ -139,15 +140,14 @@ export class OnlineClient {
         return;
       case 'room':
         this.room = message;
-        // An answer to every start, also when the server did not start.
-        this.asked = false;
+        this.startAt = message.startsIn === null ? null : this.now + message.startsIn / 1000;
         this.onRoom(message);
         return;
       case 'bye':
         this.onBye(message.why);
         return;
       case 'start':
-        this.asked = false;
+        this.startAt = null;
         this.lastSnapshot = this.now;
         this.match = new OnlineMatch(this.map, message, this.now, Math.max(0, ...this.pings), (m) => this.send(m), this.hooks);
         this.onMatch(this.match);

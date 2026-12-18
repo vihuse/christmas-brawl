@@ -10,7 +10,7 @@ import type { SimEvent } from '../sim/world';
 import type { LobbyPlan } from './lobby';
 
 /** Goes up when an old page could not play with a new server. The page then has to reload. */
-export const PROTOCOL = 2;
+export const PROTOCOL = 3;
 
 /** The server sends a snapshot after every this many sim steps: 15 per second. */
 export const SNAPSHOT_EVERY = 2;
@@ -34,12 +34,14 @@ export type ClientMessage =
    */
   | { t: 'hello'; v: number; key: string; name: string; champion: ChampionKey; plan?: LobbyPlan; guest?: boolean }
   | { t: 'name'; name: string }
-  /** The host decides about places, teams and bots, everyone about their champion and team. */
+  /** The host decides about teams and bots, everyone about their champion and team. */
   | { t: 'plan'; plan: LobbyPlan }
+  /** One bot more or fewer in a team. The team after the last one is a new team. */
+  | { t: 'bot'; team: Team; add: boolean }
   | { t: 'pick'; champion: ChampionKey }
   | { t: 'team'; team: Team }
-  /** The host starts a match with everyone in the room. */
-  | { t: 'start' }
+  /** Once every person who is there is ready, the match starts after a countdown. */
+  | { t: 'ready'; on: boolean }
   /** Inputs of consecutive steps, oldest first, and a ping during a match. */
   | { t: 'input'; match: number; i: WireIntent[]; p?: number }
   /** Out of the match, back in the room: a bot plays on. And back into the match. */
@@ -60,14 +62,16 @@ export type WireShot = [id: number, owner: number, special: 0 | 1, x: number, z:
 /** Who is in the room and what they picked. Comes after every change. */
 export interface RoomMessage {
   t: 'room';
-  /** The player who gets it, and the one who may pick the mode and start. */
+  /** The player who gets it, and the one who may set up the teams. */
   you: number;
   host: number;
   plan: LobbyPlan;
   players: RoomPlayer[];
   /** Someone still plays, so the next match has to wait. */
   busy: boolean;
-  /** The receiver's unit still fights, played by a bot: they can go back into the match. */
+  /** Everyone is ready: the match starts in this many ms. */
+  startsIn: number | null;
+  /** The receiver's unit still fights, or comes back soon, played by a bot: they can go back into the match. */
   canReturn: boolean;
 }
 
@@ -78,6 +82,7 @@ export interface RoomPlayer {
   team: Team;
   /** Their line is gone or silent. The place is kept for a minute. */
   away: boolean;
+  ready: boolean;
 }
 
 export interface StartMessage {
@@ -88,8 +93,10 @@ export interface StartMessage {
   slots: { team: Team; champion: ChampionKey }[];
   /** Unit id of the one who gets this message. */
   you: number;
-  /** Ids of units that are gone already. */
+  /** Ids of units that are dead now. */
   gone: number[];
+  /** Seconds since the death of the one who gets this, 0 if alive. */
+  deadFor: number;
 }
 
 /**
@@ -185,7 +192,7 @@ export function readClientMessage(text: string): ClientMessage | null {
   if (typeof m !== 'object' || m === null) return null;
   if (m.t === 'leave' || m.t === 'return' || m.t === 'quit') return { t: m.t };
   if (m.t === 'ping' && isNumber(m.id)) return { t: 'ping', id: m.id };
-  if (m.t === 'start') return { t: 'start' };
+  if (m.t === 'ready' && typeof m.on === 'boolean') return { t: 'ready', on: m.on };
   const name = readName(m.name);
   if (m.t === 'hello') {
     // A page from before this version sends less. It must hear that it is old.
@@ -198,7 +205,11 @@ export function readClientMessage(text: string): ClientMessage | null {
   if (m.t === 'name' && name) return { t: 'name', name };
   if (m.t === 'plan' && isPlan(m.plan)) return { t: 'plan', plan: readPlan(m.plan) };
   if (m.t === 'pick' && isChampion(m.champion)) return { t: 'pick', champion: m.champion };
-  if (m.t === 'team' && Number.isInteger(m.team) && (m.team as number) >= 1 && (m.team as number) <= MOST_PLACES) return { t: 'team', team: m.team as Team };
+  if (Number.isInteger(m.team) && (m.team as number) >= 1 && (m.team as number) <= MOST_PLACES) {
+    const team = m.team as Team;
+    if (m.t === 'team') return { t: 'team', team };
+    if (m.t === 'bot' && typeof m.add === 'boolean') return { t: 'bot', team, add: m.add };
+  }
   if (m.t === 'input' && isNumber(m.match) && Array.isArray(m.i) && m.i.length >= 1 && m.i.length <= MOST_INPUTS) {
     if (m.p !== undefined && !isNumber(m.p)) return null;
     const good = m.i.every(

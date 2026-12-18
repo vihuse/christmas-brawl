@@ -3,6 +3,26 @@
 One entry per milestone, newest first. How things work now is in `CLAUDE.md`.
 
 
+## M7.4: home screen, ready check, team respawn (2026-12-18)
+The user's test of M7.3 worked: phone and PC in one team against bots. 8 players on the PC: 60 fps, 171k triangles.
+
+- **Home screen:** name and champion, both asked once and big on the screen, then Play or "Join with code".
+- **Play always makes a room.** Alone in it the match runs on the device and starts at once. "Back to your game"
+  is offered after closing the tab in that case too; it leads to the room, not into the offline match. If the
+  server does not answer, the lobby works without a room.
+- **Lobby:** teams are boxes, "+" adds a bot or a team, "×" takes a bot out. "Fill with bots" is gone. A friend takes
+  an empty place, then that of a bot, then a new team.
+- **Ready check** instead of the host's Start: 3 s after everyone is ready. It stops when someone is not, or comes in, and
+  starts again when the teams change. Nobody waits for a lost line.
+- **Invite:** "Copy link" on a computer, the share sheet on a phone.
+- **Damage numbers** show the whole hit.
+- **Team respawn** after 10 s beside a living team mate. A team is out when all of it is dead at once.
+- **Spawn shield** of 3 s, gold, at the start and after a respawn. It also stops stuns and slows. Attacking ends it. Bots
+  wait until the shield of an enemy is over.
+- `PROTOCOL` is 3: pages from before have to reload.
+
+Bot duels are as before: Archer wins 24%, typical duel 14 s.
+
 ## M7.3: lobby for 2 to 8, rejoining, reconnecting (2026-12-18)
 After the first real test with a friend (PC against PC): smooth, but leaving a match broke the room,
 and the friend's Archer jumped a little now and then.

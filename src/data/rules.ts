@@ -11,3 +11,17 @@ export const REGEN = {
   /** Share of full HP per second. */
   rate: 0.08,
 };
+
+/**
+ * Who dies comes back beside a living team mate. So a team is only out when all of its members are
+ * dead at the same time, and in a free-for-all, with teams of one, nobody comes back.
+ */
+export const RESPAWN = {
+  /** Seconds from the death. Longer than a body stays (`CORPSE_TIME`). */
+  delay: 10,
+  /** From the team mate, in world units. */
+  distance: 2.2,
+};
+
+/** Seconds without any damage or harmful status at the start and after coming back. Attacking ends it at once. */
+export const SPAWN_SHIELD = 3;

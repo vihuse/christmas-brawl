@@ -35,10 +35,10 @@ function ringMaterial(color: number, opacity: number): THREE.Material {
   return material;
 }
 
-/** Draws one unit. Only reads the unit, never changes it. */
 /** Seconds to fade in a unit that comes out of hiding. */
 const FADE_IN = 0.2;
 
+/** Draws one unit. Only reads the unit, never changes it. */
 export class UnitView {
   private readonly inst: CharacterInstance;
   private readonly animator: Animator;
@@ -81,7 +81,15 @@ export class UnitView {
       this.animator.act(animName(asset, 'hit'), 0, 1.6);
     } else if (event.type === 'death') {
       this.animator.finish(animName(asset, 'death'));
+    } else if (event.type === 'respawn') {
+      this.animator.restart();
+      this.smooth.reset(this.unit);
     }
+  }
+
+  /** The body is gone. The view stays, for when the unit comes back: making a new one would stutter. */
+  hide(): void {
+    this.root.visible = false;
   }
 
   /** Call after every sim step. */
@@ -116,7 +124,8 @@ export class UnitView {
       else this.animator.loop(animName(asset, 'run'), (unit.gait * speed) / (RUN_CLIP_SPEED * scale), pose);
     }
     this.animator.update(dt);
-    this.bubble.update(unit.alive ? unit.status.left('shield') : 0, dt);
+    const spawn = unit.alive ? unit.status.left('spawnShield') : 0;
+    this.bubble.update(spawn || (unit.alive ? unit.status.left('shield') : 0), spawn > 0, dt);
     const { uHidden, uFlash } = this.look;
     uHidden.value += ((unit.bush && unit.alive ? 1 : 0) - uHidden.value) * damp(HIDE_RATE, dt);
     uFlash.value = Math.max(0, uFlash.value - dt / FLASH_TIME);

@@ -39,7 +39,8 @@ export function playOnline(
   client.hello({ key: KEY, name: 'Ana', champion }, plan);
   // The room, where the client gets to know the ping.
   while (frame < 2 * FPS) client.poll(++frame / FPS);
-  client.startMatch();
+  client.setReady(true);
+  while (!match) client.poll(++frame / FPS);
   const events: SimEvent[] = [];
   return {
     server,

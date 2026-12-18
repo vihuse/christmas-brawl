@@ -40,6 +40,7 @@ export class Match {
     });
     if (waiting.length) throw new Error(`No place for ${waiting.length} of the players`);
     this.world = new World(map, slots.map(({ team, champion }) => ({ team, def: CHAMPIONS[champion] })));
+    for (const unit of this.world.units) unit.protect();
     this.people = people.map((p) => slots.findIndex((s) => s.person === p));
     slots.forEach((s, id) => {
       if (!s.person) this.bots.set(id, new Bot(id, Math.floor(random() * 2 ** 31)));

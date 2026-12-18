@@ -4,6 +4,9 @@
 get in its way. The current milestones are in `CLAUDE.md`.
 
 ## Next milestones
+- **Online players list** (after M7.4). The name from the home screen; a small presence room on the server shows who
+  is online, busy if in a match, and lets a player invite them into their room inside the game, besides links and codes.
+  Watch the free plan: the presence room should sleep between changes, as the rooms do.
 - **M8: Showdown loop**, for free-for-all and teams. A shrinking zone and breakable power-up boxes, starting
   with one kind: more HP and damage that stack. A bigger map for 6 to 8 players. Later more kinds
   of box: heal, traps, debuffs. The zone replaces the rule that bushes stop hiding after 90 s.
@@ -17,10 +20,8 @@ get in its way. The current milestones are in `CLAUDE.md`.
 - Built in M7.3: a lobby with room codes for 2 to 8 players, free-for-all or teams of 2 or 3.
 
 ## Match rules
-- **Respawn in team modes.** Dead players come back after a few seconds at their team's
-  spawn. Team modes then need another way to win than "last team standing": first to N
-  kills, or most kills when the time is up. Elimination modes (free-for-all, Duos) have
-  no respawn.
+- **Respawn in team modes.** Built in M7.4: after 10 s beside a living team mate, and the last team
+  standing still wins. Maybe later another mode: first to N kills, or most kills when the time is up.
 - **Shrinking zone in elimination modes.** Needed before real multiplayer, or players hide
   in bushes forever and matches never end. It deals damage over time and pushes everyone
   to the centre in about 60 to 90 s.

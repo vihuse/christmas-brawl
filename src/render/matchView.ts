@@ -56,13 +56,14 @@ export class MatchView {
   private me!: Unit;
   /** The unit the camera follows: the player's, or a team mate after its death. */
   private followed!: UnitView;
+  private mine!: UnitView;
 
-  /** @param meId the player's unit */
+  /** @param me the player's unit */
   constructor(
     private readonly lib: AssetLibrary,
     private readonly scene: THREE.Scene,
     private world: WorldView,
-    meId: number,
+    me: Unit,
   ) {
     const { map } = world;
     this.arena = new ArenaView(lib, map);
@@ -70,7 +71,7 @@ export class MatchView {
     this.projectiles = new ProjectileViews(lib, this.vfx);
     this.view = new TopDownCamera(map.halfWidth, map.halfDepth);
     scene.add(this.arena.group, this.projectiles.group, this.indicator.group, this.vfx.group);
-    this.show(world, meId);
+    this.show(world, me);
   }
 
   get camera(): THREE.PerspectiveCamera {
@@ -83,24 +84,29 @@ export class MatchView {
   }
 
   /** Switches to a new match on the same map. */
-  show(world: WorldView, meId: number): void {
+  show(world: WorldView, me: Unit): void {
     this.world = world;
-    this.me = world.units.find((u) => u.id === meId)!;
+    this.me = me;
     for (const view of this.units) view.dispose();
     this.units.length = this.bars.length = this.shown.length = 0;
     this.projectiles.clear();
     this.vfx.clear();
     this.hold.clear();
-    for (const unit of world.units) {
-      const color = teamColor(unit.team, this.team);
-      const own = unit === this.me;
-      const view = new UnitView(this.lib, unit, color, own);
-      this.units.push(view);
-      this.bars.push({ unit, at: view.pose, color, own });
-      this.scene.add(view.root);
-    }
-    this.followed = this.units.find((v) => v.unit === this.me)!;
-    this.view.follow(this.me, { x: 0, y: 0 }, null, Infinity);
+    for (const unit of world.units) this.add(unit);
+    // Who comes back into a match may still wait for their respawn.
+    this.mine = this.units.find((v) => v.unit === me) ?? this.add(me);
+    this.followed = this.mine;
+    this.view.follow(this.followed.pose, { x: 0, y: 0 }, null, Infinity);
+  }
+
+  private add(unit: Unit): UnitView {
+    const color = teamColor(unit.team, this.team);
+    const own = unit === this.me;
+    const view = new UnitView(this.lib, unit, color, own);
+    this.units.push(view);
+    this.bars.push({ unit, at: view.pose, color, own });
+    this.scene.add(view.root);
+    return view;
   }
 
   /** Call after every sim step. */
@@ -115,15 +121,14 @@ export class MatchView {
     vfx.begin(dt);
     this.hits.length = 0;
     this.hitStop = 0;
+    for (const unit of world.units) if (!this.units.some((v) => v.unit === unit)) this.add(unit);
     for (const e of events) this.onEvent(e);
     this.shown.length = 0;
     for (let i = this.units.length - 1; i >= 0; i--) {
       const view = this.units[i];
       const { unit } = view;
       if (!world.units.includes(unit)) {
-        view.dispose();
-        this.units.splice(i, 1);
-        this.bars.splice(i, 1);
+        view.hide();
         continue;
       }
       const seen = canSee(this.team, unit, world.units);
@@ -135,7 +140,8 @@ export class MatchView {
     this.projectiles.update(alpha);
 
     // A body stays in view for a moment before the camera moves on to a team mate.
-    if (!world.units.includes(this.followed.unit)) {
+    if (me.alive) this.followed = this.mine;
+    else if (!world.units.includes(this.followed.unit)) {
       const mate = this.units.find((v) => v.unit.team === this.team && v.unit.alive);
       if (mate) this.followed = mate;
     }
@@ -184,6 +190,8 @@ export class MatchView {
       this.hits.push({ at: { x: pose.x, z: pose.z }, scale, amount: e.amount, own });
     } else if (e.type === 'death') {
       this.vfx.death(pose, scale, teamColor(unit.team, this.team));
+    } else if (e.type === 'respawn' && !unit.unseen && canSee(this.team, unit, this.world.units)) {
+      this.vfx.spawn(unit, scale);
     }
   }
 }

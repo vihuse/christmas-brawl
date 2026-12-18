@@ -169,6 +169,26 @@ export class Vfx {
     this.glow.add({ x: at.x, y: scale, z: at.z, size: 4 * scale, color: CORE, life: 0.16 });
   }
 
+  /** A ring of gold light around a unit that comes back. */
+  spawn(at: Vec2, scale: number): void {
+    for (let i = 0; i < 18; i++) {
+      const a = (i / 18) * Math.PI * 2;
+      const s = 3.2 * scale;
+      this.glow.add({
+        x: at.x + Math.cos(a) * 0.4,
+        y: 0.3,
+        z: at.z + Math.sin(a) * 0.4,
+        vx: Math.cos(a) * s,
+        vy: 1 + Math.random() * 2.5,
+        vz: Math.sin(a) * s,
+        size: 1.1 * scale,
+        color: STAR,
+        life: 0.6,
+      });
+    }
+    this.glow.add({ x: at.x, y: scale, z: at.z, size: 4.5 * scale, color: CORE, life: 0.2 });
+  }
+
   /** What a unit's statuses look like this frame. The shield bubble is in UnitView. */
   status(unit: Unit, at: Vec2): void {
     const height = 2.5 * unit.def.scale;

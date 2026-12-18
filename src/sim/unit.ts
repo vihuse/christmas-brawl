@@ -1,4 +1,4 @@
-import { REGEN } from '../data/rules';
+import { REGEN, SPAWN_SHIELD } from '../data/rules';
 import type { StatusEffect, UnitDef } from '../data/types';
 import { resolveCollisions, type Box, type Circle, type Vec2 } from './collision';
 import { AttackState, type SavedAttack } from './combat';
@@ -183,6 +183,18 @@ export class Unit {
     this.superCharge = 0;
   }
 
+  /** Back from the dead: as at the start of the match, but without charge. */
+  respawn(at: Vec2, facing: number): void {
+    const { hp, basic } = this.def;
+    Object.assign(this, { x: at.x, z: at.z, facing, hp, gait: 0, deadTime: 0, calmFor: 0, revealed: 0 });
+    this.attack.load({ ammo: basic.ammo?.max ?? 0, recharge: 0, cooldown: 0, windup: 0 });
+  }
+
+  /** Nothing can hurt it for a moment. */
+  protect(): void {
+    this.status.add({ kind: 'spawnShield', time: SPAWN_SHIELD });
+  }
+
   addStatus(effect: StatusEffect, source?: Unit): void {
     this.status.add(effect, source);
     if (!this.status.canAct) this.interrupt();
@@ -204,7 +216,10 @@ export class Unit {
       this.stepSkill(intent.skill, aim, dt, actions);
       this.stepAttack(intent.attack, aim, dt, actions);
     }
-    if (actions.attackStarted || actions.skillStarted) this.enterCombat();
+    if (actions.attackStarted || actions.skillStarted) {
+      this.enterCombat();
+      this.status.remove('spawnShield');
+    }
     actions.attackLanded = this.attack.step(dt * attackRate);
     if (Object.values(actions).some(Boolean)) this.reveal();
 

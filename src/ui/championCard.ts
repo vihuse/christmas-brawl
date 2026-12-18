@@ -6,6 +6,7 @@ const percent = (share = 0) => `${Math.round(share * 100)}%`;
 const decimal = (n: number) => (Number.isInteger(n) ? n.toFixed(1) : String(n));
 
 const STATUS_TEXT: Record<StatusKind, (status: StatusEffect) => string> = {
+  spawnShield: () => 'immune after a spawn',
   stun: ({ time }) => `stuns ${time} s`,
   root: ({ time }) => `roots ${time} s`,
   sleep: ({ time }) => `puts to sleep ${time} s`,

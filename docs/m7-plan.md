@@ -1,6 +1,6 @@
 # M7: multiplayer with friends
 
-**Status: M7.1 and M7.2 done. M7.3 built, waits for the user's test.** Plan written 2026-12-17, decisions taken the same day.
+**Status: M7.1 to M7.3 done. M7.4 built, waits for the user's test.** Plan written 2026-12-17, decisions taken the same day.
 
 Friends on phones play together: create a room, share a short code, join, play. Bots fill
 the empty places. Modes: duel, teams2v2, ffa. No accounts, no matchmaking.
@@ -339,7 +339,7 @@ the Cloudflare account first.
 - **Phone:** send a friend the link and play three matches in a row, on Wi-Fi and on mobile data.
   Copy the stats: this gives the first real ping.
 
-### M7.3 Lobby, disconnecting, feel and fairness: DONE, waits for the user's test
+### M7.3 Lobby, disconnecting, feel and fairness: DONE
 - **One lobby** instead of fixed modes: 2 to 8 places, free-for-all or teams of 2 or 3, bots per place. The
   same screen without a room plays offline. Alone in a room also plays offline.
 - **Rejoining**, as in the table above. A match with whoever left goes on with a bot.
@@ -358,7 +358,10 @@ the Cloudflare account first.
 | 6 | 5.8 h | about 7 h |
 | 8 | 4.3 h | about 5 h |
 
-Only time in matches counts, not the lobby. The day starts at 00:00 UTC. Time awake allows about 28 h.
+Since M7.4 team modes are near the first column, because the dead come back. Only time in matches counts, not the lobby. The day starts at 00:00 UTC. Time awake allows about 28 h.
+
+### M7.4 Home screen, ready check, team respawn: BUILT, waits for the user's test
+See [progress.md](progress.md). The countdown uses the room's alarm, so the server may sleep while people get ready.
 
 ## Risks
 - **Mobile data.** The ping is not known until M7.3. If it is often above about 150 ms, hits will
@@ -369,7 +372,7 @@ Only time in matches counts, not the lobby. The day starts at 00:00 UTC. Time aw
   An auto-aim program would still be possible.
 
 ## Not in M7
-Accounts, matchmaking, chat, people watching, respawns, the shrinking zone, power-ups, and saving match
+Accounts, matchmaking, chat, people watching, the shrinking zone, power-ups, and saving match
 stats on a server.
 
 ## Sources

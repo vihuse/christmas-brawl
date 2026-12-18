@@ -106,7 +106,8 @@ export class Bot {
     // The arrow leaves from where it stands then, so it stands still while casting.
     if (me.casting) return IDLE;
     const intent: Intent = { ...IDLE, move: this.steering.move(me, this.footwork(me, target, distance, canShoot, world), world) };
-    if (target.seenFor < BOT.reaction) return intent;
+    // Nothing gets through a spawn shield, and attacking would end its own.
+    if (target.seenFor < BOT.reaction || enemy.status.has('spawnShield')) return intent;
 
     if (skill && me.skillReady) {
       const { effect } = skill;

@@ -32,6 +32,8 @@ export class LocalServer implements Connection {
     const passed = Math.min(now - this.now, MAX_PAUSE);
     this.now = now;
     this.there.poll(now, (text) => this.seat.receive(text));
+    const { due } = this.room;
+    if (due !== null && due <= now * 1000) this.room.upkeep();
     this.clock.advance(passed, () => this.room.step());
   }
 
