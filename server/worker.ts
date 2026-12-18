@@ -1,9 +1,9 @@
 // The online server on Cloudflare: one Durable Object per room, named by its code. All the game
-// is in src/net and src/sim; this file only connects them to Cloudflare's WebSockets and timers.
+// is in src/net and src/sim; this file only connects them to Cloudflare's WebSockets, storage
+// and timers.
 import { DurableObject } from 'cloudflare:workers';
 import { arena01 } from '../src/data/maps/arena01';
-import { MODES, type ModeKey } from '../src/data/modes';
-import { Room, type SavedPlayer, type Seat } from '../src/net/room';
+import { Room, type Line, type SavedRoom, type Seat } from '../src/net/room';
 import { parseMap } from '../src/sim/map';
 import { STEP } from '../src/sim/world';
 
@@ -24,26 +24,33 @@ export default {
 
 /**
  * One room. Between matches nothing runs, so Cloudflare may put it to sleep (hibernation) with
- * the phones still connected; each WebSocket keeps its player, and storage the mode. During a
- * match a 30 Hz timer keeps it awake.
+ * the phones still connected: who is in the room is in storage, and each WebSocket knows its
+ * player. An alarm wakes it when a place, the host or the whole room expires. During a match a
+ * timer keeps it awake.
  */
 export class GameRoom extends DurableObject<Env> {
-  private readonly room = new Room(map);
+  private readonly room = new Room(map, { log: (line) => console.log(line) });
   private readonly seats = new Map<WebSocket, Seat>();
-  private timer: ReturnType<typeof setInterval> | null = null;
-  private mode: ModeKey | null = null;
+  private timer: ReturnType<typeof setTimeout> | null = null;
+  private saved = '';
+  private alarmAt: number | null = null;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     // Keep-alives from the phones are answered without waking the room.
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
     void ctx.blockConcurrencyWhile(async () => {
-      const mode = await ctx.storage.get<string>('mode');
-      if (mode && Object.hasOwn(MODES, mode)) this.room.savedMode = this.mode = mode as ModeKey;
-      for (const ws of ctx.getWebSockets()) {
-        const saved = ws.deserializeAttachment() as SavedPlayer | null;
-        if (saved) this.seat(ws, saved);
-      }
+      const saved = await ctx.storage.get<string>('room');
+      this.alarmAt = await ctx.storage.getAlarm();
+      const open = ctx.getWebSockets().flatMap((ws) => {
+        const player = (ws.deserializeAttachment() as { player?: unknown } | null)?.player;
+        if (saved && typeof player === 'number') return [{ ws, player, line: this.line(ws) }];
+        ws.close(1000, 'unknown');
+        return [];
+      });
+      if (!saved) return;
+      this.saved = saved;
+      this.room.load(JSON.parse(saved) as SavedRoom, open).forEach((seat, i) => this.seats.set(open[i].ws, seat));
     });
   }
 
@@ -51,15 +58,16 @@ export class GameRoom extends DurableObject<Env> {
     if (request.headers.get('Upgrade') !== 'websocket') return new Response('WebSocket only', { status: 426 });
     const [client, server] = Object.values(new WebSocketPair());
     this.ctx.acceptWebSocket(server);
-    this.seat(server);
-    this.remember();
+    this.seats.set(server, this.room.connect(this.line(server)));
     return new Response(null, { status: 101, webSocket: client });
   }
 
   webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): void {
     const seat = this.seats.get(ws);
     if (!seat || typeof message !== 'string') return;
+    const before = seat.player;
     seat.receive(message);
+    if (seat.player !== before) ws.serializeAttachment({ player: seat.player });
     // Inputs change nothing worth keeping, and come 15 times per second.
     if (!message.startsWith('{"t":"input"')) this.remember();
     this.run();
@@ -73,51 +81,71 @@ export class GameRoom extends DurableObject<Env> {
     this.drop(ws);
   }
 
-  private seat(ws: WebSocket, saved?: SavedPlayer): void {
-    const send = (text: string) => {
-      try {
-        ws.send(text);
-      } catch {
-        // Closing already; webSocketClose cleans up.
-      }
+  alarm(): void {
+    this.alarmAt = null;
+    this.room.upkeep();
+    this.remember();
+  }
+
+  private line(ws: WebSocket): Line {
+    return {
+      send: (text) => {
+        try {
+          ws.send(text);
+        } catch {
+          // Closing already; webSocketClose cleans up.
+        }
+      },
+      close: () => ws.close(1000, 'bye'),
+      heard: () => this.ctx.getWebSocketAutoResponseTimestamp(ws)?.getTime() ?? 0,
     };
-    const seat = this.room.join(send, saved);
-    if (seat) this.seats.set(ws, seat);
-    else ws.close(1000, 'full');
   }
 
   private drop(ws: WebSocket): void {
-    this.seats.get(ws)?.leave();
+    this.seats.get(ws)?.closed();
     this.seats.delete(ws);
     this.remember();
   }
 
-  /** What has to survive a sleep: each player on their WebSocket, and the mode. */
+  /** Writes down what has to survive a sleep, if it changed, and when to wake up for it. */
   private remember(): void {
-    for (const [ws, seat] of this.seats) ws.serializeAttachment(seat.saved());
-    const mode = this.room.savedMode;
-    if (mode === this.mode) return;
-    this.mode = mode;
-    void this.ctx.storage.put('mode', mode);
+    const state = this.room.save();
+    const text = state ? JSON.stringify(state) : '';
+    if (text !== this.saved) {
+      this.saved = text;
+      if (text) void this.ctx.storage.put('room', text);
+      // Nobody came back for 10 minutes: the code is free again.
+      else {
+        this.alarmAt = null;
+        void this.ctx.storage.deleteAll();
+      }
+    }
+    const { due } = this.room;
+    // Waking up too early is harmless, so a later time alone is no reason to write.
+    if (due === null || (this.alarmAt !== null && this.alarmAt <= due)) return;
+    this.alarmAt = due;
+    void this.ctx.storage.setAlarm(due);
   }
 
-  /** Steps the match 30 times per second while it lasts, then lets the room sleep. */
+  /**
+   * Steps the match 30 times per second while it lasts, then lets the room sleep. Each step has
+   * its own time: a timer every 33 ms would skip a step every few seconds, and everyone would
+   * see the others stutter.
+   */
   private run(): void {
     if (this.timer || !this.room.playing) return;
-    let last = Date.now();
-    let owed = 0;
-    this.timer = setInterval(() => {
+    let next = Date.now() + STEP_MS;
+    const tick = () => {
       const now = Date.now();
-      owed += Math.min(now - last, MOST_BEHIND);
-      last = now;
-      while (owed >= STEP_MS && this.room.playing) {
-        owed -= STEP_MS;
-        this.room.step();
+      if (now - next > MOST_BEHIND) next = now;
+      for (; next <= now && this.room.playing; next += STEP_MS) this.room.step();
+      if (this.room.playing) {
+        this.timer = setTimeout(tick, Math.ceil(next - now));
+        return;
       }
-      if (this.room.playing) return;
-      clearInterval(this.timer!);
       this.timer = null;
       this.remember();
-    }, STEP_MS);
+    };
+    this.timer = setTimeout(tick, STEP_MS);
   }
 }

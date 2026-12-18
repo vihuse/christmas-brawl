@@ -8,6 +8,13 @@ import type { Snapshot } from './messages';
 
 /** An enemy shot leaves with its shooter, who is drawn late, and gains that time back in this many steps. */
 const CATCH_UP = 6;
+/**
+ * An enemy shot that comes at my unit goes on to the time of my unit, in this many steps. Both are
+ * then where they will be on the server, so one that I dodge on the screen does not hurt later.
+ */
+const TO_ME = 6;
+/** It comes at me if its path is at most this far from my unit. */
+const THREAT = 1.6;
 /** My own shot leaves at once, ahead of the server, and falls back to its time in this many steps. */
 const FALL_BACK = 15;
 /** It falls back by at most this many steps, or it would crawl on a very slow line. */
@@ -30,6 +37,10 @@ interface Flight {
   reach: number;
   /** The server says that it ended in this step. */
   ends: number;
+  /** 0 to 1, how far an enemy shot has gone from the time of the others to that of my unit. */
+  lead: number;
+  /** An enemy shot that reached my unit. It is not drawn any more. */
+  touched: boolean;
 }
 
 type ShotHit = Extract<SimEvent, { type: 'shotHit' }>;
@@ -78,18 +89,31 @@ export class OnlineShots {
     this.live = [];
     this.flights = this.flights.filter((f) => {
       const { projectile: p, born, from, reach } = f;
+      if (this.threatens(p) || f.lead > 0) f.lead = Math.min(1, f.lead + 1 / TO_ME);
+      const behind = Math.max(0, now - newest);
       const time = f.predicted
-        ? now - Math.min(MOST_BACK, Math.max(0, now - newest)) * Math.min(1, (now - born) / FALL_BACK)
-        : view + (newest - view) * Math.max(0, Math.min(1, (view - born) / CATCH_UP));
+        ? now - Math.min(MOST_BACK, behind) * Math.min(1, (now - born) / FALL_BACK)
+        : view + (newest - view) * Math.max(0, Math.min(1, (view - born) / CATCH_UP)) + f.lead * Math.min(MOST_BACK, behind);
       const flown = MUZZLE + (time - born + 1) * p.shot.speed * STEP;
       if (time >= f.ends || flown >= reach) return false;
       if (flown < MUZZLE) return true;
       p.x = from.x + p.dir.x * flown;
       p.z = from.z + p.dir.z * flown;
       p.left = p.shot.range - flown;
-      this.live.push(p);
+      // It hit my unit: the server will say so in a moment.
+      f.touched ||= f.lead > 0 && !p.shot.pierce && this.me.alive && Math.hypot(p.x - this.me.x, p.z - this.me.z) < this.me.def.radius + p.shot.radius;
+      if (!f.touched) this.live.push(p);
       return true;
     });
+  }
+
+  /** An enemy shot whose way leads past my unit, with my unit still ahead of it. */
+  private threatens({ team, x, z, dir, left }: Projectile): boolean {
+    const { me } = this;
+    if (team === me.team || !me.alive) return false;
+    const along = (me.x - x) * dir.x + (me.z - z) * dir.z;
+    const aside = Math.abs((me.x - x) * dir.z - (me.z - z) * dir.x);
+    return along > 0 && along < left + THREAT && aside < THREAT;
   }
 
   private hit(tick: number, { shot: id, by, heavy }: ShotHit): void {
@@ -121,6 +145,6 @@ export class OnlineShots {
       scale: shooter.def.scale,
       hit: new Set(),
     };
-    this.flights.push({ projectile, id, predicted: id === null, born, from, reach: range * open, ends: Infinity });
+    this.flights.push({ projectile, id, predicted: id === null, born, from, reach: range * open, ends: Infinity, lead: 0, touched: false });
   }
 }

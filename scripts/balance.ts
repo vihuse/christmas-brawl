@@ -9,7 +9,6 @@
 // Every row starts from champions.ts, which is not touched.
 import { CHAMPIONS } from '../src/data/champions';
 import { arena01 } from '../src/data/maps/arena01';
-import { MODES } from '../src/data/modes';
 import { parseMap } from '../src/sim/map';
 import { Match } from '../src/sim/match';
 import { STEP } from '../src/sim/world';
@@ -48,7 +47,7 @@ function play(duels: number) {
 }
 
 function start(seed: number) {
-  const match = new Match(map, MODES.duel, [], seed);
+  const match = new Match(map, { teams: [1, 1] }, [], seed);
   return { world: match.world, step: () => match.step(new Map()) };
 }
 

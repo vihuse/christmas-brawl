@@ -1,6 +1,6 @@
 # M7: multiplayer with friends
 
-**Status: M7.1 done, phone test GO. M7.2 built on Cloudflare, waits for the two-phone test.** Plan written 2026-12-17, decisions taken the same day.
+**Status: M7.1 and M7.2 done. M7.3 built, waits for the user's test.** Plan written 2026-12-17, decisions taken the same day.
 
 Friends on phones play together: create a room, share a short code, join, play. Bots fill
 the empty places. Modes: duel, teams2v2, ffa. No accounts, no matchmaking.
@@ -304,10 +304,10 @@ limited per connection, so nobody can try them all.
 | Back again | The phone reconnects by itself with a secret key it kept, gets the whole state and takes the unit back from the bot. Also after closing the tab by accident |
 | Unit died meanwhile | Back to the room, or watching the team mate |
 | Leaves on purpose | The bot keeps the unit until the end; the place is free afterwards |
-| Place kept for | The whole match, then 2 minutes |
+| Place kept for | The whole match, then 1 minute. In the room 1 minute |
 | **Host leaves** | Nothing happens to the match: the server runs it, not the host's phone. The next person who joined becomes host, after 10 s if it was only a lost connection. It does not go back |
-| Everyone gone | The room closes after 2 minutes |
-| Server restarts | Rooms live in memory and are lost. Everyone sees "The room has closed" and the menu |
+| Everyone gone | The code works for 10 more minutes |
+| Server restarts | Rooms are in storage: everyone gets back in by themselves. Only the running match is lost |
 | Old version open | Client and server compare versions, and the phone says "Reload the page" |
 
 ## Milestones
@@ -339,12 +339,26 @@ the Cloudflare account first.
 - **Phone:** send a friend the link and play three matches in a row, on Wi-Fi and on mobile data.
   Copy the stats: this gives the first real ping.
 
-### M7.3 Disconnecting, feel and fairness
-The table "When something goes wrong", enemy bolts closer to the present, the Tank's swing
-against the past if it feels unfair, limits on rooms and messages, one log line per match as a
-first step to the match stats in `roadmap.md`.
-- **Phone:** switch to another app for 10 s, use flight mode, close the tab and come back, let the
-  host leave during a match. Then an evening with friends, and "release" if the user says so.
+### M7.3 Lobby, disconnecting, feel and fairness: DONE, waits for the user's test
+- **One lobby** instead of fixed modes: 2 to 8 places, free-for-all or teams of 2 or 3, bots per place. The
+  same screen without a room plays offline. Alone in a room also plays offline.
+- **Rejoining**, as in the table above. A match with whoever left goes on with a bot.
+- **Others ran in small jumps.** Measured on the live server: its 33 ms timer skipped a step every 3 s, and
+  the client had only 33 ms in reserve. Now each step has its own time (the longest gap between
+  snapshots went from 100 ms to 71), and the client slides back from a wrong guess instead of jumping.
+- **Enemy bolts** that come at your unit are drawn in your time.
+- The Tank's swing against the past is **not** done: the first real test felt fair without it.
+
+**Cloudflare budget**, 2 million messages from players per day. Measured with 8 players on the live server:
+15.2 messages per second for each one still fighting, none after their result.
+
+| Players in the match (people, not bots) | All fight until the end | Free-for-all, where people drop out |
+|---|---|---|
+| 4 | 8.7 h of play per day | about 10 h |
+| 6 | 5.8 h | about 7 h |
+| 8 | 4.3 h | about 5 h |
+
+Only time in matches counts, not the lobby. The day starts at 00:00 UTC. Time awake allows about 28 h.
 
 ## Risks
 - **Mobile data.** The ping is not known until M7.3. If it is often above about 150 ms, hits will
@@ -355,8 +369,8 @@ first step to the match stats in `roadmap.md`.
   An auto-aim program would still be possible.
 
 ## Not in M7
-Accounts, matchmaking, chat, people watching, respawns, the shrinking zone, power-ups, more than 4
-players, and saving match stats.
+Accounts, matchmaking, chat, people watching, respawns, the shrinking zone, power-ups, and saving match
+stats on a server.
 
 ## Sources
 - Cloudflare: [Durable Objects pricing](https://developers.cloudflare.com/durable-objects/platform/pricing/), [limits](https://developers.cloudflare.com/durable-objects/platform/limits/), [WebSockets](https://developers.cloudflare.com/durable-objects/best-practices/websockets/), [lifecycle](https://developers.cloudflare.com/durable-objects/concepts/durable-object-lifecycle/), [Workers pricing](https://developers.cloudflare.com/workers/platform/pricing/), [Workers limits](https://developers.cloudflare.com/workers/platform/limits/), [account](https://developers.cloudflare.com/fundamentals/account/create-account/)

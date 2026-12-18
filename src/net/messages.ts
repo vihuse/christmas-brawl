@@ -1,12 +1,16 @@
 // What client and server say to each other, as JSON. Nothing in src/net may touch three.js
 // or the DOM: the Room runs in a page (?net=local) and on a server.
 import { CHAMPIONS, type ChampionKey } from '../data/champions';
-import { MODES, type ModeKey } from '../data/modes';
+import { isSetup, MOST_PLACES } from '../data/modes';
 import type { StatusKind } from '../data/types';
 import type { Vec2 } from '../sim/collision';
 import { clampLength } from '../sim/movement';
 import type { Intent, SavedUnit, Team } from '../sim/unit';
 import type { SimEvent } from '../sim/world';
+import type { LobbyPlan } from './lobby';
+
+/** Goes up when an old page could not play with a new server. The page then has to reload. */
+export const PROTOCOL = 2;
 
 /** The server sends a snapshot after every this many sim steps: 15 per second. */
 export const SNAPSHOT_EVERY = 2;
@@ -23,17 +27,26 @@ const MOST_INPUTS = 3;
 export type WireIntent = [tick: number, mx: number, mz: number, ax: number | null, az: number | null, reach: number, buttons: number];
 
 export type ClientMessage =
-  /** The first message: how the others see this player. */
-  | { t: 'hello'; name: string }
-  /** The host picks the mode, everyone their champion and team. */
-  | { t: 'mode'; mode: ModeKey }
+  /**
+   * The first message, which asks for a place. The key is a secret of this device: whoever comes
+   * back with it is the same player. With a plan it makes the room; without, the room has to exist.
+   * A guest, such as a fake player, is only host while nobody else is there.
+   */
+  | { t: 'hello'; v: number; key: string; name: string; champion: ChampionKey; plan?: LobbyPlan; guest?: boolean }
+  | { t: 'name'; name: string }
+  /** The host decides about places, teams and bots, everyone about their champion and team. */
+  | { t: 'plan'; plan: LobbyPlan }
   | { t: 'pick'; champion: ChampionKey }
   | { t: 'team'; team: Team }
   /** The host starts a match with everyone in the room. */
   | { t: 'start' }
   /** Inputs of consecutive steps, oldest first, and a ping during a match. */
   | { t: 'input'; match: number; i: WireIntent[]; p?: number }
+  /** Out of the match, back in the room: a bot plays on. And back into the match. */
   | { t: 'leave' }
+  | { t: 'return' }
+  /** Out of the room. */
+  | { t: 'quit' }
   | { t: 'ping'; id: number };
 
 /** `calm` is 1 while it heals outside combat. */
@@ -50,10 +63,12 @@ export interface RoomMessage {
   /** The player who gets it, and the one who may pick the mode and start. */
   you: number;
   host: number;
-  mode: ModeKey;
+  plan: LobbyPlan;
   players: RoomPlayer[];
-  /** A match is on. Who joined during it plays in the next one. */
-  playing: boolean;
+  /** Someone still plays, so the next match has to wait. */
+  busy: boolean;
+  /** The receiver's unit still fights, played by a bot: they can go back into the match. */
+  canReturn: boolean;
 }
 
 export interface RoomPlayer {
@@ -61,16 +76,27 @@ export interface RoomPlayer {
   name: string;
   champion: ChampionKey;
   team: Team;
+  /** Their line is gone or silent. The place is kept for a minute. */
+  away: boolean;
 }
 
 export interface StartMessage {
   t: 'start';
   match: number;
-  mode: ModeKey;
+  /** Steps that the match is old: not 0 for someone who comes back into it. */
+  tick: number;
   slots: { team: Team; champion: ChampionKey }[];
   /** Unit id of the one who gets this message. */
   you: number;
+  /** Ids of units that are gone already. */
+  gone: number[];
 }
+
+/**
+ * Why the server closes a line: no place left, the room does not exist (any more), a new room got
+ * the code of another, the player opened the room elsewhere, the page is too old, or it sent too much.
+ */
+export type Goodbye = 'full' | 'gone' | 'taken' | 'moved' | 'old' | 'flood';
 
 /** The state after one sim step, as far as the team of the receiver may know it. */
 export interface Snapshot {
@@ -92,8 +118,7 @@ export type ServerMessage =
   | StartMessage
   | Snapshot
   | { t: 'pong'; id: number }
-  /** The room has no place left: it is closed after this. */
-  | { t: 'full' };
+  | { t: 'bye'; why: Goodbye };
 
 /** A name a player gives: letters, digits, spaces, _ and -, up to 12. */
 export const NAME = /^[\p{L}\p{N} _-]{1,12}$/u;
@@ -129,6 +154,23 @@ function direction(x: number, z: number): Vec2 | null {
   return length > 0.1 ? { x: x / length, z: z / length } : null;
 }
 
+/** What a device keeps as its secret. */
+export const KEY = /^[a-z0-9]{16,40}$/;
+
+const isPlan = (v: unknown): v is LobbyPlan => {
+  const plan = v as LobbyPlan | null;
+  return (
+    typeof plan === 'object' && plan !== null && isSetup(plan) && Array.isArray(plan.bots) && plan.bots.length <= MOST_PLACES &&
+    plan.bots.every((n) => Number.isInteger(n) && n >= 0 && n <= MOST_PLACES)
+  );
+};
+const readPlan = ({ places, teamSize, bots }: LobbyPlan): LobbyPlan => ({ places, teamSize, bots: [...bots] });
+const readName = (v: unknown): string | null => {
+  const name = typeof v === 'string' ? v.trim() : '';
+  return NAME.test(name) ? name : null;
+};
+const isChampion = (v: unknown): v is ChampionKey => typeof v === 'string' && Object.hasOwn(CHAMPIONS, v);
+
 const isNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 
 /** Reads a message from a client. Null for anything that is not exactly right: never trust it. */
@@ -141,18 +183,22 @@ export function readClientMessage(text: string): ClientMessage | null {
     return null;
   }
   if (typeof m !== 'object' || m === null) return null;
-  if (m.t === 'leave') return { t: 'leave' };
+  if (m.t === 'leave' || m.t === 'return' || m.t === 'quit') return { t: m.t };
   if (m.t === 'ping' && isNumber(m.id)) return { t: 'ping', id: m.id };
   if (m.t === 'start') return { t: 'start' };
-  if (m.t === 'hello' && typeof m.name === 'string') {
-    const name = m.name.trim();
-    return NAME.test(name) ? { t: 'hello', name } : null;
+  const name = readName(m.name);
+  if (m.t === 'hello') {
+    // A page from before this version sends less. It must hear that it is old.
+    const { v, key, champion, plan, guest } = m;
+    if (v !== PROTOCOL) return { t: 'hello', v: 0, key: '', name: '', champion: 'archer' };
+    if (!name || typeof key !== 'string' || !KEY.test(key) || !isChampion(champion)) return null;
+    if (plan !== undefined && !isPlan(plan)) return null;
+    return { t: 'hello', v, key, name, champion, guest: guest === true, ...(plan === undefined ? {} : { plan: readPlan(plan) }) };
   }
-  if (m.t === 'mode' && typeof m.mode === 'string' && Object.hasOwn(MODES, m.mode)) return { t: 'mode', mode: m.mode as ModeKey };
-  if (m.t === 'pick' && typeof m.champion === 'string' && Object.hasOwn(CHAMPIONS, m.champion)) {
-    return { t: 'pick', champion: m.champion as ChampionKey };
-  }
-  if (m.t === 'team' && Number.isInteger(m.team) && (m.team as number) >= 1 && (m.team as number) <= 4) return { t: 'team', team: m.team as Team };
+  if (m.t === 'name' && name) return { t: 'name', name };
+  if (m.t === 'plan' && isPlan(m.plan)) return { t: 'plan', plan: readPlan(m.plan) };
+  if (m.t === 'pick' && isChampion(m.champion)) return { t: 'pick', champion: m.champion };
+  if (m.t === 'team' && Number.isInteger(m.team) && (m.team as number) >= 1 && (m.team as number) <= MOST_PLACES) return { t: 'team', team: m.team as Team };
   if (m.t === 'input' && isNumber(m.match) && Array.isArray(m.i) && m.i.length >= 1 && m.i.length <= MOST_INPUTS) {
     if (m.p !== undefined && !isNumber(m.p)) return null;
     const good = m.i.every(

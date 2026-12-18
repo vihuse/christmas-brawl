@@ -49,23 +49,15 @@
 }
 .screen .card b { font-size: clamp(20px, 7vh, 32px); }
 
-.screen .mode {
+.screen .entry {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 12px;
   max-width: 280px;
-  min-height: clamp(170px, 50vh, 300px);
+  min-height: clamp(120px, 40vh, 240px);
   padding: 16px 12px;
-}
-.screen .dots { display: flex; gap: 14px; }
-.screen .dots span { display: flex; gap: 5px; }
-.screen .dots i {
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  border: 2px solid #fff;
 }
 
 .screen header {
@@ -134,7 +126,10 @@
 /* Which build runs, to tell an old one from a new one on a phone. */
 .screen .build { position: absolute; left: 10px; bottom: 6px; margin: 0; font: 10px ui-monospace, monospace; opacity: 0.45; }
 
-/* Play with friends: a name, then a new room or a code. */
+/* Name and code. */
+.screen .fields { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px 20px; }
+.screen .code { width: 5em; text-align: center; letter-spacing: 0.2em; text-transform: uppercase; }
+.screen .name { width: 9em; }
 .screen .field { display: flex; align-items: center; gap: 10px; font-size: clamp(14px, 4vh, 18px); }
 .screen input {
   min-height: 40px;
@@ -150,59 +145,100 @@
   user-select: text;
 }
 .screen input:focus { outline: none; border-color: #ffd23f; }
-.screen .friends-cards { max-width: 620px; }
-.screen .friends-cards .card {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  min-height: clamp(130px, 38vh, 220px);
-  padding: 12px;
-}
-.screen .join .code { width: 5.5em; text-align: center; letter-spacing: 0.2em; text-transform: uppercase; }
-.screen .join .main { min-height: 48px; }
 .screen .problem { min-height: 1.3em; color: #ffb4a8; }
 
-/* The room: modes, teams, champion and Start, on one phone screen without scrolling. */
-.screen .pills, .screen .picks { display: flex; gap: 8px; }
-.screen .pill {
+/* The lobby: team size, places, teams, champion and Start, on one phone screen without scrolling. */
+.in-room .screen { gap: clamp(6px, 2.6vh, 18px); padding-top: 8px; padding-bottom: 8px; }
+.screen .top .back { min-height: 44px; padding: 0 20px; font-size: 17px; }
+.screen .pills { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 8px; }
+.screen .pill, .screen .stepper {
+  display: inline-flex;
+  align-items: center;
   min-height: 36px;
   padding: 0 14px;
   border-radius: 18px;
   background: #3d3560;
   font-size: 15px;
+  white-space: nowrap;
 }
 .screen .pill.on { background: #ffd23f; color: #241f38; font-weight: 700; }
 .screen .pill:disabled:not(.on) { opacity: 0.4; cursor: default; }
-.screen .teams { display: flex; gap: 10px; justify-content: center; width: 100%; max-width: 900px; }
+/* A place for the choice of maps. */
+.screen .pill.map { opacity: 0.55; }
+.screen .stepper { padding: 0; }
+.screen .stepper button { width: 44px; min-height: 36px; border-radius: 18px; background: #5a5185; font-size: 22px; line-height: 1; }
+.screen .stepper button:disabled { opacity: 0.3; cursor: default; }
+.screen .stepper span { min-width: 5.2em; }
+
+.screen .teams {
+  display: grid;
+  grid-template-columns: repeat(var(--columns), minmax(0, 220px));
+  justify-content: center;
+  gap: 6px 10px;
+  width: 100%;
+  max-width: 920px;
+}
 .screen .team {
-  flex: 1 1 0;
-  max-width: 260px;
-  padding: 6px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 2px 4px;
   border: 3px solid var(--team);
   border-radius: 12px;
   background: #3d3560;
+}
+.screen .team header { justify-content: space-between; gap: 6px; padding: 0 6px; box-sizing: border-box; min-height: 26px; font-size: 13px; opacity: 0.9; }
+.screen .team .join { min-height: 24px; padding: 0 12px; border-radius: 12px; background: #5a5185; font-size: 13px; }
+.screen .slot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: clamp(28px, 9vh, 40px);
+  padding: 0 8px;
+  border-radius: 8px;
+  box-sizing: border-box;
+  background: none;
+  font-size: clamp(13px, 4vh, 16px);
   text-align: left;
 }
-.screen .team.open { border-style: dashed; }
-.screen .team:disabled { cursor: default; }
-.screen .team ul { margin: 0; padding: 0; list-style: none; font-size: clamp(13px, 3.8vh, 17px); line-height: 1.45; }
-.screen .team li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.screen .team li.me { font-weight: 700; }
-.screen .team li.bot { opacity: 0.5; }
-.screen .team small { opacity: 0.7; }
-.screen .lobby-row { display: flex; align-items: center; gap: 16px; }
+.screen .size1 .slot { min-height: clamp(34px, 11vh, 48px); }
+.screen .slot span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.screen .slot small { flex: none; opacity: 0.7; }
+.screen .slot.me { font-weight: 700; background: #ffffff1c; }
+.screen .slot.bot { opacity: 0.75; }
+.screen .slot.free, .screen .slot.away { opacity: 0.5; }
+.screen button.slot.free { border: 1px dashed #fff8; opacity: 0.8; }
+
+.screen .lobby-row { display: flex; align-items: center; justify-content: center; gap: 16px; }
+.screen .lobby-row .main { min-height: 56px; }
+.screen .main:disabled { opacity: 0.4; cursor: default; }
 .screen .pick {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 4px 12px 4px 4px;
-  border: 3px solid transparent;
+  gap: 10px;
+  padding: 4px 14px 4px 4px;
   border-radius: 14px;
   background: #3d3560;
-  font-size: 15px;
+  font-size: 16px;
+  text-align: left;
 }
-.screen .pick img { width: clamp(40px, 13vh, 64px); height: clamp(40px, 13vh, 64px); border-radius: 10px; object-fit: cover; }
-.screen .pick.on { border-color: #ffd23f; }
-.in-room .screen { gap: clamp(6px, 2.6vh, 18px); }
+.screen .pick img { width: clamp(40px, 13vh, 60px); height: clamp(40px, 13vh, 60px); border-radius: 10px; object-fit: cover; }
+.screen .pick small { display: block; opacity: 0.7; font-size: 12px; }
+
+/* The last matches: the only screen that scrolls. */
+.screen .match-list {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  max-width: 900px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  touch-action: pan-y;
+  list-style: none;
+  font: 12px/1.4 ui-monospace, Consolas, monospace;
+  text-align: left;
+}
+.screen .match-list li { padding: 8px 12px; border-bottom: 1px solid #fff2; touch-action: pan-y; }
+.screen header .copy { min-height: 44px; margin-left: auto; margin-right: 190px; }

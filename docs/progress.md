@@ -2,6 +2,26 @@
 
 One entry per milestone, newest first. How things work now is in `CLAUDE.md`.
 
+
+## M7.3: lobby for 2 to 8, rejoining, reconnecting (2026-12-18)
+After the first real test with a friend (PC against PC): smooth, but leaving a match broke the room,
+and the friend's Archer jumped a little now and then.
+
+- **Rooms rebuilt.** A player is known by a secret key of their device and gets their place and unit back. A
+  bot plays meanwhile. The host passes on, a refused start is answered, rooms are kept in storage and
+  expire after 10 empty minutes. A test replays what went wrong with the friend.
+- **Jumps fixed on both ends**: the server skipped a step every 3 s, the client had too little in reserve.
+- **"Create game"** replaces the modes: places, team size, bots per place, "Fill with bots". It is the same screen
+  offline and online. Against bots nothing touches the server.
+- **Menu:** "Back to your friends" for 10 minutes after leaving, and "Last matches" with Copy.
+- **Reconnecting** by itself: at once, then after 1, 2, 4, 8, 10 s. The page also notices silent dead lines,
+  and stays in the room while a phone is held upright.
+- **8 players**, measured on the live server: snapshots 67 ms apart, 71 at most, corrections up to 0.5 units.
+  Drawing 8 units: up to 29 draw calls, 152k triangles, about 0.5 ms more JavaScript than 4. The fps on
+  the phone is still to be measured.
+- **fake-player** fills up to 7 places and never keeps the host role from a person.
+- Server time per day: see the table in [m7-plan.md](m7-plan.md).
+
 ## M7.2: fake player and iPhone check (2026-12-18)
 
 - `npm run fake-player CODE` joins a room from the PC over the real Cloudflare server, like a

@@ -3,10 +3,18 @@
 **None of this is to be built yet.** It is here so that today's code does not
 get in its way. The current milestones are in `CLAUDE.md`.
 
+## Next milestones
+- **M8: Showdown loop**, for free-for-all and teams. A shrinking zone and breakable power-up boxes, starting
+  with one kind: more HP and damage that stack. A bigger map for 6 to 8 players. Later more kinds
+  of box: heal, traps, debuffs. The zone replaces the rule that bushes stop hiding after 90 s.
+- **M9: six new champions in one batch**, from the table below, with tests and the balance sim.
+- **M10: map editor in the menu** that writes the ASCII format, plus new maps and kinds of obstacle. The lobby
+  already has a place for the choice of map.
+- **Later:** match stats per player and champion, and a simple ranking.
+
 ## The game
 - Mobile-first, landscape, played with friends on phones.
-- Modes: 3v3, 2v2 teams, free-for-all, and Duos (2v2v2v2, a mode of its own).
-- Lobby with room codes, to create a match with friends.
+- Built in M7.3: a lobby with room codes for 2 to 8 players, free-for-all or teams of 2 or 3.
 
 ## Match rules
 - **Respawn in team modes.** Dead players come back after a few seconds at their team's

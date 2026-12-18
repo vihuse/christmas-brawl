@@ -1,18 +1,28 @@
 // One room on the server: friends join it, pick, and the host starts matches. During a match it
 // takes Intents and sends each player what their team may see. Runs in a page (?net=local) and
 // in a Cloudflare Durable Object (server/worker.ts), so it knows neither.
+//
+// Rules that keep a room usable whatever people do:
+//  - a player is known by the secret key of their device. Who comes back gets the same place,
+//    and their unit if it still fights; a bot plays it meanwhile
+//  - there is always a host who is really there, as long as anyone is
+//  - the host can start as soon as nobody who is there still plays
 import { CHAMPIONS, type ChampionKey } from '../data/champions';
-import { MODES, type ModeKey } from '../data/modes';
+import { matchName } from '../data/modes';
 import type { UnitDef } from '../data/types';
 import { canSee } from '../sim/targeting';
 import type { ArenaMap } from '../sim/map';
 import { Match } from '../sim/match';
-import type { Intent, Team, Unit } from '../sim/unit';
-import type { SimEvent } from '../sim/world';
+import type { Intent, Unit } from '../sim/unit';
+import { STEP, type SimEvent } from '../sim/world';
 import { InputQueue } from './inputQueue';
+import { Lobby, type LobbyPlan } from './lobby';
 import {
+  PROTOCOL,
   readClientMessage,
   SNAPSHOT_EVERY,
+  type ClientMessage,
+  type Goodbye,
   type RoomPlayer,
   type ServerMessage,
   type Snapshot,
@@ -22,8 +32,7 @@ import {
 
 const round = (v: number, digits = 3) => Math.round(v * 10 ** digits) / 10 ** digits;
 const CHAMPION_KEYS = Object.keys(CHAMPIONS) as ChampionKey[];
-/** The biggest mode has 4 places. */
-export const MOST_PLAYERS = 4;
+
 /** Steps after the end of a match before the room is free again, so the last hit is seen. */
 const END_STEPS = 60;
 /**
@@ -31,99 +40,124 @@ const END_STEPS = 60;
  * would otherwise keep the server awake for nothing, and the free plan counts that time.
  */
 const IDLE_STEPS = 60 * 30;
+/** Steps without input before a bot plays someone's unit: 3 s. */
+const BOT_AFTER = 3 * 30;
+/** Steps without input before nobody waits for a player any more: 10 s. */
+const GIVEN_UP = 10 * 30;
 
-/** What a room must remember of a player while its server sleeps (Cloudflare's hibernation). */
-export type SavedPlayer = RoomPlayer;
+/** All in ms. A lost line keeps its place this long, and who left can come back as the same player. */
+const KEEP_PLACE = 60_000;
+/** A host whose line is lost stays host for this long. */
+const KEEP_HOST = 10_000;
+/** An empty room keeps its code for this long. */
+const KEEP_ROOM = 10 * 60_000;
+/** How often to look for lines that died without a word, while people wait in the room. */
+const LOOK_EVERY = 60_000;
+/** Lines give a sign of life every 30 s. After this long without one they count as lost. */
+const SILENT = 75_000;
 
-/** Someone in the room. */
-interface Player extends RoomPlayer {
-  send: (message: ServerMessage) => void;
-  /** Their unit in this match, or null if they joined during it. The same object until it ends. */
+/** More messages than this in 5 s are not a person playing: about 17 per second are normal. */
+const MOST_MESSAGES = 400;
+const FLOOD_WINDOW = 5000;
+
+/** A connection as the room sees it. */
+export interface Line {
+  send(text: string): void;
+  close(): void;
+  /** When the line last gave a sign of life that the room did not see, in ms. */
+  heard?(): number;
+}
+
+/** The room's end of one connection. */
+export interface Seat {
+  /** Takes a message as it came over the line. Ignores anything that makes no sense. */
+  receive(text: string): void;
+  /** The line is gone. */
+  closed(): void;
+  /** Id of the player on it, once they said hello. */
+  readonly player: number | null;
+}
+
+interface Player extends Omit<RoomPlayer, 'away'> {
+  key: string;
+  /** Not a person: only host while nobody else is there. */
+  guest: boolean;
+  line: Line | null;
+  /** When the last message came. */
+  heard: number;
+  /** Since when their line is gone or silent, or null. */
+  awaySince: number | null;
+  /** Their unit in this match, or null. The same object until it ends. */
   unit: Unit | null;
+  /** On the screen of the match, not in the room. */
+  playing: boolean;
+  /** The step of the last input. */
+  lastInput: number;
   inputs: InputQueue;
   events: Snapshot['events'];
 }
 
-/** The way into a room for one connection. */
-export interface Seat {
-  /** Takes a message as it came over the line. Ignores anything that makes no sense. */
-  receive(text: string): void;
-  leave(): void;
-  /** For hibernation: what to give `join` to get this seat back. */
-  saved(): SavedPlayer;
+type SavedPlayer = Pick<Player, 'id' | 'key' | 'guest' | 'name' | 'champion' | 'team' | 'awaySince'>;
+
+/** What survives a sleep or a restart of the server. Not the match: that keeps the server awake. */
+export interface SavedRoom {
+  plan: LobbyPlan;
+  host: number;
+  nextId: number;
+  matchId: number;
+  emptySince: number | null;
+  players: SavedPlayer[];
+  left: SavedPlayer[];
+}
+
+export interface RoomOptions {
+  /** Only picks the seed of each match. */
+  random?: () => number;
+  /** In ms. */
+  now?: () => number;
+  /** Gets one line about every match, without names. */
+  log?: (line: string) => void;
 }
 
 export class Room {
-  private readonly players: Player[] = [];
+  private lobby = new Lobby<Player>();
+  /** Who left a moment ago. */
+  private left: Player[] = [];
+  /** Someone made the room, and it has not been empty for too long since. */
+  private exists = false;
+  private host = 0;
   private nextId = 1;
-  private mode: ModeKey = 'duel';
+  private emptySince: number | null = null;
+  private looked = 0;
   private match: Match | null = null;
   private matchId = 0;
   /** By unit id, also of units that are gone. */
   private defs: UnitDef[] = [];
+  private teams: number[] = [];
   private tick = 0;
   private endIn = -1;
   /** The step of the last input from any player. */
   private heard = 0;
+  private wasBusy = false;
+  private readonly random: () => number;
+  private readonly now: () => number;
+  private readonly log: (line: string) => void;
 
-  /** @param random only picks the seed of each match */
-  constructor(private readonly map: ArenaMap, private readonly random: () => number = Math.random) {}
-
-  /**
-   * @param saved a player of this room before its server slept
-   * @returns null when the room is full
-   */
-  join(send: (text: string) => void, saved?: SavedPlayer): Seat | null {
-    if (!saved && this.players.length >= MOST_PLAYERS) {
-      send(JSON.stringify({ t: 'full' } satisfies ServerMessage));
-      return null;
-    }
-    const id = saved?.id ?? this.nextId;
-    this.nextId = Math.max(this.nextId, id + 1);
-    const player: Player = {
-      id,
-      name: saved?.name ?? `Player ${id}`,
-      champion: saved?.champion ?? 'archer',
-      team: saved?.team ?? this.freeTeam(),
-      send: (m) => send(JSON.stringify(m)),
-      unit: null,
-      inputs: new InputQueue(),
-      events: [],
-    };
-    this.players.push(player);
-    this.players.sort((a, b) => a.id - b.id);
-    if (saved) return this.seat(player);
-    // A third friend in a duel: all of them fit in a free-for-all.
-    if (this.players.length > places(this.mode) && !this.match) {
-      this.mode = 'ffa';
-      this.placeAll();
-    }
-    this.tell();
-    return this.seat(player);
+  constructor(private readonly map: ArenaMap, { random = Math.random, now = Date.now, log = () => {} }: RoomOptions = {}) {
+    this.random = random;
+    this.now = now;
+    this.log = log;
   }
 
-  private seat(player: Player): Seat {
-    return {
-      receive: (text) => this.receive(player, text),
-      leave: () => this.leave(player),
-      saved: () => ({ id: player.id, name: player.name, champion: player.champion, team: player.team }),
-    };
+  /** A new line. Its player gets a place with the first message, the hello. */
+  connect(line: Line): Seat {
+    return this.seat(line, null);
   }
 
-  /** The mode, to keep while the server sleeps. */
-  get savedMode(): ModeKey {
-    return this.mode;
-  }
-  set savedMode(mode: ModeKey) {
-    this.mode = mode;
-  }
-
-  /** A match is on: call `step` 30 times per second until it is over. */
+  /** For tests and for the server: a match is on, so call `step` 30 times per second. */
   get playing(): boolean {
     return this.match !== null;
   }
-
-  /** The running match, for tests. */
   get current(): Match | null {
     return this.match;
   }
@@ -133,137 +167,368 @@ export class Room {
     if (!match) return;
     this.tick++;
     const intents = new Map<number, Intent>();
-    for (const { unit, inputs } of this.players) {
-      const intent = inputs.take(this.tick);
-      if (unit) intents.set(unit.id, intent);
+    for (const p of this.players) {
+      if (!p.unit) continue;
+      const intent = p.inputs.take(this.tick);
+      const here = p.playing && this.tick - p.lastInput <= BOT_AFTER;
+      match.botPlays(p.unit.id, !here);
+      if (here) intents.set(p.unit.id, intent);
     }
     const events = match.step(intents);
     const { units } = match.world;
     for (const player of this.players) {
       const { unit } = player;
-      if (!unit) continue;
+      if (!unit || !player.playing || !player.line) continue;
       for (const e of events) if (mayKnow(unit, e, units)) player.events.push([this.tick, e]);
       if (this.tick % SNAPSHOT_EVERY === 0) this.sendSnapshot(player, unit, match);
     }
-    if (this.endIn < 0 && (this.decided(match) || this.tick - this.heard > IDLE_STEPS)) this.endIn = END_STEPS;
-    if (this.endIn >= 0 && this.endIn-- === 0) this.end();
+    if (this.endIn < 0 && (this.decided() || this.tick - this.heard > IDLE_STEPS)) this.endIn = END_STEPS;
+    if (this.endIn >= 0 && this.endIn-- === 0) return this.end();
+    if (this.tick % 30 === 0) this.upkeep();
+    if (this.busy !== this.wasBusy) this.tell();
   }
 
-  private receive(player: Player, text: string): void {
-    const message = readClientMessage(text);
-    if (!message) return;
-    const host = player === this.players[0];
+  /**
+   * Everything that happens just because time passes. Call it when `due` has come.
+   */
+  upkeep(): void {
+    const now = this.now();
+    let changed = false;
+    this.left = this.left.filter((p) => now - p.awaySince! < KEEP_PLACE || this.stillFights(p));
+    if (!this.match && now - this.looked >= LOOK_EVERY) {
+      this.looked = now;
+      for (const p of this.players) {
+        if (!p.line) continue;
+        const heard = Math.max(p.heard, p.line.heard?.() ?? 0);
+        const silent = now - heard > SILENT;
+        if (silent === (p.awaySince !== null)) continue;
+        p.awaySince = silent ? heard : null;
+        changed = true;
+      }
+    }
+    for (const p of [...this.players]) {
+      if (p.line || p.awaySince === null || now - p.awaySince < KEEP_PLACE || this.stillFights(p)) continue;
+      this.lobby.leave(p);
+      changed = true;
+    }
+    if (this.emptySince !== null && now - this.emptySince >= KEEP_ROOM) this.clear();
+    if (this.findHost() || changed) this.tell();
+  }
+
+  /** When `upkeep` has something to do next, in ms, or null. During a match `step` takes care of it. */
+  get due(): number | null {
+    if (this.match || !this.exists) return null;
+    const times = this.left.map((p) => p.awaySince! + KEEP_PLACE);
+    for (const p of this.players) {
+      if (p.awaySince === null) continue;
+      if (!p.line) times.push(p.awaySince + KEEP_PLACE);
+      // Only worth waking up for if someone else could be host.
+      if (p.id === this.host && this.players.some((o) => o.awaySince === null)) times.push(p.awaySince + KEEP_HOST);
+    }
+    if (this.emptySince !== null) times.push(this.emptySince + KEEP_ROOM);
+    if (this.players.filter((p) => p.line).length > 1) times.push(this.looked + LOOK_EVERY);
+    return times.length ? Math.min(...times) : null;
+  }
+
+  /** Null for a room that nobody made, or that has expired. */
+  save(): SavedRoom | null {
+    if (!this.exists) return null;
+    const pack = ({ id, key, guest, name, champion, team, awaySince }: Player): SavedPlayer => ({ id, key, guest, name, champion, team, awaySince });
+    return {
+      plan: this.lobby.plan,
+      host: this.host,
+      nextId: this.nextId,
+      matchId: this.matchId,
+      emptySince: this.emptySince,
+      players: this.players.map(pack),
+      left: this.left.map(pack),
+    };
+  }
+
+  /**
+   * Makes the room what it was before the server slept.
+   * @param lines that are still open, with the player on each
+   */
+  load(saved: SavedRoom, lines: readonly { line: Line; player: number }[]): Seat[] {
+    const now = this.now();
+    const unpack = (p: SavedPlayer) => this.player(p);
+    this.exists = true;
+    this.lobby = new Lobby(saved.plan, saved.players.map(unpack));
+    this.left = saved.left.map(unpack);
+    Object.assign(this, { host: saved.host, nextId: saved.nextId, matchId: saved.matchId, emptySince: saved.emptySince, looked: now });
+    const seats = lines.map(({ line, player }) => {
+      const p = this.players.find((q) => q.id === player) ?? null;
+      if (p) p.line = line;
+      return this.seat(line, p);
+    });
+    for (const p of this.players) if (!p.line) p.awaySince ??= now;
+    if (!this.players.some((p) => p.line)) this.emptySince ??= now;
+    return seats;
+  }
+
+  private get players(): Player[] {
+    return this.lobby.people;
+  }
+
+  private player(saved: SavedPlayer): Player {
+    return { ...saved, line: null, heard: this.now(), unit: null, playing: false, lastInput: 0, inputs: new InputQueue(), events: [] };
+  }
+
+  private seat(line: Line, player: Player | null): Seat {
+    let me = player;
+    let count = 0;
+    let since = this.now();
+    const room = this;
+    return {
+      get player() {
+        return me?.id ?? null;
+      },
+      receive: (text) => {
+        const now = room.now();
+        if (now - since > FLOOD_WINDOW) [since, count] = [now, 0];
+        if (++count > MOST_MESSAGES) return room.bye(line, 'flood');
+        const message = readClientMessage(text);
+        if (!message) return;
+        if (message.t === 'hello') me ??= room.hello(line, message);
+        // Not any more if the player went on with another line, or left.
+        else if (me?.line === line) room.receive(me, message);
+      },
+      closed: () => {
+        if (me?.line === line) room.lost(me);
+      },
+    };
+  }
+
+  private bye(line: Line, why: Goodbye): null {
+    line.send(JSON.stringify({ t: 'bye', why } satisfies ServerMessage));
+    line.close();
+    return null;
+  }
+
+  private hello(line: Line, { v, key, name, champion, plan, guest = false }: Extract<ClientMessage, { t: 'hello' }>): Player | null {
+    if (v !== PROTOCOL) return this.bye(line, 'old');
+    this.upkeep();
+    let me = this.players.find((p) => p.key === key);
+    if (!me) {
+      if (!this.exists && !plan) return this.bye(line, 'gone');
+      const back = this.left.find((p) => p.key === key);
+      // A new room must not land in one that is in use. Who made it and comes back is in `left`.
+      if (this.exists && plan && !back && this.players.length) return this.bye(line, 'taken');
+      if (plan && !back) {
+        this.clear();
+        this.lobby.change(plan);
+        this.exists = true;
+      }
+      me = back ?? this.player({ id: this.nextId, key, guest, name, champion, team: 0, awaySince: null });
+      if (!this.lobby.join(me, me.team)) return this.bye(line, 'full');
+      this.players.sort((a, b) => a.id - b.id);
+      this.nextId = Math.max(this.nextId, me.id + 1);
+      this.left = this.left.filter((p) => p !== me);
+    } else if (me.line && me.line !== line) {
+      // The same device with a new line: the old one is dead, or another tab.
+      const old = me.line;
+      me.line = null;
+      this.bye(old, 'moved');
+    }
+    Object.assign(me, { line, name, champion, awaySince: null, heard: this.now() });
+    this.emptySince = null;
+    this.looked ||= this.now();
+    this.findHost();
+    // Back into the match, if their unit has lived on with the bot.
+    if (this.stillFights(me)) this.enter(me);
+    this.tell();
+    return me;
+  }
+
+  private receive(player: Player, message: ClientMessage): void {
+    player.heard = this.now();
+    if (player.awaySince !== null) {
+      player.awaySince = null;
+      this.findHost();
+      this.tell();
+    }
+    const isHost = player.id === this.host;
     switch (message.t) {
       case 'ping':
-        return player.send({ t: 'pong', id: message.id });
+        return this.send(player, { t: 'pong', id: message.id });
       case 'input':
-        if (message.match !== this.matchId || !player.unit) return;
+        if (message.match !== this.matchId || !player.unit || !player.playing) return;
         for (const wire of message.i) player.inputs.add(wire, this.tick + 1);
-        this.heard = this.tick;
-        if (message.p !== undefined) player.send({ t: 'pong', id: message.p });
+        this.heard = player.lastInput = this.tick;
+        if (message.p !== undefined) this.send(player, { t: 'pong', id: message.p });
         return;
-      case 'hello':
+      case 'name':
         player.name = message.name;
         return this.tell();
       case 'pick':
         player.champion = message.champion;
         return this.tell();
       case 'team':
-        if (message.team > MODES[this.mode].teams.length || this.room(message.team) <= 0) return;
-        player.team = message.team;
+        this.lobby.move(player, message.team);
         return this.tell();
-      case 'mode':
-        if (!host || this.match || this.players.length > places(message.mode)) return;
-        this.mode = message.mode;
-        this.placeAll();
+      case 'plan':
+        if (isHost) this.lobby.change(message.plan);
+        // Also when refused, so that the screen shows what is true.
         return this.tell();
       case 'start':
-        if (host && !this.match && this.players.length <= places(this.mode)) this.start();
-        return;
+        if (isHost && !this.busy && this.lobby.ready) this.start();
+        return this.tell();
       case 'leave':
-        // Back to the room screen: the unit stands still until the match is over.
-        player.unit = null;
-        return;
+        player.playing = false;
+        return this.tell();
+      case 'return':
+        if (this.stillFights(player)) this.enter(player);
+        return this.tell();
+      case 'quit':
+        return this.quit(player);
     }
   }
 
-  private leave(player: Player): void {
-    const at = this.players.indexOf(player);
-    if (at < 0) return;
-    this.players.splice(at, 1);
-    if (!this.players.some((p) => p.unit)) this.end();
-    else this.tell();
+  private quit(player: Player): void {
+    const { line } = player;
+    Object.assign(player, { line: null, playing: false, awaySince: this.now() });
+    if (player.unit) this.match?.botPlays(player.unit.id, true);
+    this.lobby.leave(player);
+    this.left.push(player);
+    line?.close();
+    this.gone();
+  }
+
+  /** The line broke. The place stays theirs for a while. */
+  private lost(player: Player): void {
+    Object.assign(player, { line: null, playing: false, awaySince: player.awaySince ?? this.now() });
+    this.gone();
+  }
+
+  private gone(): void {
+    if (!this.players.some((p) => p.line)) this.emptySince = this.now();
+    this.findHost();
+    this.tell();
+  }
+
+  private clear(): void {
+    if (this.match) this.end();
+    this.lobby = new Lobby<Player>();
+    this.left = [];
+    this.exists = false;
+    this.host = 0;
+    this.emptySince = null;
+  }
+
+  /** Someone who is there has to be host. Who was host stays it through a short break. */
+  private findHost(): boolean {
+    const now = this.now();
+    const host = this.players.find((p) => p.id === this.host);
+    const here = this.players.filter((p) => p.awaySince === null);
+    const person = here.find((p) => !p.guest);
+    const stays = host && (host.awaySince === null || now - host.awaySince < KEEP_HOST);
+    if (stays && !(host.guest && person)) return false;
+    const next = person ?? here[0] ?? host ?? this.players[0];
+    const changed = (next?.id ?? 0) !== this.host;
+    this.host = next?.id ?? 0;
+    return changed;
+  }
+
+  private stillFights(player: Player): boolean {
+    return this.match !== null && player.unit !== null && player.unit.alive && this.endIn < 0;
+  }
+
+  /** Someone who is there has not got their result yet. */
+  private get busy(): boolean {
+    const { match } = this;
+    if (!match || this.endIn >= 0) return false;
+    return this.players.some(
+      (p) => p.playing && p.unit && this.tick - p.lastInput <= GIVEN_UP && match.world.resultFor(p.unit.team) === 'playing',
+    );
   }
 
   private start(): void {
-    const { mode } = this;
-    this.placeAll();
+    if (this.match) this.end();
     const people = this.players.map(({ team, champion }) => ({ team, champion }));
-    const match = new Match(this.map, MODES[mode], people, Math.floor(this.random() * 2 ** 31));
+    const match = new Match(this.map, { teams: this.lobby.teams }, people, Math.floor(this.random() * 2 ** 31));
     this.match = match;
     this.matchId++;
     this.tick = 0;
     this.heard = 0;
     this.endIn = -1;
-    const { units } = match.world;
-    this.defs = units.map((u) => u.def);
-    const slots = units.map(({ team, def }) => ({ team, champion: CHAMPION_KEYS.find((k) => CHAMPIONS[k] === def)! }));
+    this.defs = match.world.units.map((u) => u.def);
+    this.teams = match.world.units.map((u) => u.team);
     this.players.forEach((player, i) => {
-      const you = match.people[i];
-      Object.assign(player, { unit: units[you], inputs: new InputQueue(), events: [] });
-      player.send({ t: 'start', match: this.matchId, mode, slots, you });
+      // Who is away gets a unit too. A bot plays it until they are back.
+      Object.assign(player, { unit: match.world.units[match.people[i]], lastInput: player.line ? 0 : -BOT_AFTER });
+      if (player.line) this.enter(player);
     });
-    this.tell();
   }
 
-  /** Over when every team with a person in it has its result. Bots may still fight on. */
-  private decided({ world }: Match): boolean {
-    return this.players.every((p) => !p.unit || world.resultFor(p.unit.team) !== 'playing');
+  /** Shows a player the match, from its start or in the middle of it. */
+  private enter(player: Player): void {
+    const { units } = this.match!.world;
+    const { teams } = this;
+    Object.assign(player, { playing: true, inputs: new InputQueue(), events: [] });
+    this.send(player, {
+      t: 'start',
+      match: this.matchId,
+      tick: this.tick,
+      slots: this.defs.map((def, id) => ({ team: teams[id], champion: CHAMPION_KEYS.find((k) => CHAMPIONS[k] === def)! })),
+      you: player.unit!.id,
+      gone: this.defs.map((_, id) => id).filter((id) => !units.some((u) => u.id === id && u.alive)),
+    });
+  }
+
+  /** Over when everyone who is there has their result. Bots may still fight on. */
+  private decided(): boolean {
+    const { world } = this.match!;
+    const there = this.players.filter((p) => p.playing && p.unit);
+    if (there.length) return there.every((p) => world.resultFor(p.unit!.team) !== 'playing');
+    // Only lost lines: they may come back. Without them it plays for nobody.
+    return world.over || !this.players.some((p) => !p.line && this.stillFights(p));
   }
 
   private end(): void {
+    const { match } = this;
+    if (!match) return;
+    this.log(this.summary(match));
     this.match = null;
-    for (const p of this.players) Object.assign(p, { unit: null, events: [] });
+    this.endIn = -1;
+    const now = this.now();
+    this.looked = now;
+    for (const p of this.players) {
+      Object.assign(p, { unit: null, playing: false, events: [] });
+      // The minute to come back starts now.
+      if (p.awaySince !== null && !p.line) p.awaySince = now;
+    }
+    for (const p of this.left) p.unit = null;
     this.tell();
   }
 
-  /** How many more fit into a team. */
-  private room(team: Team, without?: Player): number {
-    const size = MODES[this.mode].teams[team - 1] ?? 0;
-    return size - this.players.filter((p) => p.team === team && p !== without).length;
-  }
-
-  /** The team with the most room, the first of them if several. */
-  private freeTeam(without?: Player): Team {
-    const teams = MODES[this.mode].teams.map((_, i) => i + 1);
-    return teams.reduce((best, t) => (this.room(t, without) > this.room(best, without) ? t : best), 1);
-  }
-
-  /** After a change of mode: everyone in a team that exists and has a place for them. */
-  private placeAll(): void {
-    const placed: Player[] = [];
-    for (const p of this.players) {
-      const size = MODES[this.mode].teams[p.team - 1] ?? 0;
-      if (placed.filter((q) => q.team === p.team).length >= size) p.team = 0;
-      else placed.push(p);
-    }
-    for (const p of this.players) {
-      if (p.team) continue;
-      p.team = this.freeTeam(p);
-      placed.push(p);
-    }
+  /** For balance later: what was played, by whom (person or bot), and who won. No names. */
+  private summary({ world }: Match): string {
+    const people = new Set([...this.players, ...this.left].map((p) => p.unit?.id));
+    const { teams } = this;
+    const units = this.defs.map((def, id) => {
+      const place = world.places.get(teams[id]);
+      return `${def.name} ${people.has(id) ? 'person' : 'bot'} team ${teams[id]} place ${place ?? '?'}`;
+    });
+    return `match: ${matchName(sizes(teams))}, ${Math.round(this.tick * STEP)} s, ${units.join(', ')}`;
   }
 
   /** Tells everyone who is in the room. */
   private tell(): void {
-    const players = this.players.map(({ id, name, champion, team }) => ({ id, name, champion, team }));
-    const host = this.players[0]?.id ?? 0;
-    for (const p of this.players) p.send({ t: 'room', you: p.id, host, mode: this.mode, players, playing: this.match !== null });
+    const players = this.players.map(({ id, name, champion, team, awaySince }) => ({ id, name, champion, team, away: awaySince !== null }));
+    const { plan } = this.lobby;
+    const busy = (this.wasBusy = this.busy);
+    for (const p of this.players) {
+      this.send(p, { t: 'room', you: p.id, host: this.host, plan, players, busy, canReturn: !p.playing && this.stillFights(p) });
+    }
+  }
+
+  private send(player: Player, message: ServerMessage): void {
+    player.line?.send(JSON.stringify(message));
   }
 
   private sendSnapshot(player: Player, me: Unit, { world }: Match): void {
     const { units, projectiles, places } = world;
-    player.send({
+    this.send(player, {
       t: 'snap',
       match: this.matchId,
       tick: this.tick,
@@ -282,8 +547,8 @@ export class Room {
   }
 }
 
-/** How many people a mode has places for. */
-const places = (mode: ModeKey) => MODES[mode].teams.reduce((a, b) => a + b, 0);
+/** How many units each team has, from the team of each unit. */
+const sizes = (teams: readonly number[]) => Array.from({ length: Math.max(...teams) }, (_, i) => teams.filter((t) => t === i + 1).length);
 
 /** Deaths are known to all, like the places. Everything else only if the team sees the unit. */
 function mayKnow(me: Unit, event: SimEvent, units: readonly Unit[]): boolean {

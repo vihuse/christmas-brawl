@@ -4,6 +4,7 @@
 import { CHAMPIONS, type ChampionKey } from '../src/data/champions';
 import { arena01 } from '../src/data/maps/arena01';
 import { OnlineClient } from '../src/net/client';
+import type { Goodbye } from '../src/net/messages';
 import type { OnlineMatch } from '../src/net/onlineMatch';
 import { SocketConnection } from '../src/net/socket';
 import { Bot, type BotView } from '../src/sim/bot';
@@ -19,33 +20,46 @@ const FPS = 60;
 const RESULT_WAIT = 3;
 const CODE = /^[A-Z]{4}$/;
 
-const usage = `npm run fake-player CODE [champion=archer|tank] [name=Elf] [count=1..3] [server=ws://localhost:8787]
+const usage = `npm run fake-player CODE [count=1..7] [champion=archer|tank] [name=Elf] [server=ws://localhost:8787]
 
-Joins room CODE as a player that the bot of the game moves. Create the room on the phone
-first: the phone is then the host and starts the matches. Ctrl+C stops it.`;
+Joins room CODE as players that the bot of the game moves. Create the room on the phone
+first: the phone is then the host and starts the matches. They take the places that are
+empty or have a bot, and a champion their team does not have yet. Ctrl+C stops them.`;
 
 interface Options {
   code: string;
-  champion: ChampionKey;
+  /** Without one they pick what is missing. */
+  champion: ChampionKey | null;
   name: string;
   count: number;
   server: string;
 }
 
 function options(args: string[]): Options {
-  const found: Options = { code: '', champion: 'archer', name: 'Elf', count: 1, server: SERVER };
+  const found: Options = { code: '', champion: null, name: 'Elf', count: 1, server: SERVER };
   for (const arg of args) {
     const [key, value] = arg.includes('=') ? arg.split('=', 2) : ['code', arg];
     if (key === 'code' && CODE.test(value.toUpperCase())) found.code = value.toUpperCase();
     else if (key === 'champion' && value in CHAMPIONS) found.champion = value as ChampionKey;
     else if (key === 'name' && /^[A-Za-z0-9 _-]{1,9}$/.test(value)) found.name = value;
-    else if (key === 'count' && /^[1-3]$/.test(value)) found.count = Number(value);
+    else if (key === 'count' && /^[1-7]$/.test(value)) found.count = Number(value);
     else if (key === 'server' && /^wss?:\/\//.test(value)) found.server = value.replace(/\/$/, '');
     else throw new Error(`Not understood: ${arg}\n\n${usage}`);
   }
   if (!found.code) throw new Error(`Which room? Give its 4 letters.\n\n${usage}`);
   return found;
 }
+
+const GOODBYES: Record<Goodbye, string> = {
+  full: 'the room is full',
+  gone: 'there is no such room. Create it on the phone first',
+  taken: 'the code is taken',
+  moved: 'someone else plays with its key',
+  old: 'the server is newer than this script: pull and try again',
+  flood: 'it sent too much',
+};
+/** Seconds between two that join, so that each sees what the last one took. */
+const JOIN_EVERY = 0.4;
 
 const map = parseMap(arena01);
 
@@ -57,13 +71,27 @@ class FakePlayer {
   private match: OnlineMatch | null = null;
   private doneAt = -1;
   private tries = 0;
+  private champion: ChampionKey;
+  private picked: boolean;
+  /** The same for as long as it runs, so it gets its place back after a lost line. */
+  private readonly key = crypto.randomUUID().replaceAll('-', '');
+  /** The server does not want it, or it left. */
+  done = false;
   /** The last room line it printed, so that the same one is not printed again. */
   private said = '';
   private readonly events: SimEvent[] = [];
   private last = performance.now() / 1000;
 
   constructor(private readonly options: Options, private readonly name: string, private readonly seed: number) {
+    this.champion = options.champion ?? 'archer';
+    this.picked = options.champion !== null;
     this.connect();
+  }
+
+  /** Leaves the room, so that its place is free at once. */
+  quit(): void {
+    this.done = true;
+    this.client.quit();
   }
 
   private log(text: string): void {
@@ -71,9 +99,11 @@ class FakePlayer {
   }
 
   private connect(): void {
-    const { code, server, champion } = this.options;
+    const { code, server } = this.options;
     const socket = new SocketConnection(`${server}/room/${code}`);
     socket.onClose = () => {
+      this.client.poll(performance.now() / 1000);
+      if (this.done) return;
       this.match = null;
       const wait = Math.min(10, 2 ** this.tries++);
       this.log(`line lost, trying again in ${wait} s`);
@@ -87,14 +117,26 @@ class FakePlayer {
       if (this.tries > 0) this.log(`back in room ${code}`);
       this.tries = 0;
       const me = room.players.find((p) => p.id === room.you);
+      // The champion that the fewest have: first in its team, then in the room.
+      if (me && !this.picked) {
+        const others = room.players.filter((p) => p !== me);
+        const count = (key: ChampionKey) =>
+          others.reduce((sum, p) => sum + (p.champion === key ? (p.team === me.team ? 10 : 1) : 0), 0);
+        this.champion = (Object.keys(CHAMPIONS) as ChampionKey[]).sort((a, b) => count(a) - count(b))[0];
+        this.picked = true;
+        client.pick(this.champion);
+      }
       const host = room.players.find((p) => p.id === room.host);
       const line =
-        `room ${code}: ${room.mode}, ${room.players.map((p) => `${p.name} (${p.champion}, team ${p.team})`).join(', ')}` +
+        `room ${code}: ${room.plan.places} places, ${room.players.map((p) => `${p.name} (${p.champion}, team ${p.team})`).join(', ')}` +
         (me && host && host !== me ? `. ${host.name} starts.` : '');
       if (line !== this.said) this.log(line);
       this.said = line;
     };
-    client.onFull = () => this.log(`room ${code} is full`);
+    client.onBye = (why) => {
+      this.done = true;
+      this.log(GOODBYES[why]);
+    };
     client.onMatch = (match) => {
       this.match = match;
       this.doneAt = -1;
@@ -103,8 +145,7 @@ class FakePlayer {
       this.view = { map: world.map, units: world.units, solids: world.solids, paths: new PathFinder(world.map, world.solids) };
       this.log(`match on, as ${match.me.def.name}`);
     };
-    client.hello(this.name);
-    client.pick(champion);
+    client.hello({ key: this.key, name: this.name, champion: this.champion, guest: true });
     this.client = client;
   }
 
@@ -137,14 +178,18 @@ class FakePlayer {
   }
 }
 
-export function fakePlayer(args: string[]): void {
+/** @returns what to call before the end, so that the places are free at once */
+export function fakePlayer(args: string[]): () => void {
   const found = options(args);
   console.log(`Joining room ${found.code} on ${found.server}. Ctrl+C stops.`);
-  const players = Array.from(
-    { length: found.count },
-    (_, i) => new FakePlayer(found, found.count > 1 ? `${found.name} ${i + 1}` : found.name, i * 7919),
-  );
-  setInterval(() => {
+  const players: FakePlayer[] = [];
+  for (let i = 0; i < found.count; i++) {
+    const name = found.count > 1 ? `${found.name} ${i + 1}` : found.name;
+    setTimeout(() => players.push(new FakePlayer(found, name, i * 7919)), i * JOIN_EVERY * 1000);
+  }
+  const timer = setInterval(() => {
     for (const p of players) p.frame();
+    if (players.length === found.count && players.every((p) => p.done)) clearInterval(timer);
   }, 1000 / FPS);
+  return () => players.forEach((p) => p.quit());
 }

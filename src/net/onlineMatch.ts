@@ -8,7 +8,7 @@ import type { Play, PlayHooks } from '../play';
 import type { Circle, Vec2 } from '../sim/collision';
 import { bushAt, type ArenaMap } from '../sim/map';
 import { damp } from '../sim/movement';
-import { CORPSE_TIME, type Intent, type Unit, type UnitActions } from '../sim/unit';
+import { CORPSE_TIME, type Intent, type Team, type Unit, type UnitActions } from '../sim/unit';
 import { STEP, World, type SimEvent, type WorldView } from '../sim/world';
 import { guessIntent } from './inputQueue';
 import { INPUTS_PER_MESSAGE, packIntent, readIntent, SNAPSHOT_EVERY, type WireIntent, type ClientMessage, type Snapshot, type StartMessage, type WireUnit } from './messages';
@@ -29,13 +29,39 @@ const FIX_RATE = 12;
 const FIX_JUMP = 2.5;
 /** Smaller ones do not count in the numbers: nobody can see them. */
 const FIX_COUNTS = 0.05;
-/** The others never move more than this per step, so that they catch up quickly but not in one jump. */
-const MOST_MOVE = 0.6;
+/**
+ * Snapshots are drawn in time if they are no later than the latest twentieth of the last 5 s. The
+ * old server was 33 ms later every 3 s, and a wrong guess then made the others jump.
+ */
+const LATE_SHARE = 0.05;
+const LATE_WINDOW = 5;
+/** After a wrong guess a unit slides back to where it is by this share per step, at least by the second number. */
+const SLIDE = 0.06;
+const LEAST_SLIDE = 0.02;
+/** Further than this, in world units, it jumps. */
 const FAR_OFF = 3;
+/** Nobody runs this far in a step: the picture skipped some time, after a hiccup. */
+const SKIPPED = 0.3;
+/** Someone who is out and watches their team says so every this many steps (1 s). */
+const WATCHING = 30;
 /** Own events this many steps apart can still be the same one. */
 const SAME = 15;
 /** Seconds of corrections that the numbers look back on. */
 const STATS_TIME = 10;
+
+/** How one of the others was drawn in the last step. */
+interface Drawn {
+  /** Where the snapshots put it, and how it moved. */
+  x: number;
+  z: number;
+  vx: number;
+  vz: number;
+  /** Beyond the newest snapshot: a guess. */
+  guessed: boolean;
+  /** How far it is drawn from there, to hide a wrong guess. */
+  offX: number;
+  offZ: number;
+}
 
 interface Known {
   snapshot: Snapshot;
@@ -49,13 +75,17 @@ export class OnlineMatch implements Play {
   readonly online = true;
   readonly world: WorldView & { bushesHide: boolean };
   readonly me: Unit;
+  readonly slots: readonly Team[];
+  /** Counts up in a room. */
+  readonly id: number;
   /** All units by id. `world.units` loses the dead ones. */
   private readonly units: readonly Unit[];
   private readonly shots: OnlineShots;
   /** The step my unit is in: early enough for its inputs to reach the server in time. */
   private readonly commands = new Timeline(0.8, EARLY);
   /** The step the others are drawn in. */
-  private readonly playback = new Timeline(0.2, -VIEW_DELAY);
+  private readonly playback = new Timeline(LATE_SHARE, -VIEW_DELAY, LATE_WINDOW);
+  private readonly drawn = new Map<number, Drawn>();
   private tick = 0;
   private view = 0;
   private readonly snapshots: Known[] = [];
@@ -66,6 +96,10 @@ export class OnlineMatch implements Play {
   private readonly sentAt = new Map<number, number>();
   /** Inputs not sent yet. */
   private readonly unsent: WireIntent[] = [];
+  /** My unit has been where the server says. Who comes back starts somewhere else. */
+  private placed = false;
+  /** Steps since something was sent. */
+  private quiet = 0;
   /** A ping for the next message, set by the client. */
   ping: number | null = null;
   /** The last input that the newest snapshot does know. */
@@ -99,6 +133,8 @@ export class OnlineMatch implements Play {
     const base = new World(map, start.slots.map(({ team, champion }) => ({ team, def: CHAMPIONS[champion] })));
     this.units = base.units;
     this.me = base.units[start.you];
+    this.slots = start.slots.map((s) => s.team);
+    this.id = start.match;
     const shots = (this.shots = new OnlineShots(this.me, base.units, base.solids));
     this.world = {
       map,
@@ -112,10 +148,14 @@ export class OnlineMatch implements Play {
         return shots.live;
       },
     };
+    // Someone who comes back into the match: without those who are out already.
+    for (const id of start.gone) this.units[id].hp = 0;
+    this.world.units = base.units.filter((u) => !start.gone.includes(u.id));
     // By now the server is a few steps in. Inputs for those would come too late.
-    this.commands.begin(now, ping / STEP + 2);
-    this.playback.begin(now, -VIEW_DELAY);
+    this.commands.begin(now, start.tick + ping / STEP + 2);
+    this.playback.begin(now, start.tick - VIEW_DELAY);
     this.tick = Math.floor(this.commands.at(now)) - 1;
+    this.view = start.tick ? start.tick - VIEW_DELAY : 0;
   }
 
   receive(snapshot: Snapshot): void {
@@ -153,12 +193,12 @@ export class OnlineMatch implements Play {
     return Math.max(0, Math.min(1, command - this.tick));
   }
 
-  /** For the perf panel. */
   /** For the report of the whole match. */
   get totals(): { others: number; fixes: number; biggest: number } {
     return { others: (this.tick - this.view) * STEP * 1000, fixes: this.fixCount, biggest: this.fixBiggest };
   }
 
+  /** For the perf panel. */
   get stats(): [name: string, value: string][] {
     const recent = this.fixes.filter((f) => f.at > this.now - STATS_TIME);
     const ms = (steps: number) => `${(steps * STEP * 1000).toFixed(0)} ms`;
@@ -175,8 +215,14 @@ export class OnlineMatch implements Play {
     const wire = packIntent(tick, this.hooks.intent());
     const intent = readIntent(wire);
     this.unsent.push(wire);
-    // A tap goes at once: waiting a step for the next input would make it 33 ms later.
-    if (this.unsent.length >= INPUTS_PER_MESSAGE || intent.attack || intent.skill) {
+    this.quiet++;
+    // A tap goes at once: waiting a step for the next input would make it 33 ms later. Who is out
+    // only shows that they still watch, and after the result nothing goes: messages are counted.
+    const over = this.world.resultFor(me.team) !== 'playing';
+    const now = me.alive ? this.unsent.length >= INPUTS_PER_MESSAGE || intent.attack || intent.skill : this.quiet >= WATCHING;
+    if (over || (!me.alive && !now)) this.unsent.length = 0;
+    else if (now) {
+      this.quiet = 0;
       const ping = this.ping === null ? {} : { p: this.ping };
       this.send({ t: 'input', match: this.start.match, i: this.unsent.splice(0), ...ping });
       this.ping = null;
@@ -236,7 +282,9 @@ export class OnlineMatch implements Play {
     }
     const off = { x: x - me.x, z: z - me.z };
     const size = Math.hypot(off.x - fix.x, off.z - fix.z);
-    if (size > FIX_COUNTS) {
+    const placed = this.placed || this.start.tick === 0;
+    this.placed = true;
+    if (placed && size > FIX_COUNTS) {
       this.fixes = this.fixes.filter((f) => f.at > this.now - STATS_TIME);
       this.fixes.push({ at: this.now, size });
       this.fixCount++;
@@ -303,27 +351,53 @@ export class OnlineMatch implements Play {
     unit.revealed = at ? 1 : 0;
     if (!at) return;
     let [, x, z, facing, gait] = at;
+    const guessed = next < 0;
     if (a && b) {
       const share = (view - before.snapshot.tick) / (snapshots[next].snapshot.tick - before.snapshot.tick);
       x += (b[1] - x) * share;
       z += (b[2] - z) * share;
       facing += Math.atan2(Math.sin(b[3] - facing), Math.cos(b[3] - facing)) * share;
       gait = b[4];
-    } else if (a && next < 0) {
+    } else if (a && guessed) {
       const speed = this.velocity(unit.id);
       const more = Math.min(RUN_ON, view - before.snapshot.tick);
       x += speed.x * more;
       z += speed.z * more;
     }
-    const dx = x - unit.x;
-    const dz = z - unit.z;
-    const distance = Math.hypot(dx, dz);
-    const k = wasUnseen || distance > FAR_OFF || distance <= MOST_MOVE ? 1 : MOST_MOVE / distance;
-    unit.x += dx * k;
-    unit.z += dz * k;
+    const { offX, offZ } = this.slide(unit.id, x, z, guessed, wasUnseen);
+    unit.x = x + offX;
+    unit.z = z + offZ;
     unit.facing = facing;
     unit.gait = gait;
     unit.bush = bushAt(this.world.map, unit);
+  }
+
+  /** Where a unit is drawn, next to where the snapshots put it: a wrong guess fades away instead of jumping. */
+  private slide(id: number, x: number, z: number, guessed: boolean, appeared: boolean): Drawn {
+    const old = this.drawn.get(id);
+    if (!old || appeared) {
+      const drawn = { x, z, vx: 0, vz: 0, guessed, offX: 0, offZ: 0 };
+      this.drawn.set(id, drawn);
+      return drawn;
+    }
+    const offX = old.x + old.vx - x;
+    const offZ = old.z + old.vz - z;
+    if (old.guessed || Math.hypot(x - old.x, z - old.z) > SKIPPED) {
+      old.offX += offX;
+      old.offZ += offZ;
+    }
+    const off = Math.hypot(old.offX, old.offZ);
+    const left = off > FAR_OFF || off <= LEAST_SLIDE ? 0 : 1 - Math.max(SLIDE, LEAST_SLIDE / off);
+    old.offX *= left;
+    old.offZ *= left;
+    old.vx = x - old.x;
+    old.vz = z - old.z;
+    // After a skip the speed of this step means nothing.
+    if (Math.hypot(old.vx, old.vz) > SKIPPED) old.vx = old.vz = 0;
+    old.x = x;
+    old.z = z;
+    old.guessed = guessed;
+    return old;
   }
 
   /** Per step, from the two newest snapshots. */

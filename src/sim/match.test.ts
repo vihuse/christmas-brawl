@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { BOT } from '../data/bots';
 import { CHAMPIONS, type ChampionKey } from '../data/champions';
 import { arena01 } from '../data/maps/arena01';
-import { MODES, type ModeDef } from '../data/modes';
+import { fullTeams, matchName, placesFor, TEAM_SIZES } from '../data/modes';
 import { Bot } from './bot';
 import { FixedClock } from './clock';
 import { parseMap } from './map';
@@ -11,7 +11,10 @@ import { IDLE, type Intent } from './unit';
 import { STEP, World } from './world';
 
 const map = parseMap(arena01);
-const MODE_LIST: ModeDef[] = Object.values(MODES);
+/** Every setup that a host can pick, full. */
+const SETUPS = TEAM_SIZES.flatMap((teamSize) => placesFor(teamSize).map((places) => ({ teams: fullTeams({ places, teamSize }) })));
+const DUEL = { teams: [1, 1] };
+const FFA = { teams: [1, 1, 1, 1] };
 
 /** Everything that matters about a match, to compare two of them. */
 const snapshot = ({ world }: Match) =>
@@ -19,30 +22,30 @@ const snapshot = ({ world }: Match) =>
 
 describe('Match', () => {
   it('fills every free place with a bot', () => {
-    for (const mode of MODE_LIST) {
+    for (const mode of SETUPS) {
       const match = new Match(map, mode, [{ team: 1, champion: 'tank' }], 1);
-      expect(match.world.units).toHaveLength(mode.teams.reduce((a, b) => a + b));
+      expect(match.world.units).toHaveLength(mode.teams.reduce((a, b) => a + b, 0));
       expect(match.world.units[match.people[0]].def).toBe(CHAMPIONS.tank);
     }
   });
   it('gives a team two different champions', () => {
-    const { world } = new Match(map, MODES.teams2v2, [{ team: 1, champion: 'archer' }], 5);
+    const { world } = new Match(map, { teams: [2, 2] }, [{ team: 1, champion: 'archer' }], 5);
     expect(world.units.map((u) => u.def.name).slice(0, 2)).toEqual(['Archer', 'Tank']);
     expect(world.units[2].def).not.toBe(world.units[3].def);
   });
   it('takes people in any team', () => {
     const people: Person[] = [{ team: 2, champion: 'tank' }, { team: 1, champion: 'archer' }];
-    expect(new Match(map, MODES.duel, people, 1).people).toEqual([1, 0]);
-    expect(() => new Match(map, MODES.duel, [...people, { team: 2, champion: 'tank' }], 1)).toThrow('no place');
+    expect(new Match(map, DUEL, people, 1).people).toEqual([1, 0]);
+    expect(() => new Match(map, DUEL, [...people, { team: 2, champion: 'tank' }], 1)).toThrow('No place');
   });
 
   it('always ends when bots play each other', () => {
-    for (const mode of MODE_LIST) {
+    for (const mode of SETUPS) {
       for (let seed = 1; seed <= 12; seed++) {
         const match = new Match(map, mode, [], seed);
         let steps = 0;
         while (!match.world.over && steps++ < 240 / STEP) match.step(new Map());
-        expect(match.world.over, `${mode.name}, seed ${seed}`).toBe(true);
+        expect(match.world.over, `${matchName(mode.teams)}, seed ${seed}`).toBe(true);
       }
     }
   });
@@ -50,7 +53,7 @@ describe('Match', () => {
   it('is the same at any frame rate', () => {
     /** Plays 20 seconds of scripted input with the given frame times. */
     const play = (frame: (i: number) => number) => {
-      const match = new Match(map, MODES.ffa, [{ team: 1, champion: 'archer' }], 7);
+      const match = new Match(map, FFA, [{ team: 1, champion: 'archer' }], 7);
       const clock = new FixedClock();
       let steps = 0;
       for (let i = 0; steps < 600; i++) {
@@ -175,7 +178,7 @@ describe('Bot', () => {
   });
   it('does not shake in whole matches either', () => {
     for (let seed = 1; seed <= 10; seed++) {
-      const match = new Match(map, MODES.ffa, [], seed);
+      const match = new Match(map, FFA, [], seed);
       const meters = match.world.units.map(zigzagMeter);
       for (let i = 0; i < 60 / STEP && !match.world.over; i++) {
         match.step(new Map(), (id, intent) => meters[id].add(intent));

@@ -1,8 +1,8 @@
 // Sets up the renderer and runs the game loop.
-//   /?mode=teams2v2   skip the menu: duel, teams2v2 or ffa
+//   /?mode=teams2v2   skip the menu, with bots: duel, teams2v2, teams3v3, duos, ffa, ffa6 or ffa8
 //   /?champion=tank   the same, as the Tank
 //   /?touch           show the touch sticks on a computer, usable with the mouse
-//   /?room=ABCD       join that room with friends (the link the room screen shares)
+//   /?room=ABCD       join that room with friends (the link that the lobby shares)
 //   /?server=ws://localhost:8787   rooms on `npm run dev:server` instead of Cloudflare
 //   /?net=local       play online against a server inside the page, see src/net
 //   /?lag=100         the same with 100 ms more for a round trip. Also &jitter=40 (ms, at random)
@@ -12,7 +12,7 @@ import * as THREE from 'three';
 import { loadAssets } from './assets/loader';
 import { CHAMPIONS, type ChampionKey } from './data/champions';
 import { arena01 } from './data/maps/arena01';
-import { MODE_ALIASES, MODES, type ModeKey } from './data/modes';
+import { PRESETS } from './data/modes';
 import { startAssetCheck } from './debug/assetCheck';
 import { Game } from './game';
 import { QUALITY } from './render/config';
@@ -106,12 +106,11 @@ async function start() {
   } else {
     const portraits = takePortraits(renderer, lib);
     const playing = (game = new Game(lib, scene, renderer.domElement, overlay, portraits, params.has('touch'), setStatus, localServer(), SERVER));
-    const alias = choice('mode', MODE_ALIASES);
-    const mode = alias ? MODE_ALIASES[alias] : choice<ModeKey>('mode', MODES);
+    const mode = choice('mode', PRESETS);
     const champion = choice<ChampionKey>('champion', CHAMPIONS);
     const room = (params.get('room') ?? '').toUpperCase();
-    if (/^[A-Z]{4}$/.test(room)) playing.friends(room);
-    else if (mode || champion) playing.start(mode ?? 'duel', champion ?? 'archer');
+    if (/^[A-Z]{4}$/.test(room)) playing.join(room);
+    else if (mode || champion) playing.quick(mode ? PRESETS[mode] : undefined, champion);
     else playing.menu();
     shell = new MobileShell(overlay, () => playing.back(), () => playing.rematch());
     view = playing;
@@ -139,7 +138,10 @@ async function start() {
   const timer = new THREE.Timer();
   renderer.setAnimationLoop((t) => {
     timer.update(t);
-    if (shell?.blocking) return perf.pause();
+    if (shell?.blocking) {
+      game?.idle();
+      return perf.pause();
+    }
     perf.begin();
     // Below 10 fps, and after coming back to the tab, the game slows down instead of jumping.
     view.update(Math.min(timer.getDelta(), 0.1));

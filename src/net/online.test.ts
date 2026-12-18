@@ -8,7 +8,7 @@ import { STEP, World } from '../sim/world';
 import { SlowPipe } from './connection';
 import { InputQueue } from './inputQueue';
 import { packIntent, readClientMessage, readIntent, type ServerMessage } from './messages';
-import { playOnline } from './testRig';
+import { FFA, playOnline } from './testRig';
 
 /** Runs in circles, attacks now and then, and uses the special when it can. */
 const busy = (step: number): Partial<Intent> => {
@@ -21,7 +21,7 @@ describe('online match', () => {
   it('never sends a player anything about an enemy their team cannot see', () => {
     let hidden = 0;
     for (let seed = 1; seed <= 4; seed++) {
-      const rig = playOnline({ mode: 'ffa', seed }, busy);
+      const rig = playOnline({ plan: FFA, seed }, busy);
       rig.run(0.5);
       const { world } = rig.real;
       const me = world.units[rig.match.me.id];
@@ -49,7 +49,7 @@ describe('online match', () => {
   });
 
   it('runs every input of the player exactly once on the server, also with a slow line', () => {
-    const rig = playOnline({ mode: 'duel', lag: { lag: 100, jitter: 40 } }, busy);
+    const rig = playOnline({ lag: { lag: 100, jitter: 40 } }, busy);
     const sent = new Map<number, Intent>();
     const ran: Intent[] = [];
     rig.run(0.5);
@@ -76,7 +76,7 @@ describe('online match', () => {
   });
 
   it('shows each attack of the player once, as soon as it is made', () => {
-    const rig = playOnline({ mode: 'duel', champion: 'tank', lag: { lag: 100, jitter: 40 } }, busy);
+    const rig = playOnline({ champion: 'tank', lag: { lag: 100, jitter: 40 } }, busy);
     rig.run(0.5);
     const { me } = rig.match;
     let server = 0;
@@ -96,7 +96,7 @@ describe('online match', () => {
 
   it('predicts the own unit so well that nothing needs correcting while nobody touches it', () => {
     for (const lag of [{}, { lag: 100, jitter: 40 }, { lag: 250 }]) {
-      const rig = playOnline({ mode: 'duel', lag }, busy);
+      const rig = playOnline({ lag }, busy);
       rig.run(0.5);
       // The enemy stays, or the match would end, but far away and stunned.
       for (const u of rig.real.world.units) {
@@ -115,7 +115,7 @@ describe('online match', () => {
   });
 
   it('draws the others as late as before after the page stopped for a while', () => {
-    const rig = playOnline({ mode: 'duel', lag: { lag: 100 } }, busy);
+    const rig = playOnline({ lag: { lag: 100 } }, busy);
     rig.run(2);
     const before = rig.match.totals.others;
     rig.pause(4);
@@ -124,7 +124,7 @@ describe('online match', () => {
   });
 
   it('ends the match on the client as on the server', () => {
-    const rig = playOnline({ mode: 'ffa', lag: { lag: 80 } }, busy);
+    const rig = playOnline({ plan: FFA, lag: { lag: 80 } }, busy);
     rig.run(0.5);
     for (const u of rig.real.world.units) if (u.id !== rig.match.me.id) rig.real.world.damage(u, 1e9);
     // Long enough for the bodies to go.
@@ -139,11 +139,14 @@ describe('messages from a client', () => {
     const input = (i: unknown) => JSON.stringify({ t: 'input', match: 1, i: [i] });
     for (const text of [
       'nonsense',
-      '{"t":"mode","mode":"chess"}',
+      '{"t":"plan","plan":{"places":5,"teamSize":2,"bots":[]}}',
+      '{"t":"plan","plan":{"places":4,"teamSize":1,"bots":[0,99]}}',
+      '{"t":"hello","v":2,"key":"short","name":"Ana","champion":"tank"}',
+      '{"t":"hello","v":2,"key":"0123456789abcdef","name":"<b>loud</b>","champion":"tank"}',
       '{"t":"pick","champion":"__proto__"}',
-      '{"t":"team","team":7}',
-      '{"t":"hello","name":"<b>loud</b>"}',
-      '{"t":"hello","name":"a very long name indeed"}',
+      '{"t":"team","team":9}',
+      '{"t":"name","name":"<b>loud</b>"}',
+      '{"t":"name","name":"a very long name indeed"}',
       input([1, 'fast', 0, null, null, 0, 0]),
       input([1.5, 0, 0, null, null, 0, 0]),
       input([1, 0, 0, null, null, 0]),

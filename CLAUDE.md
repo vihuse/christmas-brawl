@@ -13,12 +13,13 @@
 - **M6 part 1 done** (`1cc2244`): performance, quality setting, fps line.
 - **M6 part 2 done** (`f7ea0ec`): cartoon look, hit feedback, new touch layout, fullscreen. Netlify since `ccafc77`.
 - **Phone result after M6:** 90 fps on high with the cartoon look, the screen's maximum.
-- **M7, multiplayer**, after [docs/m7-plan.md](docs/m7-plan.md), in three steps. **M7.1 done**: the online
-  game inside the page, with prediction and fake lag. The phone test said GO: `lag=100` felt like
-  offline. **M7.2 built**: rooms on Cloudflare (free, no card), one
-  Durable Object per room, deployed at `wss://christmas-brawl.christmas-brawl.workers.dev` (the
-  user keeps that subdomain). **Now: the user tests with two phones on different networks**, from
-  https://main--capable-cocada.netlify.app/ and "With friends". Then M7.3 after their OK.
+- **M7, multiplayer**, after [docs/m7-plan.md](docs/m7-plan.md), in three steps. **M7.1 and M7.2 done**:
+  rooms on Cloudflare (free, no card), one Durable Object per room, at
+  `wss://christmas-brawl.christmas-brawl.workers.dev` (the user keeps that subdomain). The first real
+  test with a friend, PC against PC, was smooth. **M7.3 built**: one lobby for 2 to 8 players instead of
+  fixed modes, rejoining, reconnecting, last matches. **Now: the user tests it**, alone with
+  `fake-player` and with friends, from https://main--capable-cocada.netlify.app/.
+- **Next: M8 to M10** in [docs/roadmap.md](docs/roadmap.md), after the user's OK.
 - The public site is behind `main`: `release` still has the Archer at 140 HP.
 - History and reasons per milestone: [docs/progress.md](docs/progress.md). Add an entry at each milestone.
 
@@ -42,20 +43,35 @@ either: [docs/roadmap.md](docs/roadmap.md).
     corrects it from snapshots; others are drawn 100 ms late. Only the server decides hits,
     damage, charge and death.
   - `?net=local` runs the Room inside the page; `?lag=100&jitter=40&stall=2` makes the line bad.
-  - A Room has up to 4 people. The first is the host: picks the mode and starts. Everyone picks a
-    champion and a team; bots fill the rest. The host's Rematch starts the next match for all.
-    A match ends when every team with a person has its result, or after 60 s without any input.
-  - `socket.ts` is the WebSocket of the client. It retries a lost line: 1, 2, 4, 8, then 10 s.
+  - `lobby.ts` has the rules for who plays where: places (2 to 8), team size (1, 2, 3), people, bots and
+    empty places, which are left out of the match. The server's room and the game against bots share it.
+  - A player is the secret key of their device (`src/ui/deviceKey.ts`, one per open tab). The same key gets
+    the same place back: 60 s in the room, the whole match in a match. A bot plays the unit of who leaves
+    or is silent for 3 s. Never send a key to other players.
+  - The host passes on at once when they leave, after 10 s on a lost line, and it does not go back. Guests
+    (fake players) are host only while no person is there. The host can start once nobody who is there
+    still plays. The server answers every `start`, so no page waits forever.
+  - A room exists after someone made it, and until it was empty for 10 minutes. `PROTOCOL` in
+    `messages.ts` goes up when old pages cannot play with a new server; they are told to reload.
+    Deploy the server and push the page together then.
+  - A match ends when everyone there has a result, or after 60 s without any input.
+  - Someone alone in a room plays offline: only matches with friends use the server.
+  - An enemy shot that comes at the own unit is drawn in the time of that unit (`onlineShots.ts`), so
+    what you dodge on the screen does not hurt later.
+  - `socket.ts` is the WebSocket of the client. It notices a line that died in silence. The page
+    retries: at once, then after 1, 2, 4, 8, then 10 s.
   - `npm run fake-player CODE` (`scripts/fake-player.ts`) joins a room over the real server from
-    this PC and plays with the game's `Bot` on the client's copy of the world (`BotView`). Options:
-    `champion=tank`, `name=`, `count=1..3`, `server=ws://localhost:8787`. Stopping its task leaves
+    this PC and plays with the game's `Bot` on the client's copy of the world (`BotView`). It takes the free places and a champion its team lacks. Options:
+    `count=1..7`, `champion=tank`, `name=`, `server=ws://localhost:8787`. Stopping its task leaves
     the node process running on Windows: end it by its process id.
   - `game.ts` plays a `Play` (`src/play.ts`): `OfflinePlay` or `OnlineMatch`. Draw from
     `play.world`, a `WorldView`, never from a `World` directly.
 - `server/` is the Cloudflare Worker (`wrangler.jsonc` at the top): only a thin adapter around
   `src/net`. `/room/ABCD` goes to the Durable Object `GameRoom` named ABCD. Between matches it
-  runs no timer, so it may hibernate: each WebSocket keeps its player as an attachment, storage
-  the mode. Keep it so: a timer or menu pings would keep it awake and use the free time.
+  runs no timer, so it may hibernate: the room is in storage as JSON (`Room.save`), each WebSocket keeps
+  the id of its player, and one alarm wakes it for what `Room.due` says. Keep it so: a timer or menu
+  pings would keep it awake and use the free time. Steps have absolute times; with a plain 33 ms timer
+  the others stutter. It logs one line per match, without names.
   `npm run dev:server` leaves `workerd.exe` running on Windows when stopped: end those processes. `npm run dev:server` runs it here, `npm run check:server` type-checks it,
   `npm run deploy:server` publishes it. Never commit an account id or token.
 - Clients send 2 inputs per message, 15 per second, because the free plan counts messages from
@@ -67,7 +83,8 @@ either: [docs/roadmap.md](docs/roadmap.md).
 - Maps are ASCII grids in `src/data/maps/`, one character per tile:
   `X` wall, `#` rock, `B` bush, `.` floor, `1` to `9` spawn of that team, one tile per member.
   `src/sim/map.ts` parses them and reports the row of any mistake. The border must be all `X`.
-- A tile is 2 x 2 units. `arena01` is 23 x 20 tiles, 6 bush patches, mirror symmetry on both axes.
+- A tile is 2 x 2 units. `arena01` is 23 x 20 tiles, 6 bush patches, mirror symmetry on both axes, with
+  3 spawns for each of teams 1 to 4 in the corners and one for teams 5 to 8 at the sides.
 - WALL: regular dark purple blocks, indestructible. ROCK: grey boulders with HP in
   `World.rocks`; nothing damages them yet. Both block movement, projectiles and swings.
 - `World.solids` merges walls and rocks into few boxes. Rebuild it when a rock breaks.
@@ -100,7 +117,7 @@ either: [docs/roadmap.md](docs/roadmap.md).
 - R restarts, Esc goes to the menu.
 - `src/ui/skillIcon.ts` shows the super charge on computers and phones. On touch it lies
   exactly under the skill stick: both use the `--special` sizes set in `touch.css`.
-- URL options: `?mode=duel|teams2v2|ffa` and `?champion=tank` skip the menu, `?touch` (sticks on a computer), `?assets`, `?room=ABCD` (join a room), `?server=ws://localhost:8787` (rooms on `npm run dev:server`), `?net=local` and `?lag=`, `&jitter=`, `&stall=` (online in the page).
+- URL options: `?mode=duel|teams2v2|teams3v3|duos|ffa|ffa6|ffa8` and `?champion=tank` skip the menu, `?touch` (sticks on a computer), `?assets`, `?room=ABCD` (join a room), `?server=ws://localhost:8787` (rooms on `npm run dev:server`), `?net=local` and `?lag=`, `&jitter=`, `&stall=` (online in the page).
 
 - `src/ui/mobileShell.ts` asks for fullscreen on a phone held sideways, and the match waits.
   `public/manifest.webmanifest` does the same for "Add to Home screen" (needs https).
@@ -123,7 +140,8 @@ either: [docs/roadmap.md](docs/roadmap.md).
   elsewhere. A tap opens all numbers, the quality button and "Copy stats". They close in menus
   and at the start of each match. Keep it clear of the sticks.
 - The result screen shows the numbers of the whole match (`src/ui/matchReport.ts`) with one Copy
-  button: what playtesters send.
+  button: what playtesters send. The last 10 are kept on the device (`src/ui/lastMatches.ts`),
+  under "Last matches" in the menu.
 - Every build has a name (`__BUILD__`, set in `vite.config.ts`), shown in the menu. The page
   reloads itself in the menus when `version.json` names a newer one (`src/ui/updater.ts`).
 - Only units cast live shadows. `src/render/ground.ts` paints the shadows of walls, rocks and
@@ -137,7 +155,7 @@ either: [docs/roadmap.md](docs/roadmap.md).
   outline is a bigger copy drawn inside out, on `OUTLINE_LAYER`, which the quality setting
   switches. `dressUnit` in `unitMaterial.ts` puts it on a character, also for the portraits.
 - Walls, rocks and bushes are instanced. Walls, bushes and ground are Lambert. About 17 to 22
-  draw calls and 90k to 110k triangles in a free-for-all on high.
+  draw calls and 90k to 110k triangles in a free-for-all of 4 on high, up to 29 and 152k with 8.
 - All shaders compile while loading. Do not toggle a material's `transparent` during play:
   it compiles a new shader and stutters.
 - Do not dispose unit materials between matches: that drops the shader and stutters too.
@@ -157,10 +175,10 @@ either: [docs/roadmap.md](docs/roadmap.md).
 - Healing: after 4 s without attacking and without taking damage, 8% of max HP per second
   (`src/data/rules.ts`). Using a basic attack or the special resets it, hit or miss; dealing
   damage does not.
-- "Duos" is reserved for 2v2v2v2. The 2 v 2 mode is `teams2v2`; `?mode=duos` is an old alias.
+- What kind of match it is is data in `src/data/modes.ts`: places and team size. `matchName` names it.
 - Teams are numbers. `teamColors.ts` gives colours as the viewer sees them: own team blue,
   each other team its own warm colour. Enemy shots are red.
-- Modes are lists of team sizes in `src/data/modes.ts`. The last team standing wins;
+- The last team standing wins;
   `World.places` has the order.
 - Every damage gives a `hit` event with the amount after shields, 0 if all was blocked; a
   `death` follows the last one.
@@ -258,8 +276,8 @@ propose the closest substitute.
 - Controls, touch first: floating move stick (left), attack and skill sticks (right)
   with tap to auto-aim and drag to aim. For development: WASD/arrows, mouse aim,
   left click = attack, right click or E = skill, R = restart.
-- Match: 1v1, 2v2 or free-for-all of 4, bots in every empty place.
-- Flow: mode, champion, match, result, then rematch or back.
+- Match: 2 to 8 players, free-for-all or teams of 2 or 3. The host puts bots in empty places.
+- Flow: menu, "Create game" (the lobby, also without friends), match, result, then rematch or back.
 
 ## Champions (data-driven: src/data/champions.ts)
 Stats and skills are data (hp, speed, radius, model, tint, scale, basic, skill)
@@ -314,8 +332,9 @@ ui/ (HTML/CSS overlay) · assets/ · data/ · debug/
 - M6 part 1: mobile performance, quality setting, fps line — DONE
 - M6 part 2: toon shading, outlines, hit feedback + the vs-bots version on Netlify — DONE
 - M7.1 online game in the page: prediction, interpolation, fake lag — DONE
-- M7.2 Cloudflare server and rooms — DONE, waiting for the two-phone test
-- M7.3 disconnecting, feel and fairness
+- M7.2 Cloudflare server and rooms — DONE
+- M7.3 lobby for 2 to 8, rejoining, reconnecting, last matches — DONE, waiting for the user's test
+- M8 Showdown loop, M9 six champions, M10 map editor: see docs/roadmap.md
 ## Working rules
 - Keep it simple and readable. No new libraries without asking.
 - After each milestone: build, tests, no console errors, then commit and push `main`

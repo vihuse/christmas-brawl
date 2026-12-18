@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { arena01 } from '../data/maps/arena01';
-import { MODES, type ModeDef } from '../data/modes';
+import { fullTeams, placesFor, TEAM_SIZES } from '../data/modes';
 import { resolveCollisions } from './collision';
 import { bushAt, mergeTiles, parseMap, TILE } from './map';
 
@@ -50,12 +50,14 @@ describe('arena01', () => {
     expect(rows.map((r) => [...r].reverse().join(''))).toEqual(rows);
     expect([...rows].reverse()).toEqual(rows);
   });
-  it('has fair first spawns, and a place for everyone in every mode', () => {
+  it('has fair first spawns, and a place for everyone in every setup', () => {
     const { spawns } = parseMap(arena01);
-    const corners = [...spawns.values()].map(([p]) => [Math.abs(p.x), Math.abs(p.z)]);
+    const corners = [1, 2, 3, 4].map((t) => spawns.get(t)!).map(([p]) => [Math.abs(p.x), Math.abs(p.z)]);
     for (const c of corners) expect(c).toEqual(corners[0]);
-    for (const { teams } of Object.values<ModeDef>(MODES)) {
-      teams.forEach((size, i) => expect(spawns.get(i + 1)!.length).toBeGreaterThanOrEqual(size));
+    for (const teamSize of TEAM_SIZES) {
+      for (const places of placesFor(teamSize)) {
+        fullTeams({ places, teamSize }).forEach((size, i) => expect(spawns.get(i + 1)!.length).toBeGreaterThanOrEqual(size));
+      }
     }
   });
   it('has 6 bush patches and free spawns', () => {

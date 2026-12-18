@@ -4,8 +4,6 @@ import { STEP } from '../sim/world';
 const DRIFT = 0.1;
 /** Further off than this many steps it jumps. */
 const JUMP = 8;
-/** Seconds of samples that count. */
-const WINDOW = 2;
 /** With fewer samples than this it is still finding its place, and jumps there. */
 const SETTLED = 8;
 
@@ -21,8 +19,11 @@ export class Timeline {
   private offset = 0;
   private last = 0;
 
-  /** @param margin steps added to what the samples say */
-  constructor(private readonly share: number, private readonly margin: number) {}
+  /**
+   * @param margin steps added to what the samples say
+   * @param window seconds of samples that count
+   */
+  constructor(private readonly share: number, private readonly margin: number, private readonly window = 2) {}
 
   /** A first guess, until there are samples. */
   begin(now: number, tick: number): void {
@@ -32,7 +33,7 @@ export class Timeline {
 
   sample(at: number, tick: number): void {
     this.samples.push({ at, offset: tick - at / STEP });
-    this.samples = this.samples.filter((s) => s.at > at - WINDOW);
+    this.samples = this.samples.filter((s) => s.at > at - this.window);
     const sorted = this.samples.map((s) => s.offset).sort((a, b) => a - b);
     this.target = sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * this.share))] + this.margin;
   }

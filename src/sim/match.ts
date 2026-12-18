@@ -1,6 +1,6 @@
 // One match: who plays in which team, with bots in the places nobody took.
 import { CHAMPIONS, type ChampionKey } from '../data/champions';
-import type { ModeDef } from '../data/modes';
+import type { TeamList } from '../data/modes';
 import { Bot } from './bot';
 import type { ArenaMap } from './map';
 import { seededRandom } from './random';
@@ -17,14 +17,14 @@ export class Match {
   readonly world: World;
   /** Unit id of each person, in the order they were given. */
   readonly people: number[];
-  private readonly bots: Bot[] = [];
+  private readonly bots = new Map<number, Bot>();
 
   /** The same seed and the same Intents always give the same match. */
-  constructor(map: ArenaMap, mode: ModeDef, people: readonly Person[], seed: number) {
+  constructor(map: ArenaMap, { teams }: TeamList, people: readonly Person[], private readonly seed: number) {
     const random = seededRandom(seed);
     const keys = Object.keys(CHAMPIONS) as ChampionKey[];
     const waiting = [...people];
-    const slots = mode.teams.flatMap((size, i) => {
+    const slots = teams.flatMap((size, i) => {
       const team = i + 1;
       const taken: ChampionKey[] = [];
       return Array.from({ length: size }, () => {
@@ -38,12 +38,18 @@ export class Match {
         return { team, champion, person };
       });
     });
-    if (waiting.length) throw new Error(`${mode.name} has no place for ${waiting.length} of the players`);
+    if (waiting.length) throw new Error(`No place for ${waiting.length} of the players`);
     this.world = new World(map, slots.map(({ team, champion }) => ({ team, def: CHAMPIONS[champion] })));
     this.people = people.map((p) => slots.findIndex((s) => s.person === p));
     slots.forEach((s, id) => {
-      if (!s.person) this.bots.push(new Bot(id, Math.floor(random() * 2 ** 31)));
+      if (!s.person) this.bots.set(id, new Bot(id, Math.floor(random() * 2 ** 31)));
     });
+  }
+
+  /** Lets a bot play the unit of a person who is away, or gives it back to them. */
+  botPlays(unitId: number, on: boolean): void {
+    if (!on) this.bots.delete(unitId);
+    else if (!this.bots.has(unitId)) this.bots.set(unitId, new Bot(unitId, this.seed + unitId));
   }
 
   /**
@@ -54,7 +60,7 @@ export class Match {
     const all = new Map(intents);
     // All bots look at the same moment, before anyone moves.
     if (!this.world.over) {
-      for (const bot of this.bots) {
+      for (const bot of this.bots.values()) {
         const intent = bot.think(this.world);
         onBot?.(bot.unitId, intent);
         all.set(bot.unitId, intent);

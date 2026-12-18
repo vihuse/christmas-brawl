@@ -80,13 +80,18 @@ export class MatchReport {
     return lines;
   }
 
-  /** Everything, to paste into a message. */
-  text(device: string[]): string {
+  /** The same and what the match cost, without the device. */
+  get allLines(): string[] {
+    if (!this.frames) return [];
     return [
       ...this.lines,
       `JS ${(this.script / Math.max(1, this.frames)).toFixed(1)} ms per frame · up to ${this.draws} draws, ${this.tris.toLocaleString('en')} tris`,
-      ...device,
-    ].join('\n');
+    ];
+  }
+
+  /** Everything, to paste into a message. */
+  text(device: string[]): string {
+    return [...this.allLines, ...device].join('\n');
   }
 
   private get avgFps(): number {

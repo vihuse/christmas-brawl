@@ -10,12 +10,16 @@ const KEEP_ALIVE = 30;
 export const KEEP_ALIVE_TEXT = 'ping';
 /** Seconds to wait for the line to open. A server that hangs would otherwise keep it opening forever. */
 const OPEN_WITHIN = 8;
+/** Seconds to wait for the answer to a keep-alive. Without one the line is dead, even if nobody said so. */
+const ANSWER_WITHIN = 6;
 
 export class SocketConnection implements Connection {
   private readonly socket: WebSocket;
   private readonly unsent: string[] = [];
   private readonly arrived: string[] = [];
   private lastSent = 0;
+  private asked = 0;
+  private polled = 0;
   state: SocketState = 'connecting';
   /** Called once when the line is gone, for whatever reason. */
   onClose: () => void = () => {};
@@ -27,20 +31,12 @@ export class SocketConnection implements Connection {
       for (const text of this.unsent.splice(0)) this.socket.send(text);
     });
     this.socket.addEventListener('message', (e) => {
+      this.asked = 0;
       if (typeof e.data === 'string' && e.data !== 'pong') this.arrived.push(e.data);
     });
-    const closed = () => {
-      if (this.state === 'closed') return;
-      this.state = 'closed';
-      this.onClose();
-    };
-    this.socket.addEventListener('close', closed);
-    this.socket.addEventListener('error', closed);
-    setTimeout(() => {
-      if (this.state !== 'connecting') return;
-      this.socket.close();
-      closed();
-    }, OPEN_WITHIN * 1000);
+    this.socket.addEventListener('close', () => this.lose());
+    this.socket.addEventListener('error', () => this.lose());
+    setTimeout(() => this.state === 'connecting' && this.lose(), OPEN_WITHIN * 1000);
   }
 
   send(text: string): void {
@@ -50,9 +46,28 @@ export class SocketConnection implements Connection {
   }
 
   poll(_now: number, receive: (text: string) => void): void {
+    const now = Date.now();
+    // While the page was hidden an answer may have come that it has not read yet.
+    if (this.asked && now - this.polled > 1000) this.asked = now;
+    this.polled = now;
     // Some mobile networks close a line that stays quiet for minutes.
-    if (this.state === 'open' && Date.now() - this.lastSent > KEEP_ALIVE * 1000) this.send(KEEP_ALIVE_TEXT);
+    if (this.state === 'open' && now - this.lastSent > KEEP_ALIVE * 1000) this.check();
+    if (this.asked && now - this.asked > ANSWER_WITHIN * 1000) this.lose();
     for (const text of this.arrived.splice(0)) receive(text);
+  }
+
+  /** Asks for a sign of life, such as after the page was hidden. No answer ends the line. */
+  check(): void {
+    if (this.state !== 'open') return;
+    this.asked ||= Date.now();
+    this.send(KEEP_ALIVE_TEXT);
+  }
+
+  /** The line is dead: closes it and says so. */
+  lose(): void {
+    if (this.state === 'closed') return;
+    this.close();
+    this.onClose();
   }
 
   close(): void {

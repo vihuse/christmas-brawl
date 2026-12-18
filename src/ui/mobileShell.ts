@@ -112,7 +112,11 @@ async function toggleFullscreen(): Promise<void> {
 
 /** CSS touch-action covers most browsers; iOS Safari also needs these to stop zoom and scroll. */
 function preventGestures(): void {
-  const stop = (e: Event) => e.preventDefault();
+  const stop = (e: Event) => {
+    // Long lists, such as the last matches, do scroll.
+    if (e.type === 'touchmove' && (e.target as Element | null)?.closest?.('.scroll')) return;
+    e.preventDefault();
+  };
   for (const type of ['gesturestart', 'touchmove', 'dblclick']) {
     document.addEventListener(type, stop, { passive: false });
   }
