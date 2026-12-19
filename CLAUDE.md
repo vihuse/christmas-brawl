@@ -24,6 +24,7 @@
   mates at the edge. **Now: the user tests all of it on iPhone, iPad and several devices**, from https://main--capable-cocada.netlify.app/.
 - **M8.1 built**, and changed after the user's first test: boxes, meteors, bots with plans. See [docs/m8-plan.md](docs/m8-plan.md). **The user
   tests it and tunes `src/data/arena.ts` by playing**: never tune it from bot matches. Meteors are an experiment that may go.
+- **M9 is planned, not built:** [docs/m9-plan.md](docs/m9-plan.md), with a lineup. Wait for the user's OK and decisions.
 - **Next:** M8.2 to
   M10 in [docs/roadmap.md](docs/roadmap.md). Target: about 2 minutes per match with real players, tuned by the user from real
   matches. Bot matches only find crashes and endless matches.

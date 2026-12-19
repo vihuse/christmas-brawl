@@ -7,7 +7,7 @@ get in its way. The current milestones are in `CLAUDE.md`.
 **Target: about 2 minutes per match with real players.** A shrinking zone may take the place of the meteors, if they do not work out.
 - **M8.1: boxes and meteors, bots with plans.** Built, the user tests it. See [m8-plan.md](m8-plan.md).
 - **M8.2: rare effects that hit everyone**: all tiny, all giant, lightning.
-- **M9: new champions**, in two batches, see below.
+- **M9: new champions**, in two batches, see below. The plan for the first is [m9-plan.md](m9-plan.md), waiting for an OK.
 - **After the first champions: a lane mode**, see below.
 - **M10: boss and a bigger map**, the big one of the two sizes below. Then the **map editor** in the menu, which writes the ASCII format (the lobby already has a
   place for the choice of map), and the **online players list**: the name from the home screen, busy if in a match, and
