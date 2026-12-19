@@ -27,7 +27,7 @@ export interface Drop extends Vec2 {
 export interface Area extends Vec2 {
   id: number;
   /** Only for the looks. */
-  kind: 'blast';
+  kind: 'blast' | 'meteor';
   radius: number;
   /** Seconds until it happens. */
   left: number;

@@ -9,6 +9,7 @@ import { Arena, type Area, type ArenaEvent } from './arena';
 import type { Box, Vec2 } from './collision';
 import { meleeHits } from './combat';
 import { Crates } from './crates';
+import { Meteors } from './meteors';
 import { bushAt, type ArenaMap } from './map';
 import type { PathFinder } from './path';
 import { Projectiles, type OnHit, type Projectile } from './projectiles';
@@ -87,6 +88,7 @@ export class World implements SkillApi {
   private time = 0;
   private readonly shots = new Projectiles();
   private readonly crates: Crates | null = null;
+  private readonly meteors: Meteors | null = null;
   private nextArea = 1;
   private events: SimEvent[] = [];
 
@@ -94,7 +96,7 @@ export class World implements SkillApi {
    * Unit ids follow the order of the slots, from 0.
    * @param seed for what happens by chance. It does not change the rest of the match
    */
-  constructor(map: ArenaMap, slots: readonly Slot[], { boxes }: Extras = {}, seed = 1) {
+  constructor(map: ArenaMap, slots: readonly Slot[], { boxes, meteors }: Extras = {}, seed = 1) {
     this.arena = new Arena(map);
     this.map = this.arena.map;
     this.solids = this.arena.solids;
@@ -111,6 +113,7 @@ export class World implements SkillApi {
     });
     this.all = [...this.units];
     if (boxes) this.crates = new Crates(this, seededRandom(seed + 1));
+    if (meteors) this.meteors = new Meteors(this, seededRandom(seed + 2));
   }
 
   get bushesHide(): boolean {
@@ -155,6 +158,7 @@ export class World implements SkillApi {
     }
     this.shots.step(dt, this.solids, this.units, this.impacts);
     this.crates?.step(dt);
+    this.meteors?.step(dt);
     this.stepAreas(dt);
     this.rankTeams();
     this.bringBack(dt);

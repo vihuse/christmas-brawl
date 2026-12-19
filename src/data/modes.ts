@@ -19,7 +19,7 @@ export interface Setup {
 }
 
 /** What happens on the map besides the fights. The host switches each one on or off in the lobby. */
-export const EXTRAS = { boxes: 'Boxes' } as const;
+export const EXTRAS = { boxes: 'Boxes', meteors: 'Meteors' } as const;
 export type ExtraKey = keyof typeof EXTRAS;
 /** Those that are on. Missing is off. */
 export type Extras = { readonly [K in ExtraKey]?: boolean };

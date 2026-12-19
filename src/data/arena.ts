@@ -45,3 +45,18 @@ export const BOXES = {
     breaksCover: false,
   },
 };
+
+/** One falls now and then at a random place. Never two at once. */
+export const METEORS = {
+  /** When the first one appears, after the start. */
+  first: 30,
+  /** Time from one to the next: somewhere between these two. */
+  between: [20, 35] as [least: number, most: number],
+  /** How long the circle on the floor shows before it hits. */
+  warning: 1.5,
+  /** Size of the circle. */
+  radius: 2,
+  damage: 60,
+  /** Whether it breaks the rocks and bushes whose middle is in the circle. Boxes always break. */
+  breaksCover: true,
+};

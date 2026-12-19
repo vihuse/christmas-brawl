@@ -13,6 +13,7 @@ import { AreaMarks } from './areaMarks';
 import { TopDownCamera, type ScreenPoint } from './camera';
 import { CAMERA, HIT_STOP, IMPACT_RANGE } from './config';
 import { CrateViews } from './crateViews';
+import { MeteorView } from './meteor';
 import { ProjectileViews, weaponHeight } from './projectileViews';
 import { SpawnMarks } from './spawnMarks';
 import { teamColor } from './teamColors';
@@ -57,6 +58,7 @@ export class MatchView {
   private readonly vfx: Vfx;
   private readonly marks: SpawnMarks;
   private readonly areas = new AreaMarks();
+  private readonly meteor = new MeteorView();
   private readonly crates: CrateViews;
   private readonly projectiles: ProjectileViews;
   private readonly indicator = new AimIndicator();
@@ -92,7 +94,7 @@ export class MatchView {
     this.marks = new SpawnMarks(this.vfx);
     this.projectiles = new ProjectileViews(lib, this.vfx);
     this.view = new TopDownCamera(map.halfWidth, map.halfDepth);
-    scene.add(this.arena.group, this.projectiles.group, this.marks.group, this.areas.group, this.crates.group, this.indicator.group, this.vfx.group);
+    scene.add(this.arena.group, this.projectiles.group, this.marks.group, this.areas.group, this.crates.group, this.meteor.mesh, this.indicator.group, this.vfx.group);
     this.show(world, me);
   }
 
@@ -168,6 +170,8 @@ export class MatchView {
     const { arena } = world;
     this.crates.update(arena.crates, dt);
     this.areas.update(arena.areas);
+    const falling = this.meteor.update(arena.areas);
+    if (falling) vfx.burn(falling);
     for (const c of arena.crates) if (c.lit) vfx.ember(c);
     for (const drop of arena.drops) vfx.drop(drop, drop.kind);
     for (const mate of this.mates) {

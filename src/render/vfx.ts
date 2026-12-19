@@ -205,6 +205,11 @@ export class Vfx {
     this.glow.add({ x: at.x, y: 0.8, z: at.z, size: 4, color, life: 0.25 });
   }
 
+  /** The tail of something that falls, a little each frame. */
+  burn({ x, y, z }: { x: number; y: number; z: number }): void {
+    this.glow.add({ x, y: y + 0.5, z, vy: 3, size: 3, color: Math.random() < 0.5 ? FIRE : STAR, life: 0.3 });
+  }
+
   /** A box about to explode, for one frame. */
   ember(at: Vec2): void {
     this.glow.add({ x: at.x, y: 1.2, z: at.z, size: 3.4 + Math.sin(this.time * 45), color: FIRE });
