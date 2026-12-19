@@ -24,7 +24,7 @@ balances by playing: never tune values from bot matches. Changed after the first
 
 ## After the first test (2026-12-19)
 - Boxes show how broken they are, and have no switch any more. Barrels explode after 0.25 s.
-- Meteors: the first at 60 s, then one every 8 to 12 s.
+- Meteors: the first at 60 s, then one every 8 to 12 s. From 2 to 4 minutes that goes down to 3 to 4 s, and the damage up from 60 to 120.
 - Bushes always hide, for the whole match.
 - The respawn circle shows 1 s before. Speed and damage buffs show as icons beside the HP bar that empty.
 

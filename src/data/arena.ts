@@ -45,13 +45,15 @@ export const BOXES = {
 export const METEORS = {
   /** When the first one appears, after the start. */
   first: 60,
-  /** From one circle to the next: somewhere between these two. */
-  between: [8, 12] as [least: number, most: number],
+  /** They get worse from `from` to `to`, in seconds after the start. Before it they are as in `start`, after it as in `end`. */
+  grow: { from: 120, to: 240 },
+  /** From one circle to the next: somewhere between these two. Longer than `warning`, because there is never more than one. */
+  between: { start: [8, 12], end: [3, 4] },
+  damage: { start: 60, end: 120 },
   /** How long the circle on the floor shows before it hits. */
   warning: 1.5,
   /** Size of the circle. */
   radius: 2,
-  damage: 60,
   /** Whether it breaks the rocks and bushes whose middle is in the circle. Boxes always break. */
   breaksCover: true,
 };
