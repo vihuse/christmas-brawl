@@ -170,7 +170,7 @@ either: [docs/roadmap.md](docs/roadmap.md).
 - On touch the player stays at or above the centre of the screen and away from the side edges
   (`CAMERA.touch`), because thumbs cover the lower corners.
 - After a death the camera stays 0.8 s at the body, then moves to a living mate in 0.3 s (`changeTime`), and back as fast.
-- Team mates off the screen show as faces at its edge (`src/ui/mateFaces.ts`). The dead show with their countdown below the fps line, always there. New things on the
+- Team mates off the screen show as faces at its edge (`src/ui/mateFaces.ts`). The dead show with their countdown below the settings button, always there. New things on the
   screen during a match belong in its `BLOCKS`, so that faces keep clear of them.
 - All camera, shake and quality values are in `src/render/config.ts`.
 - While aiming, the camera shifts so the whole range plus one tile is on screen (0.25 s in and
@@ -179,8 +179,9 @@ either: [docs/roadmap.md](docs/roadmap.md).
 - Quality is low or high (`QUALITY` in `config.ts`): pixel ratio, shadow map size and outlines,
   which can all change without new shaders. Auto is high; a phone goes to low after 3 s of
   play below 50 fps, until the page reloads (`src/render/quality.ts`).
-- `src/ui/perf.ts` is the fps line of every build: top left in a match, top right
-  elsewhere. A tap opens all numbers, the quality button and "Copy stats". They close in menus
+- `src/ui/settings.ts` is the one button in the corner, on every device: top left in a match, top right in the menus. Its menu has Continue,
+  Restart (only against bots), Fullscreen, Debug numbers and Quit. Against bots the match waits while it is open, online it goes on.
+- `src/ui/perf.ts` is the fps line of every build, beside that button. Hidden unless debug numbers are on; it measures anyway. A tap opens all numbers, the quality button and "Copy stats". They close in menus
   and at the start of each match. Keep it clear of the sticks.
 - The result screen shows the numbers of the whole match (`src/ui/matchReport.ts`) with one Copy
   button: what playtesters send. The last 10 are kept on the device (`src/ui/lastMatches.ts`),

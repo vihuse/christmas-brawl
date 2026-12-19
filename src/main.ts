@@ -24,6 +24,7 @@ import { OUTLINE_LAYER } from './render/toon';
 import { parseMap } from './sim/map';
 import { MobileShell } from './ui/mobileShell';
 import { PerfOverlay } from './ui/perf';
+import { Settings } from './ui/settings';
 import { keepUpdated } from './ui/updater';
 import { storage } from './ui/storage';
 
@@ -113,14 +114,23 @@ async function start() {
     if (/^[A-Z]{4}$/.test(room)) playing.join(room);
     else if (mode || champion) playing.quick(mode ? PRESETS[mode] : undefined, champion);
     else playing.menu();
-    shell = new MobileShell(overlay, () => playing.back(), () => playing.rematch());
+    shell = new MobileShell(overlay);
     view = playing;
   }
   camera = view.camera;
   const perf = new PerfOverlay(overlay, renderer, quality);
   perf.extra = () => game?.netStats ?? [];
   perf.measured = (window) => game?.measured(window);
-  if (game) {
+  let settings: Settings | undefined;
+  if (game && shell) {
+    const [playing, phone] = [game, shell];
+    settings = new Settings(overlay, {
+      quit: () => playing.back(),
+      restart: () => playing.rematch(),
+      fullscreen: () => phone.toggleFullscreen(),
+      debug: (on) => (perf.shown = on),
+    });
+    game.onPhase = () => settings!.close();
     game.onBegin = () => perf.collapse();
     game.device = () => perf.device();
   }
@@ -150,7 +160,7 @@ async function start() {
       return perf.pause();
     }
     perf.begin();
-    view.update(dt);
+    view.update(settings?.open && game?.canPause ? 0 : dt);
     perf.beginRender();
     const models = game?.menuModels;
     if (models) stage!.render(models, dt);

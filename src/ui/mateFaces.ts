@@ -8,13 +8,13 @@ import { edgeSpot, type Rect } from './edgeSpot';
 import './mateFaces.css';
 
 /** What the faces keep clear of. */
-const BLOCKS = '.touch-controls .stick, .skill-icon, .mobile-shell .corner button, .perf .line, .status, .respawn-count';
+const BLOCKS = '.touch-controls .stick, .skill-icon, .settings .gear, .perf .line, .status, .respawn-count';
 /** Seconds between two looks at where those are: asking the page every frame is slow. */
 const LOOK_EVERY = 0.4;
 /** The point of a unit that has to be on the screen, above the ground. */
 const HEIGHT = 1;
-/** Where the dead are, in pixels: at the left edge, below the fps line, one under the other. */
-const DEAD = { left: 8, top: 34, gap: 6 };
+/** Where the dead are, in pixels: at the left edge, below the settings button, one under the other. */
+const DEAD = { left: 8, top: 62, gap: 6 };
 
 interface Face {
   el: HTMLElement;

@@ -1,12 +1,11 @@
 /*
- * Top left, above the move stick. Menus have their Back button there, so in them and on
- * the result it moves to the top right, beside the fullscreen button. The big numbers
+ * Only there if debug numbers are on. Beside the settings button: top left in a match, top right in the menus. The big numbers
  * would cover the cards, so they close in the menus and come back with the match.
  */
 .perf {
   position: absolute;
   z-index: 2;
-  left: calc(6px + env(safe-area-inset-left));
+  left: calc(62px + env(safe-area-inset-left));
   top: calc(4px + env(safe-area-inset-top));
   display: flex;
   flex-direction: column;
@@ -15,9 +14,10 @@
   color: #fff;
   font: 11px/1.25 ui-monospace, Consolas, monospace;
 }
-body:not(.playing) .perf {
+.perf[hidden] { display: none; }
+:is(body.in-menu, body.in-room) .perf {
   left: auto;
-  right: calc(80px + env(safe-area-inset-right));
+  right: calc(62px + env(safe-area-inset-right));
   align-items: flex-end;
 }
 body.in-menu .perf .panel { display: none; }

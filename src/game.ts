@@ -163,6 +163,8 @@ export class Game {
   private playedFor = 0;
   /** Called as a match begins. */
   onBegin = () => {};
+  /** Another screen comes, or a match starts. */
+  onPhase = () => {};
   /** Copies the match report with these lines about the device. */
   device: () => string[] = () => [];
   /** The line of this match or room: the page's own server (?net=local), a room, or none. */
@@ -252,6 +254,11 @@ export class Game {
   /** Numbers about the connection, for the perf panel. */
   get netStats(): [name: string, value: string][] {
     return (this.play.online || this.phase === 'lobby') && this.online ? this.online.stats : [];
+  }
+
+  /** Whether the match can wait while the settings are open. Online it goes on. */
+  get canPause(): boolean {
+    return this.phase === 'playing' && !this.play.online;
   }
 
   /** Every half second of frames, from the perf line. */
@@ -768,6 +775,7 @@ export class Game {
     document.body.classList.toggle('in-menu', phase === 'menu' && !this.room);
     document.body.classList.toggle('in-room', phase === 'lobby');
     document.body.classList.toggle('with-friends', !this.alone);
+    this.onPhase();
   }
 
   private newPlay(): Play {

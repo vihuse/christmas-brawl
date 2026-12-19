@@ -1,9 +1,8 @@
 import './mobileShell.css';
 
 /**
- * Phone extras around the game: buttons in the corner, a prompt to turn the phone
- * and one to go fullscreen, because browser bars take a third of the screen. All of it is hidden unless the body has the 'touch' class. Leave and
- * restart also need 'playing'.
+ * Phone extras around the game: a prompt to turn the phone and one to go fullscreen, because browser bars take a third
+ * of the screen. All of it is hidden unless the body has the 'touch' class.
  */
 export class MobileShell {
   private readonly portrait = matchMedia('(orientation: portrait)');
@@ -14,15 +13,10 @@ export class MobileShell {
   private answered = false;
   private leaving = false;
 
-  constructor(overlay: HTMLElement, onLeave: () => void, onRestart: () => void) {
+  constructor(overlay: HTMLElement) {
     const el = document.createElement('div');
     el.className = 'mobile-shell';
     el.innerHTML = `
-      <div class="corner">
-        <button class="leave" aria-label="Back to the menu">✕</button>
-        <button class="restart" aria-label="Restart">↻</button>
-        <button class="fullscreen" aria-label="Fullscreen">⛶</button>
-      </div>
       <div class="rotate">
         <div class="phone"></div>
         <p>Turn your phone sideways to play</p>
@@ -35,19 +29,12 @@ export class MobileShell {
       </div>`;
     overlay.append(el);
     this.prompt = el.querySelector('.go-full')!;
-    el.querySelector('.leave')!.addEventListener('click', onLeave);
-    el.querySelector('.restart')!.addEventListener('click', onRestart);
 
     // iPhones may not allow fullscreen for web pages; there, "Add to Home Screen" does the same.
     const supported = document.fullscreenEnabled;
-    for (const button of el.querySelectorAll<HTMLElement>('.fullscreen')) {
-      button.addEventListener('click', () => {
-        // Leaving it with the button is a choice, so do not ask again.
-        this.leaving = document.fullscreenElement !== null;
-        void toggleFullscreen();
-      });
-      if (!supported) button.remove();
-    }
+    const full = el.querySelector<HTMLElement>('.fullscreen')!;
+    full.addEventListener('click', () => this.toggleFullscreen());
+    if (!supported) full.remove();
     const yes = this.prompt.querySelector<HTMLElement>('.yes')!;
     const no = this.prompt.querySelector<HTMLElement>('.no')!;
     yes.addEventListener('click', () => {
@@ -76,6 +63,12 @@ export class MobileShell {
   /** A prompt covers the game, so the match should wait. */
   get blocking(): boolean {
     return !this.prompt.hidden || (this.portrait.matches && document.body.classList.contains('touch'));
+  }
+
+  /** For a button. Leaving fullscreen with it is a choice, so it does not ask again. */
+  toggleFullscreen(): void {
+    this.leaving = document.fullscreenElement !== null;
+    void toggleFullscreen();
   }
 
   private answer(): void {

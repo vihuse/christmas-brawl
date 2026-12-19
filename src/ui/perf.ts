@@ -13,7 +13,7 @@ const HISTORY = 10;
 const PAUSE = 500;
 
 /**
- * Frame rate in the corner, in every build. A tap opens the full numbers, the
+ * Frame rate in the corner, in every build, once the player turns it on in the settings. It always measures. A tap opens the full numbers, the
  * quality setting and a button that copies everything, to send from a phone. The result
  * screen shows the numbers of the whole match (`matchReport.ts`).
  */
@@ -135,6 +135,11 @@ export class PerfOverlay {
   private restart(): void {
     this.frames = this.time = this.slowest = this.script = 0;
     this.history.length = 0;
+  }
+
+  set shown(on: boolean) {
+    this.el.hidden = !on;
+    if (!on) this.setOpen(false);
   }
 
   /** Only the fps line, so that the numbers do not cover the match. A tap opens them again. */
