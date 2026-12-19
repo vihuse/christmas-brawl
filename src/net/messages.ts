@@ -12,7 +12,7 @@ import type { SimEvent } from '../sim/world';
 import type { LobbyPlan } from './lobby';
 
 /** Goes up when an old page could not play with a new server. The page then has to reload. */
-export const PROTOCOL = 7;
+export const PROTOCOL = 8;
 
 /** The server sends a snapshot after every this many sim steps: 15 per second. */
 export const SNAPSHOT_EVERY = 2;

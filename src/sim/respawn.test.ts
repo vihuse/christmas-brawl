@@ -64,7 +64,7 @@ describe('respawn', () => {
       for (let i = 0; i < Math.round(seconds / STEP); i++) events.push(...world.step(new Map()));
     };
     world.damage(a, 1e9);
-    run(RESPAWN.delay - 1);
+    run(RESPAWN.delay - RESPAWN.telegraph / 2);
     world.damage(b, 1e9);
     run(1.1);
     const mark = events.find((e) => e.type === 'respawnSoon');
@@ -76,9 +76,9 @@ describe('respawn', () => {
     const { world, run, kill, all } = pairs();
     const [me, mate] = all;
     kill(me);
-    const mark = run(RESPAWN.delay - 1).find((e) => e.type === 'respawnSoon')!;
+    const mark = run(RESPAWN.delay - RESPAWN.telegraph / 2).find((e) => e.type === 'respawnSoon')!;
     kill(mate);
-    run(0.8);
+    run(0.3);
     expect([me.alive, mate.alive]).toEqual([false, false]);
     expect([world.resultFor(1), world.resultFor(2)]).toEqual(['playing', 'playing']);
     run(0.3);
@@ -92,7 +92,7 @@ describe('respawn', () => {
   it('puts the team out if the one who came back falls before the mate is marked', () => {
     const { world, run, kill, all } = pairs();
     kill(all[0]);
-    run(RESPAWN.delay - 1);
+    run(RESPAWN.delay - RESPAWN.telegraph / 2);
     kill(all[1]);
     run(2);
     all[0].status.clear();
@@ -106,10 +106,10 @@ describe('respawn', () => {
     const { world, run, kill, all } = pairs();
     kill(all[0]);
     kill(all[2]);
-    run(RESPAWN.delay - 1);
+    run(RESPAWN.delay - RESPAWN.telegraph / 2);
     kill(all[1]);
     kill(all[3]);
-    run(0.5);
+    run(0.3);
     expect(world.over).toBe(false);
     run(1);
     expect([all[0].alive, all[2].alive]).toEqual([true, true]);

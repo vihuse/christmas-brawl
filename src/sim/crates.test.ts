@@ -3,6 +3,7 @@ import { BOXES } from '../data/arena';
 import { CHAMPIONS, type ChampionKey } from '../data/champions';
 import { arena01 } from '../data/maps/arena01';
 import { Arena, type Crate } from './arena';
+import { crateState } from './crates';
 import { parseMap } from './map';
 import { Match } from './match';
 import { boxInReach } from './targeting';
@@ -79,13 +80,21 @@ describe('boxes', () => {
     Object.assign(enemy, { z: crate.z - 2 });
     world.change({ type: 'crateHit', crate: crate.id, hp: 1, at: crate });
     Object.assign(me, { z: crate.z + 2 });
-    const before = run(0.4, { aim: UP, attack: true });
+    const before = run(0.3, { aim: UP, attack: true });
     expect(only(before, 'mark')).toHaveLength(1);
     expect(arena.crates[0].lit).toBe(true);
     const after = run(BOXES.explosion.warning);
     expect(only(after, 'landed')).toHaveLength(1);
     expect(only(after, 'hit').map((e) => e.unit).sort()).toEqual([me.id, enemy.id]);
     expect([arena.crates, arena.areas, arena.drops]).toEqual([[], [], []]);
+  });
+  it('look about to break only when one more hit from any champion breaks them', () => {
+    const { crate } = field('archer', false);
+    const weakest = Math.min(...Object.values(CHAMPIONS).map((c) => c.basic.damage));
+    expect(crateState(crate)).toBe('whole');
+    expect(crateState({ ...crate, hp: weakest + 1 })).toBe('cracked');
+    expect(crateState({ ...crate, hp: weakest })).toBe('breaking');
+    expect(crateState({ ...crate, lit: true })).toBe('breaking');
   });
   it('set each other off', () => {
     const { world, arena, run } = field('archer', true);
@@ -98,7 +107,7 @@ describe('boxes', () => {
 
   it('stand mirrored at the start, and come back one by one, never near a unit', () => {
     for (let seed = 1; seed <= 20; seed++) {
-      const { world } = new Match(map, { teams: [1, 1], boxes: true }, [], seed);
+      const { world } = new Match(map, { teams: [1, 1] }, [], seed);
       const { crates } = world.arena;
       expect(crates).toHaveLength(BOXES.count);
       const mirrored = (c: Crate) => crates.some((o) => Math.abs(o.x + c.x) < 0.1 && Math.abs(o.z + c.z) < 0.1);
@@ -114,10 +123,10 @@ describe('boxes', () => {
     }
   });
   it('are not there when they are switched off', () => {
-    expect(new Match(map, { teams: [1, 1] }, [], 1).world.arena.crates).toHaveLength(0);
+    expect(new Match(map, { teams: [1, 1], boxes: false }, [], 1).world.arena.crates).toHaveLength(0);
   });
   it('can be rebuilt from what is saved', () => {
-    const { world } = new Match(map, { teams: [1, 1], boxes: true }, [], 3);
+    const { world } = new Match(map, { teams: [1, 1] }, [], 3);
     world.breakCover(world.map.rocks[0], 2);
     world.change({ type: 'drop', drop: { id: 50, kind: 'heal', x: 0, z: 0 } });
     world.mark({ kind: 'blast', x: 1, z: 1, radius: 2, left: 1, damage: 5, breaksCover: true });

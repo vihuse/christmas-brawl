@@ -20,7 +20,7 @@ export interface LobbyView extends Omit<RoomMessage, 't' | 'startsIn'> {
 /** What the lobby can ask for. */
 export interface LobbyActions {
   size(teamSize: TeamSize): void;
-  /** Switches boxes or meteors on or off. */
+  /** Switches meteors on or off. */
   extra(key: ExtraKey, on: boolean): void;
   /** One bot more or fewer, or a whole team in teams of 2 or 3. The team after the last one is a new one. */
   bot(team: Team, add: boolean): void;

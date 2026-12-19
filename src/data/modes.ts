@@ -18,8 +18,8 @@ export interface Setup {
   teamSize: TeamSize;
 }
 
-/** What happens on the map besides the fights. The host switches each one on or off in the lobby. */
-export const EXTRAS = { boxes: 'Boxes', meteors: 'Meteors' } as const;
+/** What happens on the map besides the fights and the boxes. The host switches each one on or off in the lobby. */
+export const EXTRAS = { meteors: 'Meteors' } as const;
 export type ExtraKey = keyof typeof EXTRAS;
 /** Those that are on. Missing is off. */
 export type Extras = { readonly [K in ExtraKey]?: boolean };

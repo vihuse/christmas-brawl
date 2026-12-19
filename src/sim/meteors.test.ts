@@ -8,8 +8,8 @@ import { STEP, type SimEvent } from './world';
 const map = parseMap(arena01);
 
 /** A match in which nobody does anything, so that it does not end by itself. */
-function watch(seed: number, seconds: number, extras = { meteors: true }) {
-  const { world } = new Match(map, { teams: [1, 1], ...extras }, [], seed);
+function watch(seed: number, seconds: number, meteors = true) {
+  const { world } = new Match(map, { teams: [1, 1], boxes: false, meteors }, [], seed);
   const events: [time: number, e: SimEvent][] = [];
   for (let t = STEP; t < seconds; t += STEP) for (const e of world.step(new Map())) events.push([t, e]);
   const all = <T extends SimEvent['type']>(type: T) => events.filter(([, e]) => e.type === type) as [number, Extract<SimEvent, { type: T }>][];
@@ -26,7 +26,8 @@ describe('meteors', () => {
       marks.forEach(([time], i) => {
         if (landed[i]) expect(landed[i][0] - time).toBeCloseTo(METEORS.warning, 0);
         if (!i) return;
-        const gap = time - landed[i - 1][0];
+        const gap = time - marks[i - 1][0];
+        expect(time).toBeGreaterThan(landed[i - 1][0]);
         expect(gap).toBeGreaterThanOrEqual(METEORS.between[0] - 0.1);
         expect(gap).toBeLessThanOrEqual(METEORS.between[1] + 0.1);
       });
@@ -41,7 +42,7 @@ describe('meteors', () => {
     }
   });
   it('hurt whoever stands in the circle and break boxes there', () => {
-    const { world } = new Match(map, { teams: [1, 1], boxes: true }, [], 1);
+    const { world } = new Match(map, { teams: [1, 1] }, [], 1);
     const [crate] = world.arena.crates;
     const [unit] = world.units;
     unit.status.clear();
@@ -52,8 +53,8 @@ describe('meteors', () => {
     expect(world.arena.crates.every((c) => c.id !== crate.id || c.lit)).toBe(true);
   });
   it('do not fall when they are switched off, and do not change where boxes stand', () => {
-    expect(watch(1, 90, { meteors: false }).all('mark')).toEqual([]);
-    const crates = (meteors: boolean) => new Match(map, { teams: [1, 1], boxes: true, meteors }, [], 4).world.arena.crates;
+    expect(watch(1, 90, false).all('mark')).toEqual([]);
+    const crates = (meteors: boolean) => new Match(map, { teams: [1, 1], meteors }, [], 4).world.arena.crates;
     expect(crates(true)).toEqual(crates(false));
   });
 });

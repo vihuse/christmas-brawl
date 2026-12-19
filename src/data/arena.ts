@@ -4,11 +4,6 @@
  * Shares go from 0 to 1. Rooms with friends use the values of the server: they need `npm run deploy:server`.
  */
 
-export const BUSHES = {
-  /** Bushes stop hiding anyone this long after the start, so that nobody can drag a match out. null: they always hide. */
-  hideFor: 90 as number | null,
-};
-
 /** What a box can leave behind. Whoever walks over it first gets it at once. */
 export type DropKind = 'heal' | 'speed' | 'damage';
 
@@ -38,7 +33,7 @@ export const BOXES = {
   /** Hurts everyone near, also who shot it, and sets off every box it touches. */
   explosion: {
     /** Between the last hit on it and the explosion. The circle on the floor shows it. */
-    warning: 0.5,
+    warning: 0.25,
     radius: 3,
     damage: 60,
     /** Whether it also breaks rocks and bushes. */
@@ -49,9 +44,9 @@ export const BOXES = {
 /** One falls now and then at a random place. Never two at once. */
 export const METEORS = {
   /** When the first one appears, after the start. */
-  first: 30,
-  /** Time from one to the next: somewhere between these two. */
-  between: [20, 35] as [least: number, most: number],
+  first: 60,
+  /** From one circle to the next: somewhere between these two. */
+  between: [8, 12] as [least: number, most: number],
   /** How long the circle on the floor shows before it hits. */
   warning: 1.5,
   /** Size of the circle. */

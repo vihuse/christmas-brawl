@@ -1,6 +1,5 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { CHAMPIONS } from '../data/champions';
-import { BUSHES } from '../data/arena';
 import { RESPAWN } from '../data/rules';
 import type { Arena } from '../sim/arena';
 import { parseMap } from '../sim/map';
@@ -139,7 +138,7 @@ describe('online match', () => {
 
   it('has the same boxes, drops and circles on the page as on the server', () => {
     for (const seed of [1, 2, 3]) {
-      const rig = playOnline({ plan: { ...FFA, boxes: true }, seed, lag: { lag: 100, jitter: 40 } }, busy);
+      const rig = playOnline({ plan: FFA, seed, lag: { lag: 100, jitter: 40 } }, busy);
       const state = ({ crates, drops, areas }: Arena) => JSON.stringify([crates, drops, areas.map((a) => a.id)]);
       for (let i = 0; i < 10; i++) {
         rig.run(2);
@@ -306,7 +305,7 @@ describe('respawn online', () => {
         world.damage(world.all[id], 1e9);
       };
       kill(first);
-      rig.run(RESPAWN.delay - 1);
+      rig.run(RESPAWN.delay - RESPAWN.telegraph / 2);
       kill(last);
       rig.run(2);
       expect(rig.match.world.resultFor(team)).toBe('playing');
@@ -338,11 +337,11 @@ describe('messages from a client', () => {
     const input = (i: unknown) => JSON.stringify({ t: 'input', match: 1, i: [i] });
     for (const text of [
       'nonsense',
-      '{"t":"plan","plan":{"places":2,"teamSize":1,"bots":[[],[]],"boxes":"yes"}}',
+      '{"t":"plan","plan":{"places":2,"teamSize":1,"bots":[[],[]],"meteors":"yes"}}',
       '{"t":"plan","plan":{"places":5,"teamSize":2,"bots":[]}}',
       '{"t":"plan","plan":{"places":4,"teamSize":1,"bots":[0,99]}}',
-      '{"t":"hello","v":7,"key":"short","name":"Ana","champion":"tank"}',
-      '{"t":"hello","v":7,"key":"0123456789abcdef","name":"<b>loud</b>","champion":"tank"}',
+      '{"t":"hello","v":8,"key":"short","name":"Ana","champion":"tank"}',
+      '{"t":"hello","v":8,"key":"0123456789abcdef","name":"<b>loud</b>","champion":"tank"}',
       '{"t":"pick","champion":"__proto__"}',
       '{"t":"botPick","team":2,"nth":-1,"champion":"tank"}',
       '{"t":"botPick","team":2,"nth":0,"champion":"elf"}',
@@ -427,23 +426,9 @@ describe('bushes', () => {
       for (let t = 0; t < seconds; t += STEP) world.step(new Map());
       return canSee(me.team, enemy, world.units);
     };
-    return { world, run };
+    return run;
   };
-  const { hideFor } = BUSHES;
-  afterEach(() => {
-    BUSHES.hideFor = hideFor;
-  });
-
-  it('stop hiding anyone after the time in the data', () => {
-    BUSHES.hideFor = 20;
-    const { world, run } = hidingPair();
-    expect(run(0.1)).toBe(false);
-    expect(run(18.9)).toBe(false);
-    expect(run(1.2)).toBe(true);
-    expect(world.bushesHide).toBe(false);
-  });
-  it('hide for the whole match without that time', () => {
-    BUSHES.hideFor = null;
-    expect(hidingPair().run(200)).toBe(false);
+  it('hide for the whole match', () => {
+    expect(hidingPair()(200)).toBe(false);
   });
 });

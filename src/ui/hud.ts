@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import type { ShownUnit } from '../render/matchView';
+import { BOXES } from '../data/arena';
+import type { StatusKind } from '../data/types';
 import type { Unit } from '../sim/unit';
 import './hud.css';
 
@@ -7,6 +9,14 @@ import './hud.css';
 const BAR_HEIGHT = 3;
 /** The player's bar stays at least this far below the screen's top, px. */
 const MIN_TOP = 26;
+
+/** The statuses that show as an icon, how long each one lasts when it is new, and its picture. */
+const BUFFS: readonly { kind: StatusKind; time: number; css: string; path: string }[] = [
+  { kind: 'haste', time: BOXES.speed.time, css: 'speed', path: 'M11.5 1 4 11h4.2L6.5 19 16 8h-4.6z' },
+  { kind: 'strength', time: BOXES.damage.time, css: 'damage', path: 'M10 0l2 3v8h3v2.4h-3.4V19H8.4v-5.6H5V11h3V3z' },
+];
+/** An icon empties in this many steps, so that the page is not touched every frame. */
+const STEPS = 30;
 
 interface Bar {
   el: HTMLElement;
@@ -17,6 +27,8 @@ interface Bar {
   y: number;
   health: number;
   charge: number;
+  /** One for each of BUFFS: the icon, the part of it that empties, and how full it is in steps. */
+  buffs: { el: HTMLElement; fill: HTMLElement; left: number }[];
 }
 
 /** HP bar in the team colour over every unit in sight, plus ammo pips for the player. */
@@ -44,6 +56,7 @@ export class Hud {
         bar.hp.style.transform = `scaleX(${unit.hp / unit.def.hp})`;
       }
       this.showAmmo(bar, unit);
+      this.showBuffs(bar, unit);
     }
     if (this.bars.size > shown.length) this.removeHidden(shown);
   }
@@ -57,6 +70,18 @@ export class Hud {
       pip.style.transform = `scaleX(${fill})`;
       pip.style.opacity = fill === 1 ? '1' : '0.45';
     });
+  }
+
+  private showBuffs(bar: Bar, { status, alive }: Unit): void {
+    for (let i = 0; i < BUFFS.length; i++) {
+      const { kind, time } = BUFFS[i];
+      const buff = bar.buffs[i];
+      const left = alive ? Math.ceil(Math.min(1, status.left(kind) / time) * STEPS) : 0;
+      if (left === buff.left) continue;
+      buff.left = left;
+      buff.el.hidden = left === 0;
+      buff.fill.style.clipPath = `inset(${(100 * (1 - left / STEPS)).toFixed(1)}% 0 0 0)`;
+    }
   }
 
   private removeHidden(shown: readonly ShownUnit[]): void {
@@ -74,7 +99,11 @@ export class Hud {
     el.style.setProperty('--team', `#${new THREE.Color(color).getHexString()}`);
     el.innerHTML =
       '<div class="hp"><div></div></div>' +
-      (pips ? `<div class="ammo">${'<div><div></div></div>'.repeat(pips)}</div>` : '');
+      (pips ? `<div class="ammo">${'<div><div></div></div>'.repeat(pips)}</div>` : '') +
+      `<div class="buffs">${BUFFS.map(({ css, path }) => {
+        const icon = `<svg viewBox="0 0 20 20"><path d="${path}"/></svg>`;
+        return `<div class="buff ${css}" hidden>${icon}<div>${icon}</div></div>`;
+      }).join('')}</div>`;
     this.parent.append(el);
     const bar: Bar = {
       x: NaN,
@@ -83,6 +112,7 @@ export class Hud {
       charge: NaN,
       el,
       hp: el.querySelector<HTMLElement>('.hp > div')!,
+      buffs: [...el.querySelectorAll<HTMLElement>('.buff')].map((b) => ({ el: b, fill: b.querySelector<HTMLElement>('div')!, left: 0 })),
       ammo: [...el.querySelectorAll<HTMLElement>('.ammo > div > div')],
     };
     this.bars.set(unit, bar);

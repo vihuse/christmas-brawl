@@ -2,13 +2,13 @@
 
 **Status: built 2026-12-19, waiting for the user's test.** All values to tweak are in
 [src/data/arena.ts](../src/data/arena.ts), with a comment each. Those of the bots are in `src/data/bots.ts`. The user
-balances by playing: never tune values from bot matches.
+balances by playing: never tune values from bot matches. Changed after the first test, see the end.
 
 ## Boxes
 - 14 marked places on the map (`o`), mirrored. 6 boxes at the start, then a new one every 15 s on a free place away from living
   units. 60 HP. They block the way and shots.
 - A broken one drops a heal, speed or damage for whoever walks over it first. 1 in 4 is a red barrel that explodes instead,
-  0.5 s after it breaks, and hurts everyone near, also who shot it. One sets off the next.
+  0.25 s after it breaks, and hurts everyone near, also who shot it. One sets off the next.
 - They give no special charge.
 
 ## Meteors: an experiment
@@ -19,6 +19,12 @@ balances by playing: never tune values from bot matches.
   `METEORS` in the data. Delete those and the compiler shows the few lines left.
 
 ## The user's decisions
-- Boxes at marked mirrored places; explosions hurt everyone; no charge from boxes; both switches on by default in every mode.
+- Boxes at marked mirrored places; explosions hurt everyone; no charge from boxes; meteors on by default in every mode.
 - Dropped: waves of meteors that grow, and meteors aimed at quiet players.
-- Bushes still stop hiding anyone after 90 s. It is a value now (`BUSHES.hideFor`), and `null` turns it off.
+
+## After the first test (2026-12-19)
+- Boxes show how broken they are, and have no switch any more. Barrels explode after 0.25 s.
+- Meteors: the first at 60 s, then one every 8 to 12 s.
+- Bushes always hide, for the whole match.
+- The respawn circle shows 1 s before. Speed and damage buffs show as icons beside the HP bar that empty.
+

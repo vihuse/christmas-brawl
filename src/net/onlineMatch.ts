@@ -10,7 +10,7 @@ import type { Circle, Vec2 } from '../sim/collision';
 import { bushAt, type ArenaMap } from '../sim/map';
 import { damp } from '../sim/movement';
 import { CORPSE_TIME, type Intent, type Team, type Unit, type UnitActions } from '../sim/unit';
-import { bushesHideAt, isArenaEvent, STEP, World, type SimEvent, type WorldView } from '../sim/world';
+import { isArenaEvent, STEP, World, type SimEvent, type WorldView } from '../sim/world';
 import { guessIntent } from './inputQueue';
 import { INPUTS_PER_MESSAGE, packIntent, readIntent, SNAPSHOT_EVERY, type WireIntent, type ClientMessage, type Snapshot, type StartMessage, type WireUnit } from './messages';
 import { OnlineShots } from './onlineShots';
@@ -74,7 +74,7 @@ const OWN_EVENTS: readonly string[] = ['attack', 'skill', 'skillLanded'] satisfi
 
 export class OnlineMatch implements Play {
   readonly online = true;
-  readonly world: WorldView & { bushesHide: boolean };
+  readonly world: WorldView;
   readonly me: Unit;
   readonly slots: readonly Team[];
   /** Counts up in a room. */
@@ -152,7 +152,6 @@ export class OnlineMatch implements Play {
       places: base.places,
       resultFor: (team) => base.resultFor(team),
       locate: (unit) => this.locate(unit),
-      bushesHide: bushesHideAt(0),
       get projectiles() {
         return shots.live;
       },
@@ -350,7 +349,6 @@ export class OnlineMatch implements Play {
     while (snapshots.length > 2 && snapshots[2].snapshot.tick <= view) snapshots.shift();
     // HP and statuses are shown as early as hits are.
     const latest = snapshots.filter((s) => s.snapshot.tick <= view + VIEW_DELAY).at(-1);
-    world.bushesHide = bushesHideAt(view * STEP);
     if (!latest) return;
     for (const [team, place] of latest.snapshot.places) world.places.set(team, place);
     for (const unit of this.others) {

@@ -20,7 +20,7 @@ export const RESPAWN = {
    * The place is chosen and marked on the ground for everyone this many seconds before. It does not move any more,
    * and from then on the unit comes back even if its last team mate dies.
    */
-  telegraph: 2,
+  telegraph: 1,
   /** From the team mate, in world units. */
   distance: 2.2,
 };

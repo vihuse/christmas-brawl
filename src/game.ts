@@ -780,12 +780,11 @@ export class Game {
     let html = '';
     if (this.phase === 'playing' && this.play.online && this.room && !this.socket) html = 'Connection lost. Reconnecting...';
     else if (this.phase === 'playing') {
-      const { world, me } = this.play;
+      const { me } = this.play;
       const friends = this.room && !this.play.online ? (this.online?.room?.players ?? []).filter((p) => p.id !== this.online!.room!.you) : [];
       // The respawn countdown is there then.
       if (!me.alive) html = '';
       else if (friends.length) html = `${friends.map((p) => p.name).join(', ')} joined your room.`;
-      else if (!world.bushesHide) html = 'Bushes no longer hide anyone!';
       else if (!this.controls.isTouch) html = KEYS;
     }
     if (html === this.status) return;

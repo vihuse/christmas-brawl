@@ -1,7 +1,6 @@
 // The whole game state and its rules. Intents go in, new state and events come
 // out, one fixed step at a time. Nothing in src/sim may touch three.js, the DOM,
 // or input devices: the same code has to run on a server later.
-import { BUSHES } from '../data/arena';
 import type { Extras } from '../data/modes';
 import { RESPAWN } from '../data/rules';
 import type { Shot, StatusEffect, StatusKind, UnitDef } from '../data/types';
@@ -57,15 +56,17 @@ export type UnitEvent =
   | { type: 'status'; unit: number; kind: StatusKind };
 
 /** What is needed to draw a match and to aim in it. Offline the World itself, online a copy of the server's. */
-export type WorldView = Pick<World, 'map' | 'arena' | 'solids' | 'units' | 'all' | 'projectiles' | 'places' | 'resultFor' | 'bushesHide'> & {
+export type WorldView = Pick<World, 'map' | 'arena' | 'solids' | 'units' | 'all' | 'projectiles' | 'places' | 'resultFor'> & {
   locate?: Locate;
 };
 
 /** Whether an event is about the map and not about a unit. */
 export const isArenaEvent = (e: SimEvent): e is ArenaEvent => !('unit' in e);
 
-/** Bushes hide units only for the first part of a match. @param time seconds since its start */
-export const bushesHideAt = (time: number) => BUSHES.hideFor === null || time < BUSHES.hideFor;
+/** What a World is made with. Everything is off where nothing is said, for tests of one thing. */
+export interface WorldExtras extends Extras {
+  boxes?: boolean;
+}
 
 export class World implements SkillApi {
   /** What stands on the map now. */
@@ -85,7 +86,6 @@ export class World implements SkillApi {
   private readonly spots = new Map<number, Vec2 & { facing: number }>();
   /** Final place of each team that is out or has won. Several firsts are a draw. */
   readonly places = new Map<Team, number>();
-  private time = 0;
   private readonly shots = new Projectiles();
   private readonly crates: Crates | null = null;
   private readonly meteors: Meteors | null = null;
@@ -96,7 +96,7 @@ export class World implements SkillApi {
    * Unit ids follow the order of the slots, from 0.
    * @param seed for what happens by chance. It does not change the rest of the match
    */
-  constructor(map: ArenaMap, slots: readonly Slot[], { boxes, meteors }: Extras = {}, seed = 1) {
+  constructor(map: ArenaMap, slots: readonly Slot[], { boxes, meteors }: WorldExtras = {}, seed = 1) {
     this.arena = new Arena(map);
     this.map = this.arena.map;
     this.solids = this.arena.solids;
@@ -114,10 +114,6 @@ export class World implements SkillApi {
     this.all = [...this.units];
     if (boxes) this.crates = new Crates(this, seededRandom(seed + 1));
     if (meteors) this.meteors = new Meteors(this, seededRandom(seed + 2));
-  }
-
-  get bushesHide(): boolean {
-    return bushesHideAt(this.time);
   }
 
   get projectiles() {
@@ -141,12 +137,10 @@ export class World implements SkillApi {
   step(intents: ReadonlyMap<number, Intent>): SimEvent[] {
     const dt = STEP;
     this.events = [];
-    this.time += dt;
     for (const unit of this.units) {
       const others = this.units.filter((u) => u !== unit && u.alive).map((u) => u.body);
       const did = unit.step(intents.get(unit.id) ?? IDLE, this.solids, others, dt);
       unit.bush = bushAt(this.map, unit);
-      if (!this.bushesHide) unit.reveal();
       if (did.attackStarted) this.events.push({ type: 'attack', unit: unit.id });
       if (did.attackLanded) this.strike(unit);
       if (did.skillStarted) this.events.push({ type: 'skill', unit: unit.id });

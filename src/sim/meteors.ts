@@ -12,7 +12,8 @@ export class Meteors {
 
   step(dt: number): void {
     const { world } = this;
-    if (world.over || world.arena.areas.some((a) => a.kind === 'meteor') || (this.wait -= dt) > 0) return;
+    this.wait -= dt;
+    if (world.over || this.wait > 0 || world.arena.areas.some((a) => a.kind === 'meteor')) return;
     const [least, most] = METEORS.between;
     this.wait = least + (most - least) * this.random();
     const { warning, radius, damage, breaksCover } = METEORS;

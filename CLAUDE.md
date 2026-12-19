@@ -68,7 +68,7 @@ either: [docs/roadmap.md](docs/roadmap.md).
     room and the game against bots share it. In a free-for-all a place may be empty; it is left out of the match, and
     from the third on it disappears. Teams of 2 and 3 are always full and equal: bots fill them, and the host
     adds and removes whole teams, never one with people and never the second last.
-  - Boxes and meteors are switches in the plan (`EXTRAS` in `modes.ts`), for the host, on by default.
+  - Meteors are a switch in the plan (`EXTRAS` in `modes.ts`), for the host, on by default. Boxes are always there.
   - `LobbyPlan.bots` has the pick of every bot, per team. A pick (`src/data/picks.ts`) is a champion or 'random', which
     `Match` resolves from its seed. `tell()` sends each player the picks of their own team; those of people in other
     teams are null until `start`. Keep it so in every new message: nobody may pick against them.
@@ -117,6 +117,7 @@ either: [docs/roadmap.md](docs/roadmap.md).
   3 spawns for each of teams 1 to 4 in the corners and one for teams 5 to 8 at the sides.
 - WALL: regular dark purple blocks, indestructible. ROCK: grey boulders. Only meteors break
   rocks and bushes (`World.breakCover`). Both block movement, projectiles and swings.
+- A box looks whole, cracked or about to break (`crateState`): the last one only when one more hit from any champion breaks it.
 - BOX: players read "box", the code says `Crate` (`src/sim/crates.ts`), because a `Box` is a shape in `collision.ts`. All values of
   boxes, drops, explosions, meteors and the bush rule are in `src/data/arena.ts`.
 - `World.solids` merges walls and rocks into few boxes; crates stay apart in it.
@@ -128,8 +129,8 @@ either: [docs/roadmap.md](docs/roadmap.md).
   pixels (`DITHER` in `toon.ts`), never with transparency.
 - `canSee` in `src/sim/targeting.ts` is the only visibility rule: a bush hides a unit from
   other teams unless one of them is within 2.5 units or it attacked or took damage in the last second (`Unit.reveal`).
-  Drawing, auto-aim and bots all use it. A team shares what it sees. After 90 s
-  (`BUSHES.hideFor` in `data/arena.ts`, null is never) bushes hide nobody. Hiding and healing in a bush is a valid strategy.
+  Drawing, auto-aim and bots all use it. A team shares what it sees.
+  Bushes hide for the whole match. Hiding and healing in a bush is a valid strategy.
 - The floor is light sand. Player bolts and aim shapes are blue, enemy bolts red;
   pale colours disappear on the sand.
 
@@ -223,7 +224,7 @@ either: [docs/roadmap.md](docs/roadmap.md).
 - The last team standing wins. In teams the dead come back after `RESPAWN.delay` (10 s) beside a living mate
   (`World.bringBack`), so a team is out when all are dead at once and none has a circle yet. `world.all` has everyone. `world.units` loses a unit when its body is
   gone and gets the same object back. Views stay hidden meanwhile. Values in `rules.ts`.
-- `RESPAWN.telegraph` (2 s) before it the place is chosen and fixed, and a `respawnSoon` event tells everyone, enemies too.
+- `RESPAWN.telegraph` (1 s) before it the place is chosen and fixed, and a `respawnSoon` event tells everyone, enemies too.
   From then on the unit comes back whatever happens, and its team is not out.
   `src/render/spawnMarks.ts` draws the circle.
 - `spawnShield` is a status of 3 s at the start and after a respawn: no damage, no harmful status. `Unit.step` ends it when an
@@ -245,7 +246,7 @@ either: [docs/roadmap.md](docs/roadmap.md).
   clear. Self skills: after taking damage, and melee bots also to close in within 8 units. Skill level is data in `src/data/bots.ts`.
 - Each bot of a match is normal, cautious or an ambusher, by chance (`CHARACTERS` in `src/data/bots.ts`). All of them leave circles on
   the floor, fetch boxes and drops when no enemy is in sight, and shooters use explosive boxes.
-- Two bots can wait for each other for ever. After a change to bots, sweep hundreds of matches in all setups, also with `BUSHES.hideFor` null.
+- Two bots can wait for each other for ever. After a change to bots, sweep hundreds of matches in all setups.
 - `src/sim/steering.ts` keeps movement calm: send every bot direction through `Steering.move`.
   Tests limit how often it may swing left and right.
 - `src/sim/path.ts` finds the way around rocks. A test checks that bot matches always end.

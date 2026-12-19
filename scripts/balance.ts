@@ -50,7 +50,7 @@ function play(duels: number) {
 }
 
 function start(seed: number) {
-  const match = new Match(map, { teams: [1, 1] }, [], seed);
+  const match = new Match(map, { teams: [1, 1], boxes: false }, [], seed);
   return { world: match.world, step: () => match.step(new Map()) };
 }
 

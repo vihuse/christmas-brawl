@@ -54,3 +54,26 @@
   transform-origin: left;
   background: #ffb13d;
 }
+/* Beside the bar, so that the bar itself never moves. */
+.unit-bar .buffs {
+  position: absolute;
+  left: calc(100% + 3px);
+  top: -4px;
+  display: flex;
+  gap: 2px;
+}
+.unit-bar .buff {
+  position: relative;
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  background: #1b1f1e;
+  overflow: hidden;
+}
+.unit-bar .buff[hidden] { display: none; }
+.unit-bar .buff svg { display: block; width: 14px; height: 14px; margin: 2px; fill: #fff5; }
+/* The full picture lies over the empty one and is cut off from the top. */
+.unit-bar .buff > div { position: absolute; inset: 0; }
+.unit-bar .buff > div svg { fill: #fff; }
+.unit-bar .speed > div { background: #e08a00; }
+.unit-bar .damage > div { background: #e01f5c; }

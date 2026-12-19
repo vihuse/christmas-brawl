@@ -1,6 +1,7 @@
 // The boxes: where they stand, what breaks them and what they leave behind. Players read "box";
 // here they are crates, because a Box is a shape in collision.ts.
 import { BOXES, type DropKind } from '../data/arena';
+import { CHAMPIONS } from '../data/champions';
 import type { Area, Crate } from './arena';
 import type { Box, Vec2 } from './collision';
 import type { Random } from './random';
@@ -9,6 +10,18 @@ import type { World } from './world';
 const distance = (a: Vec2, b: Vec2) => Math.hypot(a.x - b.x, a.z - b.z);
 /** From a point to the nearest edge of a box, 0 inside. */
 const toEdge = (p: Vec2, b: Box) => Math.hypot(Math.max(0, Math.abs(p.x - b.x) - b.hx), Math.max(0, Math.abs(p.z - b.z) - b.hz));
+
+/** The smallest hit that any champion does. */
+const WEAKEST_HIT = Math.min(...Object.values(CHAMPIONS).map((c) => c.basic.damage));
+
+/** How broken a crate looks: not hit, hit, or so weak that one more hit from any champion breaks it. */
+export type CrateState = 'whole' | 'cracked' | 'breaking';
+
+export function crateState({ hp, lit }: Crate): CrateState {
+  if (lit) return 'breaking';
+  if (hp >= BOXES.hp) return 'whole';
+  return hp <= WEAKEST_HIT ? 'breaking' : 'cracked';
+}
 
 export class Crates {
   private nextId = 1;

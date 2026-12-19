@@ -16,6 +16,8 @@ const ROCK = color(0x9a9da8);
 const LEAF = color(0x58b22c);
 const PLANK = color(0xb5793c);
 const FIRE = color(0xff6a1a);
+const EMBER = color(0xff1e08);
+const SMOKE = color(0x3d3640);
 const POWER = color(0xff2f6e);
 const EDGE = color(0x2b2430);
 const STAR = color(0xffc21a);
@@ -213,6 +215,14 @@ export class Vfx {
   /** A box about to explode, for one frame. */
   ember(at: Vec2): void {
     this.glow.add({ x: at.x, y: 1.2, z: at.z, size: 3.4 + Math.sin(this.time * 45), color: FIRE });
+  }
+
+  /** A barrel that the next hit sets off: a red glow and smoke, a little each frame. */
+  smoulder(at: Vec2): void {
+    this.glow.add({ x: at.x, y: 0.7, z: at.z, size: 3 + 0.5 * Math.sin(this.time * 9), color: EMBER });
+    if (!this.puffNow) return;
+    const side = () => (Math.random() - 0.5) * 0.5;
+    this.glow.add({ x: at.x + side(), y: 1.6, z: at.z + side(), vx: 0.5, vy: 2.2, size: 1.9, color: SMOKE, life: 1 });
   }
 
   /** A hit on a box. */

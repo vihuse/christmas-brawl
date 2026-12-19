@@ -2,6 +2,7 @@ import type * as THREE from 'three';
 import type { AssetLibrary } from '../assets/loader';
 import { aimReach } from '../data/types';
 import type { Vec2 } from '../sim/collision';
+import { crateState } from '../sim/crates';
 import { canSee } from '../sim/targeting';
 import type { Team, Unit } from '../sim/unit';
 import { isArenaEvent, type SimEvent, type WorldView } from '../sim/world';
@@ -172,7 +173,10 @@ export class MatchView {
     this.areas.update(arena.areas);
     const falling = this.meteor.update(arena.areas);
     if (falling) vfx.burn(falling);
-    for (const c of arena.crates) if (c.lit) vfx.ember(c);
+    for (const c of arena.crates) {
+      if (c.lit) vfx.ember(c);
+      else if (c.explosive && crateState(c) === 'breaking') vfx.smoulder(c);
+    }
     for (const drop of arena.drops) vfx.drop(drop, drop.kind);
     for (const mate of this.mates) {
       const { unit } = mate;

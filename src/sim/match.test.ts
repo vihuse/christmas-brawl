@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BOXES, BUSHES } from '../data/arena';
+import { BOXES } from '../data/arena';
 import { AMBUSH, BOT, CAUTIOUS, type Character } from '../data/bots';
 import { CHAMPIONS, type ChampionKey } from '../data/champions';
 import { arena01 } from '../data/maps/arena01';
@@ -63,22 +63,6 @@ describe('Match', () => {
           for (const u of match.world.units) expect(Math.abs(u.x) < map.halfWidth && Math.abs(u.z) < map.halfDepth).toBe(true);
         }
       }
-    }
-  });
-  it('ends too when bushes hide for the whole match', () => {
-    const { hideFor } = BUSHES;
-    BUSHES.hideFor = null;
-    try {
-      for (const mode of SETUPS) {
-        for (let seed = 1; seed <= 6; seed++) {
-          const match = new Match(map, { ...mode, ...ALL_EXTRAS }, [], seed);
-          let steps = 0;
-          while (!match.world.over && steps++ < 300 / STEP) match.step(new Map());
-          expect(match.world.over, `${matchName(mode.teams)}, seed ${seed}`).toBe(true);
-        }
-      }
-    } finally {
-      BUSHES.hideFor = hideFor;
     }
   });
 
