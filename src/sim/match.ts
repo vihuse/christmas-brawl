@@ -5,6 +5,7 @@ import { CHAMPION_KEYS, type ChampionPick } from '../data/picks';
 import { Bot } from './bot';
 import type { Plan } from './botPlan';
 import type { ArenaMap } from './map';
+import { matchNames } from './names';
 import { seededRandom } from './random';
 import type { Intent, Team } from './unit';
 import { World, type SimEvent, type WorldExtras } from './world';
@@ -13,12 +14,16 @@ import { World, type SimEvent, type WorldExtras } from './world';
 export interface Person {
   team: Team;
   champion: ChampionPick;
+  /** What the others see over the unit. */
+  name?: string;
 }
 
 export class Match {
   readonly world: World;
   /** Unit id of each person, in the order they were given. */
   readonly people: number[];
+  /** By unit id. They stay for the whole match, also when a bot plays on for someone. */
+  readonly names: readonly string[];
   private readonly bots = new Map<number, Bot>();
 
   /**
@@ -51,6 +56,8 @@ export class Match {
     this.world = new World(map, slots.map(({ team, champion }) => ({ team, def: CHAMPIONS[champion] })), { boxes, ...extras }, seed);
     for (const unit of this.world.units) unit.protect();
     this.people = people.map((p) => slots.findIndex((s) => s.person === p));
+    // Random numbers of their own, so that names change nothing else in the match.
+    this.names = matchNames(slots.map((s) => (s.person ? (s.person.name ?? 'Player') : null)), seededRandom(seed + 3));
     slots.forEach((s, id) => {
       if (!s.person) this.bots.set(id, new Bot(id, Math.floor(random() * 2 ** 31)));
     });

@@ -2,6 +2,13 @@
 
 One entry per milestone, newest first. How things work now is in `CLAUDE.md`.
 
+## Names, and meteors that stay the same (2026-12-19)
+- Meteors always do 60 damage. Only their pace still grows.
+- Players read "Gregor" for the Tank and "HikkenDJ" for the Archer. The code and the log of the server say `tank` and `archer`.
+- Every unit in sight has its name above the HP bar. Bots get one from `src/data/botNames.ts`, never one twice. The server picks them, so
+  a room sees the same ones. Names lie behind the bars: in a crowd the HP stays readable.
+- `PROTOCOL` stays 8: old pages ignore the names.
+
 ## M8.1 after the third test (2026-12-19)
 - Meteors get worse from 60 to 120 s. 6 boxes and 3 barrels, each with its own timer. Barrels break rocks and bushes.
 - One settings button instead of three; the fps line only with debug numbers.

@@ -506,7 +506,7 @@ export class Room {
     for (const p of this.players) p.ready = false;
     this.startAt = null;
     if (this.match) this.end();
-    const people = this.players.map(({ team, champion }) => ({ team, champion }));
+    const people = this.players.map(({ team, champion, name }) => ({ team, champion, name }));
     const match = new Match(this.map, this.lobby.game, people, Math.floor(this.random() * 2 ** 31));
     this.match = match;
     this.matchId++;
@@ -530,7 +530,7 @@ export class Room {
       t: 'start',
       match: this.matchId,
       tick: this.tick,
-      slots: this.defs.map((def, id) => ({ team: teams[id], champion: keyOf(def) })),
+      slots: this.defs.map((def, id) => ({ team: teams[id], champion: keyOf(def), name: this.match!.names[id] })),
       you: player.unit!.id,
       gone: this.match!.world.all.filter((u) => !u.alive).map((u) => [u.id, round(u.deadTime)]),
       arena: this.match!.world.arena.saved(),

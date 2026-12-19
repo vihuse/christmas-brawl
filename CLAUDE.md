@@ -69,7 +69,7 @@ either: [docs/roadmap.md](docs/roadmap.md).
     room and the game against bots share it. In a free-for-all a place may be empty; it is left out of the match, and
     from the third on it disappears. Teams of 2 and 3 are always full and equal: bots fill them, and the host
     adds and removes whole teams, never one with people and never the second last.
-  - Meteors are a switch in the plan (`EXTRAS` in `modes.ts`), for the host, on by default. Boxes are always there.
+  - Meteors always do 60 damage; only the time between them gets shorter. They are a switch in the plan (`EXTRAS` in `modes.ts`), for the host, on by default. Boxes are always there.
   - `LobbyPlan.bots` has the pick of every bot, per team. A pick (`src/data/picks.ts`) is a champion or 'random', which
     `Match` resolves from its seed. `tell()` sends each player the picks of their own team; those of people in other
     teams are null until `start`. Keep it so in every new message: nobody may pick against them.
@@ -288,6 +288,8 @@ either: [docs/roadmap.md](docs/roadmap.md).
 ### UI text
 - Players see "Special", never skill or super. Code names can stay.
 - Players see the Tank as "Gregor" and the Archer as "HikkenDJ" (`name` in `champions.ts`). Code, docs and logs say `tank` and `archer`.
+- Names over the units: `Match.names` (`src/sim/names.ts`), by unit id, for the whole match. Those of bots come from `src/data/botNames.ts`, which
+  the user edits. Online the server picks them and sends them in `start`. `Hud` draws them behind all HP bars, only for units in `shown`, so never for someone hidden.
 - A champion shows a name, numbers and one "Special" line, all written from the data by
   `src/ui/championCard.ts`. No descriptions or flavour text. A new status kind needs its words there.
 

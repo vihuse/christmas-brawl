@@ -18,6 +18,8 @@ export interface Play {
   readonly online: boolean;
   /** The team of every unit that the match began with. */
   readonly slots: readonly Team[];
+  /** What every unit is called, by its id. */
+  readonly names: readonly string[];
   /**
    * @param dt seconds since the last frame, 0 while the picture stands still. Online time never waits
    * @param events gets what happened, for animations and effects
@@ -30,6 +32,7 @@ export class OfflinePlay implements Play {
   readonly online = false;
   readonly me: Unit;
   readonly slots: readonly Team[];
+  readonly names: readonly string[];
   private readonly clock = new FixedClock();
   private readonly intents = new Map<number, Intent>();
   /** Where the events of this frame go. */
@@ -44,6 +47,7 @@ export class OfflinePlay implements Play {
   constructor(private readonly match: Match, private readonly hooks: PlayHooks) {
     this.me = match.world.units[match.people[0]];
     this.slots = match.world.units.map((u) => u.team);
+    this.names = match.names;
   }
 
   get world(): WorldView {

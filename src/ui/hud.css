@@ -77,3 +77,24 @@
 .unit-bar .buff > div svg { fill: #fff; }
 .unit-bar .speed > div { background: #e08a00; }
 .unit-bar .damage > div { background: #e01f5c; }
+/* Its bottom is that of the bar, so the padding is the height of the bar. */
+.unit-name {
+  position: absolute;
+  left: 0;
+  top: 0;
+  box-sizing: border-box;
+  max-width: 104px;
+  padding: 0 2px 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 15px;
+  -webkit-text-stroke: 3px #241f30;
+  paint-order: stroke fill;
+  will-change: transform;
+}
+/* The own bar also has the pips. */
+.unit-name.own { padding-bottom: 22px; }

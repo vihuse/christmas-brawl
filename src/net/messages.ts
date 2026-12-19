@@ -96,7 +96,7 @@ export interface StartMessage {
   match: number;
   /** Steps that the match is old: not 0 for someone who comes back into it. */
   tick: number;
-  slots: { team: Team; champion: ChampionKey }[];
+  slots: { team: Team; champion: ChampionKey; name: string }[];
   /** Unit id of the one who gets this message. */
   you: number;
   /** The units that are dead now, and for how many seconds. */

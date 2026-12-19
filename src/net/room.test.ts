@@ -341,6 +341,23 @@ describe('Room: leaving and coming back', () => {
     expect(b.room.players.every((p) => !p.away)).toBe(true);
   });
 
+  it('gives everyone the same names, also who comes back into the match', () => {
+    const { rig, all } = started(2, { places: 4, teamSize: 1, bots: randomBots([0, 0, 1, 1]) });
+    const [a, b] = all;
+    const called = (p: typeof a) => p.start!.slots.map((s) => s.name);
+    const first = called(a);
+    expect(called(b)).toEqual(first);
+    expect(first[a.start!.you]).toBe('Ana');
+    expect(first[b.start!.you]).toBe('Bo');
+    expect(first.length).toBeGreaterThan(2);
+    expect(new Set(first).size).toBe(first.length);
+    a.say({ t: 'leave' });
+    rig.play(1, b);
+    a.say({ t: 'return' });
+    expect(a.start!.tick).toBeGreaterThan(0);
+    expect(called(a)).toEqual(first);
+  });
+
   it('can go to the room screen and back into the match', () => {
     const { rig, all } = started();
     const [a, b] = all;

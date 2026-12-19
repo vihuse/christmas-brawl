@@ -8,7 +8,7 @@ import './hud.css';
 /** Height above the ground of a normal-size unit's bar. */
 const BAR_HEIGHT = 3;
 /** The player's bar stays at least this far below the screen's top, px. */
-const MIN_TOP = 26;
+const MIN_TOP = 40;
 
 /** The statuses that show as an icon, how long each one lasts when it is new, and its picture. */
 const BUFFS: readonly { kind: StatusKind; time: number; css: string; path: string }[] = [
@@ -20,6 +20,7 @@ const STEPS = 30;
 
 interface Bar {
   el: HTMLElement;
+  name: HTMLElement;
   hp: HTMLElement;
   ammo: HTMLElement[];
   /** What the bar shows now. The page is only touched when it changes. */
@@ -31,17 +32,22 @@ interface Bar {
   buffs: { el: HTMLElement; fill: HTMLElement; left: number }[];
 }
 
-/** HP bar in the team colour over every unit in sight, plus ammo pips for the player. */
+/** Name and HP bar in the team colour over every unit in sight, plus ammo pips for the player. */
 export class Hud {
   private readonly bars = new Map<Unit, Bar>();
   private readonly point = new THREE.Vector3();
+  /** Below all bars, so that in a crowd no name covers the HP of someone else. */
+  private readonly names = document.createElement('div');
 
-  constructor(private readonly parent: HTMLElement) {}
+  constructor(private readonly parent: HTMLElement) {
+    parent.append(this.names);
+  }
 
-  update(shown: readonly ShownUnit[], camera: THREE.Camera): void {
+  /** @param names by unit id */
+  update(shown: readonly ShownUnit[], names: readonly string[], camera: THREE.Camera): void {
     for (const view of shown) {
       const { unit, at, own } = view;
-      const bar = this.bars.get(unit) ?? this.create(view);
+      const bar = this.bars.get(unit) ?? this.create(view, names[unit.id]);
       this.point.set(at.x, BAR_HEIGHT * unit.def.scale, at.z).project(camera);
       const x = ((this.point.x + 1) / 2) * window.innerWidth;
       let y = ((1 - this.point.y) / 2) * window.innerHeight;
@@ -49,7 +55,9 @@ export class Hud {
       if (!(Math.abs(x - bar.x) < 0.05 && Math.abs(y - bar.y) < 0.05)) {
         bar.x = x;
         bar.y = y;
-        bar.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translateY(-100%)`;
+        const at = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+        bar.el.style.transform = `${at} translateY(-100%)`;
+        bar.name.style.transform = `${at} translate(-50%, -100%)`;
       }
       if (unit.hp !== bar.health) {
         bar.health = unit.hp;
@@ -88,11 +96,16 @@ export class Hud {
     for (const [unit, bar] of this.bars) {
       if (shown.some((s) => s.unit === unit)) continue;
       bar.el.remove();
+      bar.name.remove();
       this.bars.delete(unit);
     }
   }
 
-  private create({ unit, color, own }: ShownUnit): Bar {
+  private create({ unit, color, own }: ShownUnit, text: string): Bar {
+    const name = document.createElement('div');
+    name.className = own ? 'unit-name own' : 'unit-name';
+    name.textContent = text;
+    this.names.append(name);
     const pips = own ? (unit.def.basic.ammo?.max ?? 0) : 0;
     const el = document.createElement('div');
     el.className = own ? 'unit-bar own' : 'unit-bar';
@@ -111,6 +124,7 @@ export class Hud {
       health: NaN,
       charge: NaN,
       el,
+      name,
       hp: el.querySelector<HTMLElement>('.hp > div')!,
       buffs: [...el.querySelectorAll<HTMLElement>('.buff')].map((b) => ({ el: b, fill: b.querySelector<HTMLElement>('div')!, left: 0 })),
       ammo: [...el.querySelectorAll<HTMLElement>('.ammo > div > div')],

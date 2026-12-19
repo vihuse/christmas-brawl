@@ -355,7 +355,7 @@ export class Game {
 
   /** @param plan makes the room; without one it has to be there */
   private enterRoom(code: string, plan?: LobbyPlan): void {
-    this.room = { code, name: storage.get('name') ?? 'Player', plan };
+    this.room = { code, name: this.name, plan };
     this.tries = 0;
     this.friends = false;
     history.replaceState(null, '', roomUrl(code));
@@ -633,7 +633,7 @@ export class Game {
   /** With ?net=local every match runs on the server in the page. */
   private async startLocal(local: OnlineClient): Promise<void> {
     if (this.phase === 'playing') this.toLobby();
-    local.hello({ key: await deviceKey(), name: 'Player', champion: this.champion }, this.solo.plan);
+    local.hello({ key: await deviceKey(), name: this.name, champion: this.champion }, this.solo.plan);
     local.pick(this.champion);
     local.setPlan(this.solo.plan);
     local.setTeam(this.team);
@@ -689,7 +689,7 @@ export class Game {
     if (this.view.hitStop) this.frozen = this.view.hitStop;
     this.numbers.update(this.view.hits, this.camera, dt);
     const inMatch = this.phase === 'playing' || this.phase === 'result';
-    this.hud.update(inMatch ? this.view.shown : NO_UNITS, this.camera);
+    this.hud.update(inMatch ? this.view.shown : NO_UNITS, play.names, this.camera);
     this.skillIcon.update(this.phase === 'playing' && play.me.alive ? play.me : null);
     this.countDown();
     const { me, world } = play;
@@ -778,9 +778,14 @@ export class Game {
     this.onPhase();
   }
 
+  /** Of this player, also if they have not typed one yet. */
+  private get name(): string {
+    return storage.get('name') || 'Player';
+  }
+
   private newPlay(): Play {
     const { plan, team, champion } = this;
-    const match = new Match(this.map, new Lobby(plan, [{ team }]).game, [{ team, champion }], Math.floor(Math.random() * 2 ** 31));
+    const match = new Match(this.map, new Lobby(plan, [{ team }]).game, [{ team, champion, name: this.name }], Math.floor(Math.random() * 2 ** 31));
     return new OfflinePlay(match, this.hooks);
   }
 

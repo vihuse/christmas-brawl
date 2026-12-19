@@ -77,6 +77,7 @@ export class OnlineMatch implements Play {
   readonly world: WorldView;
   readonly me: Unit;
   readonly slots: readonly Team[];
+  readonly names: readonly string[];
   /** Counts up in a room. */
   readonly id: number;
   /** All units by id. `world.units` loses the dead ones. */
@@ -140,6 +141,7 @@ export class OnlineMatch implements Play {
     this.me = base.all[start.you];
     this.others = base.all.filter((u) => u !== this.me);
     this.slots = start.slots.map((s) => s.team);
+    this.names = start.slots.map((s) => s.name);
     this.id = start.match;
     this.placed = start.tick === 0;
     const shots = (this.shots = new OnlineShots(this.me, base.units, base.solids));
