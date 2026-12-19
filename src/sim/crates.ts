@@ -25,10 +25,11 @@ export function crateState({ hp, lit }: Crate): CrateState {
 
 export class Crates {
   private nextId = 1;
-  private wait = BOXES.newEvery;
+  /** Seconds until the next one of each kind. */
+  private readonly wait = { normal: BOXES.normal.newEvery, barrels: BOXES.barrels.newEvery };
 
   constructor(private readonly world: World, private readonly random: Random) {
-    for (const at of this.firstPlaces()) this.place(at);
+    this.firstPlaces().forEach((at, i) => this.place(at, i >= BOXES.normal.count));
   }
 
   step(dt: number): void {
@@ -42,13 +43,23 @@ export class Crates {
       if (kind === 'heal') unit.hp = Math.min(unit.def.hp, unit.hp + unit.def.hp * BOXES.heal.share);
       else world.applyStatus(unit, kind === 'speed' ? { kind: 'haste', time: BOXES.speed.time, amount: BOXES.speed.share } : { kind: 'strength', time: BOXES.damage.time, amount: BOXES.damage.share });
     }
-    if (world.arena.crates.length >= BOXES.count) this.wait = BOXES.newEvery;
-    else if ((this.wait -= dt) <= 0) {
-      const free = world.map.boxes.filter((at) => this.isFree(at));
+    this.refill('normal', dt);
+    this.refill('barrels', dt);
+  }
+
+  /** A new one after a while, if one of this kind is missing. */
+  private refill(kind: 'normal' | 'barrels', dt: number): void {
+    const { count, newEvery } = BOXES[kind];
+    const explosive = kind === 'barrels';
+    let there = 0;
+    for (const c of this.world.arena.crates) if (c.explosive === explosive) there++;
+    if (there >= count) this.wait[kind] = newEvery;
+    else if ((this.wait[kind] -= dt) <= 0) {
+      const free = this.world.map.boxes.filter((at) => this.isFree(at));
       // Nothing free: tries again in the next step.
       if (!free.length) return;
-      this.place(free[Math.floor(this.random() * free.length)]);
-      this.wait = BOXES.newEvery;
+      this.place(free[Math.floor(this.random() * free.length)], explosive);
+      this.wait[kind] = newEvery;
     }
   }
 
@@ -79,9 +90,8 @@ export class Crates {
     for (const c of [...this.world.arena.crates]) if (toEdge(area, c) < area.radius) this.hit(c, c.hp, area.by);
   }
 
-  private place({ x, z }: Vec2): void {
+  private place({ x, z }: Vec2, explosive: boolean): void {
     const half = BOXES.size / 2;
-    const explosive = this.random() < BOXES.explosiveShare;
     this.world.change({ type: 'crate', crate: { id: this.nextId++, x, z, hx: half, hz: half, hp: BOXES.hp, explosive, lit: false } });
   }
 
@@ -91,19 +101,26 @@ export class Crates {
     return !taken && this.world.standing.every((u) => distance(u, at) >= BOXES.awayFromUnits);
   }
 
-  /** At the start the places are mirrored, as far as the number allows, so that nobody has more boxes near. */
+  /** First the boxes, then the barrels. Both are mirrored, as far as the number allows, so that nobody has more of them near. */
   private firstPlaces(): Vec2[] {
     const groups = new Map<string, Vec2[]>();
     for (const at of this.world.map.boxes) {
       const key = `${Math.abs(at.x)},${Math.abs(at.z)}`;
       groups.set(key, [...(groups.get(key) ?? []), at]);
     }
-    const chosen: Vec2[] = [];
-    const rest: Vec2[] = [];
-    for (const group of this.shuffled([...groups.values()])) {
-      (chosen.length + group.length <= BOXES.count ? chosen : rest).push(...group);
-    }
-    return [...chosen, ...this.shuffled(rest).slice(0, Math.max(0, BOXES.count - chosen.length))];
+    let left = this.shuffled([...groups.values()]);
+    const take = (count: number) => {
+      const chosen: Vec2[] = [];
+      const rest: Vec2[][] = [];
+      for (const group of left) {
+        if (chosen.length + group.length <= count) chosen.push(...group);
+        else rest.push(group);
+      }
+      const extra = this.shuffled(rest.flat()).slice(0, count - chosen.length);
+      left = rest.map((group) => group.filter((at) => !extra.includes(at))).filter((group) => group.length > 0);
+      return [...chosen, ...extra];
+    };
+    return [...take(BOXES.normal.count), ...take(BOXES.barrels.count)];
   }
 
   private shuffled<T>(list: T[]): T[] {

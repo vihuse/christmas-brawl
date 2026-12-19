@@ -17,7 +17,11 @@ afterEach(() => void Object.assign(BOXES, structuredClone(defaults)));
 
 /** Team 1 at the bottom, a box two tiles above it, team 2 at the top. */
 function field(champion: ChampionKey, explosive: boolean, middle = ['.', 'o', '.']) {
-  Object.assign(BOXES, { count: 1, awayFromUnits: 0, explosiveShare: explosive ? 1 : 0 });
+  Object.assign(BOXES, {
+    normal: { count: explosive ? 0 : 1, newEvery: 15 },
+    barrels: { count: explosive ? 1 : 0, newEvery: 15 },
+    awayFromUnits: 0,
+  });
   const rows = ['2', ...middle, '1'].map((c) => `X.${c}.X`);
   const slots = [1, 2].map((team) => ({ team, def: CHAMPIONS[team === 1 ? champion : 'tank'] }));
   const world = new World(parseMap(['XXXXX', ...rows, 'XXXXX'].join('\n')), slots, { boxes: true });
@@ -109,17 +113,33 @@ describe('boxes', () => {
     for (let seed = 1; seed <= 20; seed++) {
       const { world } = new Match(map, { teams: [1, 1] }, [], seed);
       const { crates } = world.arena;
-      expect(crates).toHaveLength(BOXES.count);
-      const mirrored = (c: Crate) => crates.some((o) => Math.abs(o.x + c.x) < 0.1 && Math.abs(o.z + c.z) < 0.1);
-      expect(crates.every(mirrored)).toBe(true);
+      const normal = crates.filter((c) => !c.explosive);
+      expect([normal.length, crates.length]).toEqual([BOXES.normal.count, BOXES.normal.count + BOXES.barrels.count]);
+      const mirrored = (c: Crate) => normal.some((o) => Math.abs(o.x + c.x) < 0.1 && Math.abs(o.z + c.z) < 0.1);
+      expect(normal.every(mirrored)).toBe(true);
       for (const c of [...crates]) world.change({ type: 'crateGone', crate: c.id, at: c });
-      const seconds = BOXES.newEvery + 1;
+      const seconds = BOXES.normal.newEvery + 1;
       for (let i = 0; i < seconds / STEP; i++) {
         for (const e of only(world.step(new Map()), 'crate')) {
           for (const u of world.units) expect(Math.hypot(u.x - e.crate.x, u.z - e.crate.z)).toBeGreaterThanOrEqual(BOXES.awayFromUnits);
         }
       }
-      expect(world.arena.crates).toHaveLength(1);
+      expect(world.arena.crates.map((c) => c.explosive).sort()).toEqual([false, true]);
+    }
+  });
+  it('have limits and timers of their own: a barrel never takes the place of a box', () => {
+    BOXES.barrels.newEvery = 4;
+    for (let seed = 1; seed <= 10; seed++) {
+      const { world } = new Match(map, { teams: [1, 1] }, [], seed);
+      const count = (explosive: boolean) => world.arena.crates.filter((c) => c.explosive === explosive).length;
+      const run = (seconds: number) => {
+        for (let i = 0; i < seconds / STEP; i++) world.step(new Map());
+      };
+      for (const c of world.arena.crates.filter((c) => !c.explosive)) world.change({ type: 'crateGone', crate: c.id, at: c });
+      run(10);
+      expect([count(false), count(true)]).toEqual([0, BOXES.barrels.count]);
+      run(BOXES.normal.count * BOXES.normal.newEvery);
+      expect([count(false), count(true)]).toEqual([BOXES.normal.count, BOXES.barrels.count]);
     }
   });
   it('are not there when they are switched off', () => {

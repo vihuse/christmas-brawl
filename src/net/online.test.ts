@@ -144,7 +144,9 @@ describe('online match', () => {
         rig.run(2);
         if (!rig.server.room.playing) break;
         let same = false;
-        rig.run(1, () => (same ||= state(rig.match.world.arena) === state(rig.real.world.arena)));
+        const { world } = rig.real;
+        rig.run(1, () => (same ||= state(rig.match.world.arena) === state(world.arena)));
+        if (!rig.server.room.playing) break;
         expect(same).toBe(true);
       }
     }

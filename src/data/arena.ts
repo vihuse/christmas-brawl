@@ -8,18 +8,18 @@
 export type DropKind = 'heal' | 'speed' | 'damage';
 
 export const BOXES = {
-  /** How many stand there at the start, and at most. Their places are the `o` in the map (14 in arena01). */
-  count: 6,
-  /** Time until a new one comes, while there are fewer than `count`. */
-  newEvery: 15,
+  /**
+   * How many stand there at the start, and at most, and the time until a new one comes while there are fewer. Barrels are
+   * the explosive ones, which drop nothing. Both use the places marked `o` in the map (14 in arena01).
+   */
+  normal: { count: 6, newEvery: 15 },
+  barrels: { count: 3, newEvery: 15 },
   /** A box never appears closer than this to a living unit. */
   awayFromUnits: 5,
   /** HP. An Archer bolt does 22 and a Tank swing 30. */
   hp: 60,
   /** Width. They block the way and shots. */
   size: 1.5,
-  /** Share of the boxes that are explosive. Those drop nothing. */
-  explosiveShare: 0.25,
   /** How often each thing drops, compared to the others: 2 is twice as often as 1, and 0 is never. */
   dropChances: { heal: 1, speed: 1, damage: 1, nothing: 0 } satisfies Record<DropKind | 'nothing', number>,
   /** A unit this close to a drop takes it. */

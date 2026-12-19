@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import { BOXES } from '../data/arena';
 import type { Intent } from '../sim/unit';
 import type { LagOptions } from './connection';
 import type { LocalServer } from './localServer';
 import { STEP } from '../sim/world';
 import { playOnline } from './testRig';
 
-/** A unit runs 0.17 to 0.18 per step. A step this much longer looks like a jump. */
+/** A unit runs 0.17 to 0.18 per step, and more with the speed of a box. A step this much longer looks like a jump. */
 const JUMP = 0.25;
 
 const busy = (step: number): Partial<Intent> => {
@@ -49,7 +50,8 @@ function jumps({ uneven, ...lag }: Partial<LagOptions> & { uneven?: boolean }): 
       const moved = last ? Math.hypot(x - last.x, z - last.z) : 0;
       last = { x, z };
       found.steps++;
-      if (moved > JUMP) found.jumps++;
+      const fast = rig.real.world.all[enemy.id].status.has('haste') ? 1 + BOXES.speed.share : 1;
+      if (moved > JUMP * fast) found.jumps++;
       found.biggest = Math.max(found.biggest, moved);
     });
   }
