@@ -170,7 +170,9 @@
   font-size: 15px;
   white-space: nowrap;
 }
+.screen .pills .gap { width: 10px; }
 .screen .pill.on { background: #ffd23f; color: #241f38; font-weight: 700; }
+.screen .pill.extra.on { background: #7be0a0; }
 .screen .pill:disabled:not(.on) { opacity: 0.4; cursor: default; }
 .screen .teams {
   display: grid;

@@ -562,6 +562,11 @@ export class Game {
         if (room) online!.setPlan(new Lobby(room.plan, [...room.players]).resized(size));
         else setSolo(() => solo.change(solo.resized(size)));
       },
+      extra: (key, on) => {
+        const room = online?.room;
+        if (room) online!.setPlan({ ...room.plan, [key]: on });
+        else setSolo(() => solo.change({ ...solo.plan, [key]: on }));
+      },
       bot: (team, add) => (online ? online.setBot(team, add) : setSolo(() => (add ? solo.add(team) : solo.remove(team)))),
       team: (team) => (online ? online.setTeam(team) : setSolo(() => solo.move(solo.people[0], team))),
       pick: (champion) => {

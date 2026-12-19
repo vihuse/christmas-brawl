@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { BOT } from '../data/bots';
+import { BOXES, BUSHES } from '../data/arena';
+import { AMBUSH, BOT, CAUTIOUS, type Character } from '../data/bots';
 import { CHAMPIONS, type ChampionKey } from '../data/champions';
 import { arena01 } from '../data/maps/arena01';
-import { fullTeams, matchName, placesFor, TEAM_SIZES } from '../data/modes';
+import { ALL_EXTRAS, fullTeams, matchName, placesFor, TEAM_SIZES } from '../data/modes';
 import { Bot } from './bot';
 import { FixedClock } from './clock';
 import { parseMap } from './map';
@@ -52,13 +53,32 @@ describe('Match', () => {
   });
 
   it('always ends when bots play each other', () => {
-    for (const mode of SETUPS) {
-      for (let seed = 1; seed <= 12; seed++) {
-        const match = new Match(map, mode, [], seed);
-        let steps = 0;
-        while (!match.world.over && steps++ < 240 / STEP) match.step(new Map());
-        expect(match.world.over, `${matchName(mode.teams)}, seed ${seed}`).toBe(true);
+    for (const extras of [{}, ALL_EXTRAS]) {
+      for (const mode of SETUPS) {
+        for (let seed = 1; seed <= 15; seed++) {
+          const match = new Match(map, { ...mode, ...extras }, [], seed);
+          let steps = 0;
+          while (!match.world.over && steps++ < 240 / STEP) match.step(new Map());
+          expect(match.world.over, `${matchName(mode.teams)}, seed ${seed}, ${Object.keys(extras)}`).toBe(true);
+          for (const u of match.world.units) expect(Math.abs(u.x) < map.halfWidth && Math.abs(u.z) < map.halfDepth).toBe(true);
+        }
       }
+    }
+  });
+  it('ends too when bushes hide for the whole match', () => {
+    const { hideFor } = BUSHES;
+    BUSHES.hideFor = null;
+    try {
+      for (const mode of SETUPS) {
+        for (let seed = 1; seed <= 6; seed++) {
+          const match = new Match(map, { ...mode, ...ALL_EXTRAS }, [], seed);
+          let steps = 0;
+          while (!match.world.over && steps++ < 300 / STEP) match.step(new Map());
+          expect(match.world.over, `${matchName(mode.teams)}, seed ${seed}`).toBe(true);
+        }
+      }
+    } finally {
+      BUSHES.hideFor = hideFor;
     }
   });
 
@@ -124,12 +144,12 @@ function zigzagMeter() {
 
 describe('Bot', () => {
   /** A bot of team 1 against a Tank of team 2 that stands still. */
-  const setup = (champion: ChampionKey, rows: string[]) => {
+  const setup = (champion: ChampionKey, rows: string[], character: Character = 'normal') => {
     const world = new World(parseMap(rows.join('\n')), [
       { team: 1, def: CHAMPIONS[champion] },
       { team: 2, def: CHAMPIONS.tank },
     ]);
-    const bot = new Bot(0, 3);
+    const bot = new Bot(0, 3, character);
     const run = (seconds: number) => {
       const intents: Intent[] = [];
       for (let i = 0; i < seconds / STEP; i++) {
@@ -190,13 +210,61 @@ describe('Bot', () => {
   });
   it('does not shake in whole matches either', () => {
     for (let seed = 1; seed <= 10; seed++) {
-      const match = new Match(map, FFA, [], seed);
+      const match = new Match(map, { ...FFA, ...ALL_EXTRAS }, [], seed);
       const meters = match.world.units.map(zigzagMeter);
       for (let i = 0; i < 60 / STEP && !match.world.over; i++) {
         match.step(new Map(), (id, intent) => meters[id].add(intent));
       }
       for (const m of meters) expect(m.worstSecond, `seed ${seed}`).toBeLessThanOrEqual(MAX_ZIGZAGS);
     }
+  });
+  it('leaves a circle on the floor, and waits before one in its way', () => {
+    const rows = ['XXXXXXXXX', 'X...2...X', ...Array(6).fill('X.......X'), 'X...1...X', 'XXXXXXXXX'];
+    for (const champion of ['archer', 'tank'] as const) {
+      const { world, run, me } = setup(champion, rows);
+      world.mark({ kind: 'meteor', x: me.x, z: me.z - 1, left: 1.5, radius: 2, damage: 60, breaksCover: false });
+      run(1.6);
+      expect(me.hp, champion).toBe(me.def.hp);
+    }
+    const { world, run, me } = setup('tank', rows);
+    world.mark({ kind: 'meteor', x: me.x, z: me.z - 5, left: 1.5, radius: 2, damage: 60, breaksCover: false });
+    run(1.6);
+    expect(me.hp).toBe(me.def.hp);
+  });
+  it('shoots an explosive box beside an enemy', () => {
+    const rows = ['XXXXXXX', 'X..2..X', ...Array(5).fill('X.....X'), 'X..1..X', 'XXXXXXX'];
+    const { world, run, enemy } = setup('archer', rows);
+    const half = BOXES.size / 2;
+    world.change({ type: 'crate', crate: { id: 1, x: enemy.x + 2, z: enemy.z, hx: half, hz: half, hp: 10, explosive: true, lit: false } });
+    const intents = run(1.5);
+    expect(intents.find((i) => i.attack)!.aim!.x).toBeGreaterThan(0.1);
+  });
+  it('ambusher: stays in its bush until the enemy is near or the time is over', () => {
+    const rows = ['XXXXXXX', 'X..2..X', ...Array(6).fill('X.....X'), 'X..B..X', 'X..1..X', 'XXXXXXX'];
+    const { run, me, enemy } = setup('archer', rows, 'ambusher');
+    const { wait } = AMBUSH;
+    const intents = run(wait[0]);
+    expect(me.bush).toBeDefined();
+    expect(intents.some((i) => i.attack)).toBe(false);
+    enemy.z = me.z - AMBUSH.distance + 1;
+    expect(run(1).some((i) => i.attack)).toBe(true);
+  });
+  it('cautious: runs when it is hurt, but not for ever', () => {
+    const rows = ['XXXXXXXXX', ...Array(4).fill('X.......X'), 'X...2...X', 'X...1...X', ...Array(8).fill('X.......X'), 'XXXXXXXXX'];
+    const { run, me, enemy } = setup('tank', rows, 'cautious');
+    me.hp = me.def.hp * (CAUTIOUS.lowHp - 0.1);
+    run(1);
+    expect(me.z - enemy.z).toBeGreaterThan(5);
+    me.hp = 1;
+    run(CAUTIOUS.retreatTime + 3);
+    expect(enemy.hp).toBeLessThan(enemy.def.hp);
+  });
+  it('goes for boxes and takes what they drop when nobody is in sight', () => {
+    const { world, run } = setup('tank', ['XXXXXXXXX', 'X1......X', 'X.......X', 'X...XXXXX', 'X...X2..X', 'XXXXXXXXX']);
+    const half = BOXES.size / 2;
+    world.units.pop();
+    world.change({ type: 'crate', crate: { id: 1, x: 5, z: -3, hx: half, hz: half, hp: 60, explosive: false, lit: false } });
+    expect(run(4).filter((i) => i.attack).length).toBeGreaterThan(1);
   });
   it('walks around rocks to reach an enemy', () => {
     const { run, enemy } = setup('tank', ['XXXXXXX', 'X..2..X', 'X.###.X', 'X.#...X', 'X.#1#.X', 'X.....X', 'XXXXXXX']);

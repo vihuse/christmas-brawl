@@ -1,5 +1,5 @@
 import { CHAMPIONS } from '../data/champions';
-import { MOST_PLACES, placesFor, TEAM_SIZES, type TeamSize } from '../data/modes';
+import { EXTRA_KEYS, EXTRAS, type ExtraKey, MOST_PLACES, placesFor, TEAM_SIZES, type TeamSize } from '../data/modes';
 import { CHAMPION_KEYS, PICKS, type ChampionPick } from '../data/picks';
 import { Lobby } from '../net/lobby';
 import { NAME, type RoomMessage } from '../net/messages';
@@ -20,6 +20,8 @@ export interface LobbyView extends Omit<RoomMessage, 't' | 'startsIn'> {
 /** What the lobby can ask for. */
 export interface LobbyActions {
   size(teamSize: TeamSize): void;
+  /** Switches boxes or meteors on or off. */
+  extra(key: ExtraKey, on: boolean): void;
   /** One bot more or fewer, or a whole team in teams of 2 or 3. The team after the last one is a new one. */
   bot(team: Team, add: boolean): void;
   pick(champion: ChampionPick): void;
@@ -200,6 +202,10 @@ export class Screens {
       return `<button class="pill size${size === teamSize ? ' on' : ''}" ${isHost && fits ? '' : 'disabled'}>${SIZE_NAMES[size]}</button>`;
     });
 
+    const extras = EXTRA_KEYS.map(
+      (key) => `<button class="pill extra${plan[key] ? ' on' : ''}" aria-pressed="${!!plan[key]}" ${isHost ? '' : 'disabled'}>${plan[key] ? '✓ ' : ''}${EXTRAS[key]}</button>`,
+    );
+
     const teams = lobby.teams.map((_, i) => {
       const team = i + 1;
       const who = (pick: ChampionPick | null, name: string) =>
@@ -239,12 +245,13 @@ export class Screens {
     const friends = code && players.length < MOST_PLACES ? `<button class="pill share">${canShare() ? 'Invite' : 'Copy link'}</button>` : '';
 
     this.show(`<header class="top"><button class="back">‹ ${code ? 'Leave' : 'Menu'}</button><h2>${code ? `Room ${escape(code)}` : 'Against bots'}</h2>${friends}</header>
-      <div class="pills">${sizes.join('')}</div>
+      <div class="pills">${sizes.join('')}<i class="gap"></i>${extras.join('')}</div>
       <div class="teams size${teamSize}" style="--columns:${teams.length > 4 ? Math.ceil(teams.length / 2) : teams.length}">${teams.join('')}</div>
       <div class="lobby-row">${start}<p class="hint">${escape(hint)}</p></div>`);
     const teamOf = (e: Event) => Number((e.currentTarget as HTMLElement).dataset.team);
     this.onTap('.top .back', act.leave);
     this.onTap('.size', (i) => act.size(TEAM_SIZES[i]));
+    this.onTap('.extra', (i) => act.extra(EXTRA_KEYS[i], !plan[EXTRA_KEYS[i]]));
     this.onTap('.drop', (_, e) => act.bot(teamOf(e), false));
     this.onTap('button.free', (_, e) => act.bot(teamOf(e), true));
     this.onTap('.join', (_, e) => act.team(teamOf(e)));

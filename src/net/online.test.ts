@@ -338,6 +338,7 @@ describe('messages from a client', () => {
     const input = (i: unknown) => JSON.stringify({ t: 'input', match: 1, i: [i] });
     for (const text of [
       'nonsense',
+      '{"t":"plan","plan":{"places":2,"teamSize":1,"bots":[[],[]],"boxes":"yes"}}',
       '{"t":"plan","plan":{"places":5,"teamSize":2,"bots":[]}}',
       '{"t":"plan","plan":{"places":4,"teamSize":1,"bots":[0,99]}}',
       '{"t":"hello","v":7,"key":"short","name":"Ana","champion":"tank"}',

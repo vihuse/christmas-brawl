@@ -24,6 +24,15 @@ describe('Lobby', () => {
     expect(l.canStart).toBe(true);
   });
 
+  it('keeps the switches for boxes and meteors while the teams change, and gives them to the match', () => {
+    const l = lobby({ ...FFA, boxes: true, meteors: false });
+    l.change(l.resized(2));
+    l.add(3);
+    expect(l.plan).toMatchObject({ teamSize: 2, places: 6, boxes: true, meteors: false });
+    l.change({ ...l.plan, boxes: false, meteors: true });
+    expect(l.game).toMatchObject({ teams: [2, 2, 2], boxes: false, meteors: true });
+  });
+
   it('adds and removes whole teams, never one with people and never the second last', () => {
     const l = lobby({ places: 4, teamSize: 2, bots: randomBots([1, 2]) });
     l.remove(2);
