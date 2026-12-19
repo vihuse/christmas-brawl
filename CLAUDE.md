@@ -245,8 +245,11 @@ either: [docs/roadmap.md](docs/roadmap.md).
 - `src/sim/bot.ts` returns an Intent per step from what its team can see. No other access.
 - They play champions, not skeletons. Shot skills: when a target is in range and in the
   clear. Self skills: after taking damage, and melee bots also to close in within 8 units. Skill level is data in `src/data/bots.ts`.
-- Aggressive is the base: the user prefers it to a bot that hesitates. `src/sim/botPlan.ts` picks a plan (fight, retreat, hide, help) and keeps
-  it 3 to 5 s. Only a dead mate, low HP or an almost dead enemy changes it earlier, each once. A test limits the changes.
+- Aggressive is the base: the user prefers it to a bot that hesitates. `src/sim/botPlan.ts` picks a plan (fight, retreat, hide, help, regroup) and keeps
+  it 3 to 5 s. Only a dead mate, low HP, an almost dead enemy, the first enemy that comes near or losing its mates changes it earlier, each once.
+  A test limits the changes.
+- They play as a team (`TEAM`, `ALONE_ODDS`), warriors above all: enemies that are alive and could be near soon count in part, from what
+  everyone knows (who is dead) and where their team last saw each. Alone they mostly hide, go to a mate or wait for one.
 - In trouble (retreat, hide) `src/sim/botEscape.ts` picks by chance: bush, cover, open, bait, fight, heal, mate. Odds (`ODDS`, `CHARACTER_ODDS`) and
   the differences between bots (`NATURE`) are in `src/data/bots.ts`. `ESCAPE.braver` makes them fight on more in long matches: without it
   some 3 v 3 never end.

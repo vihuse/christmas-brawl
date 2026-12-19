@@ -79,6 +79,12 @@ export const CHARACTER_ODDS: Record<Character, Partial<Record<Choice, number>>> 
   loyal: { mate: 3, fight: 1.5 },
 };
 
+/** What changes when there may be more enemies than friends around: one that is not hurt, but alone. */
+export const ALONE_ODDS: Record<'melee' | 'ranged', Partial<Record<Choice, number>>> = {
+  melee: { fight: 0.3, mate: 4 },
+  ranged: { fight: 0.6, mate: 2.5 },
+};
+
 /** Every bot is a little different: each of these is multiplied by a number between the two, its own for the whole match. */
 export const NATURE = {
   /** The share of its HP at which it retreats. */
@@ -93,14 +99,41 @@ export const NATURE = {
 export const ESCAPE = {
   /** A place this far away counts half as much as one beside it. */
   half: 8,
+  /** It picks again every few seconds. From the second time on, to fight on is this much less likely, or everyone would in the end. */
+  secondThoughts: 0.3,
   /** With almost no HP left it fights on or baits this much less often than right below its limit. */
   scared: 0.3,
   /** Long matches make everyone braver: from `from` to `to`, in seconds, the odds to fight on grow up to this many times. */
-  braver: { from: 90, to: 240, times: 8 },
+  braver: { from: 60, to: 180, times: 12 },
   /** Seconds it may stop in a bush, if no enemy is nearby. */
   stop: [0.4, 1.2],
   /** It runs in a zigzag while a shooter can hit it: this many degrees to each side. */
   weave: 30,
+};
+
+/** How bots play together, in teams only. They know who is alive, as everyone does, and where their team last saw each enemy. */
+export const TEAM = {
+  /**
+   * An enemy that is alive and not near, but could be in a moment, counts as this much of an enemy nearby. With one in
+   * sight and one that may come, 0.7 makes 1.7 against 1: not a fair duel.
+   */
+  unseen: { melee: 0.7, ranged: 0.45 },
+  /** The same while a mate is near. */
+  unseenTogether: 0.3,
+  /** Units per second that an enemy may come closer, since it was last seen and for the next `soon` seconds. */
+  enemySpeed: 4,
+  soon: 2,
+  /** How often one that is alone, with nobody in sight, goes to its mate before it looks for a fight. */
+  regroup: { melee: 0.8, ranged: 0.55 },
+  /** How often one whose mates are all dead waits for them, if the enemies may be more. Otherwise it goes on alone. */
+  wait: { melee: 0.8, ranged: 0.6 },
+  /** Each character multiplies both. */
+  character: { aggressive: 0.9, cautious: 1.2, ambusher: 0.8, loyal: 1.25 } satisfies Record<Character, number>,
+  /** It is together with a mate this close. A mate further than `help` is too far to help in a fight, so then it is alone. */
+  close: 7,
+  help: 11,
+  /** While they look for enemies, each unit of distance between a bush and the nearest mate counts as this much more way. */
+  together: 0.6,
 };
 
 /** Melee bots look for a way past rocks and bushes to a shooter. */

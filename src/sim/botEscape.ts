@@ -1,6 +1,6 @@
 // What a bot does when it is hurt or outnumbered: one of a few things, by chance, with the odds in data/bots.ts.
 // It never stays at one spot, but goes from one to the next. How it walks, dodges and shoots is in bot.ts.
-import { CHARACTER_ODDS, ESCAPE, ODDS, PLANS, type Character, type Choice } from '../data/bots';
+import { ALONE_ODDS, CHARACTER_ODDS, ESCAPE, ODDS, PLANS, type Character, type Choice } from '../data/bots';
 import type { Crate } from './arena';
 import type { BotView } from './bot';
 import { segmentHitsBox, type Vec2 } from './collision';
@@ -33,7 +33,9 @@ export interface Trouble {
   me: Unit;
   /** The enemies that its team sees. */
   threats: readonly Unit[];
-  /** Its living mates, if it wants to get to them. */
+  /** It runs because it is alone, not because it is hurt. */
+  alone: boolean;
+  /** Its living mates. */
   mates: readonly Unit[];
   world: BotView;
   /** Seconds since its match began. */
@@ -110,7 +112,8 @@ export class Escape {
       const box = spot ? null : this.boxFor(choice, now);
       const at = spot ?? box;
       let odds = ODDS[kind][choice] * (CHARACTER_ODDS[this.character][choice] ?? 1);
-      if (choice === 'fight') odds *= threats.length ? nerve * late : 0;
+      if (now.alone) odds *= ALONE_ODDS[kind][choice] ?? 1;
+      if (choice === 'fight') odds *= threats.length ? nerve * late * (this.choice ? ESCAPE.secondThoughts : 1) : 0;
       else if (choice === 'bait') odds *= threats.length ? nerve : 0;
       else odds *= at ? ESCAPE.half / (ESCAPE.half + apart(at, me)) : 0;
       return { choice, spot, box, odds };
@@ -139,7 +142,7 @@ export class Escape {
     return best;
   }
 
-  private places(choice: Choice, { me, mates, world }: Trouble): readonly Vec2[] {
+  private places(choice: Choice, { me, mates, alone, world }: Trouble): readonly Vec2[] {
     switch (choice) {
       case 'bush':
         return world.map.bushes.flatMap((b) => b.tiles);
@@ -152,7 +155,7 @@ export class Escape {
       case 'heal':
         return me.hp < me.def.hp * 0.9 ? world.arena.drops.filter((d) => d.kind === 'heal') : [];
       case 'mate':
-        return mates.filter((m) => apart(m, me) > PLANS.stayWithin);
+        return alone ? mates.filter((m) => apart(m, me) > PLANS.stayWithin) : [];
       case 'fight':
         return [];
     }

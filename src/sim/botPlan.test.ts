@@ -205,3 +205,62 @@ describe('hunting', () => {
     expect(looked).toBe(true);
   });
 });
+
+describe('playing as a team', () => {
+  const SEEDS = Array.from({ length: 40 }, (_, seed) => seed);
+  const CHARACTERS = ['aggressive', 'aggressive', 'cautious', 'loyal'] as const;
+  const who: Who[] = [[1, 'tank'], [1, 'archer'], [2, 'tank'], [2, 'archer']];
+
+  /** A Tank whose mate just died, with one enemy in sight. How often it stays in the fight. */
+  const goesIn = (setUp: (world: World, other: Unit) => void) =>
+    SEEDS.filter((seed) => {
+      const { world, bot, run, me, others } = stage(arena01, who, CHARACTERS[seed % 4], seed);
+      const [mate, enemy, other] = others;
+      put(me, -9, 1);
+      put(mate, -9, 4);
+      put(enemy, 0, 1);
+      // In a bush.
+      put(other, 0, -9);
+      run(0.2);
+      world.damage(mate, 1e9);
+      setUp(world, other);
+      run(1);
+      return bot.plan === 'fight';
+    }).length;
+
+  it('alone, a Tank mostly plays safe while another enemy may be near, and fights if there is none', () => {
+    const unsure = goesIn(() => {});
+    expect(unsure).toBeGreaterThan(0);
+    expect(unsure).toBeLessThan(SEEDS.length * 0.5);
+    expect(goesIn((world, other) => void world.damage(other, 1e9))).toBeGreaterThan(SEEDS.length * 0.8);
+  });
+
+  it('does not know where an enemy is that its team cannot see', () => {
+    const play = (x: number) => {
+      const { run, others, path } = stage(arena01, who);
+      const [mate, enemy, other] = others;
+      put(mate, 18, 17);
+      put(enemy, 18, -17);
+      // In one bush or in another.
+      put(other, x, -9);
+      run(1);
+      return path;
+    };
+    expect(play(0)).toEqual(play(2));
+  });
+
+  it('mostly goes to its mate first if nobody is near', () => {
+    const met = SEEDS.filter((seed) => {
+      const { run, me, others } = stage(arena01, who, CHARACTERS[seed % 4], seed);
+      const [mate, a, b] = others;
+      put(me, -18, 15);
+      put(mate, 2, 15);
+      put(a, 18, -15);
+      put(b, 14, -15);
+      let close = false;
+      run(6, () => (close ||= apart(me, mate) <= 7));
+      return close;
+    }).length;
+    expect(met).toBeGreaterThan(SEEDS.length * 0.6);
+  });
+});

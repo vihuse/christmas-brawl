@@ -1,14 +1,17 @@
 // What a bot wants for the next few seconds. It keeps a plan, so that it does not hesitate; how it
 // walks and shoots meanwhile is in bot.ts.
-import { PLANS, type Character } from '../data/bots';
+import { PLANS, TEAM, type Character } from '../data/bots';
 import type { Vec2 } from './collision';
 import type { Random } from './random';
 import { canSee } from './targeting';
 import type { Team, Unit } from './unit';
 import { STEP, type World } from './world';
 
-/** fight also means looking for a fight. retreat: heal somewhere safe. hide: wait for the mates. help: go to a mate in trouble. */
-export type Plan = 'fight' | 'retreat' | 'hide' | 'help';
+/**
+ * fight also means looking for a fight. retreat: heal somewhere safe. hide: too many enemies, so wait for the mates or get to them.
+ * help: go to a mate in trouble. regroup: go to a mate before looking for a fight.
+ */
+export type Plan = 'fight' | 'retreat' | 'hide' | 'help' | 'regroup';
 
 const apart = (a: Vec2, b: Vec2) => Math.hypot(a.x - b.x, a.z - b.z);
 const share = (u: Unit) => u.hp / u.def.hp;
@@ -24,21 +27,28 @@ interface Situation {
 
 export class Planner {
   plan: Plan = 'fight';
-  /** Whom it helps. */
+  /** Whom it helps or goes to. */
   mate: Unit | null = null;
   /** Everyone of its team it has ever seen, the dead too. */
   readonly mates: Unit[] = [];
+  /** Where its team last saw each enemy that lives, and how long ago. */
+  private readonly lastSeen = new Map<Unit, { x: number; z: number; ago: number }>();
   private left = 0;
   private planFor = 0;
   private living = 0;
+  private alone = false;
   private wasLow = false;
   /** The enemy it already went after because it was almost dead. One that slips in and out of sight counts once. */
   private finishing: Unit | null = null;
   private unseenFor = Infinity;
+  /** How long no enemy in sight has been near. */
+  private farFor = Infinity;
   /** Seconds until it may run from a fight again. */
   private rest = 0;
   /** Seconds it fights on although it is outnumbered. */
   private standFor = 0;
+  /** Seconds it goes ahead without its mates, if no enemy comes near. */
+  private aheadFor = 0;
   /** The enemy it ran from. Once that one is dead, the next fight is a new one. */
   private ranFrom: Unit | null = null;
 
@@ -51,23 +61,34 @@ export class Planner {
     const living = this.mates.reduce((n, m) => n + (m.alive ? 1 : 0), 0);
     const low = share(me) < this.lowHp;
     const weak = target !== null && this.isWeak(me, target);
+    // Someone comes near: alone or not, it thinks again.
+    const close = target !== null && apart(me, target) <= PLANS.nearby;
+    const met = close && this.farFor > PLANS.calm && this.mates.length > 0;
+    this.farFor = close ? 0 : this.farFor + STEP;
     this.unseenFor = target ? 0 : this.unseenFor + STEP;
+    this.remember(me, units);
     this.rest -= STEP;
     this.standFor -= STEP;
+    this.aheadFor -= STEP;
     this.left -= STEP;
     this.planFor += STEP;
     if (this.ranFrom && !this.ranFrom.alive) {
       this.ranFrom = null;
       this.rest = 0;
     }
+    // So does one that lost its mates from sight, once each time.
+    const mate = this.mates.reduce((least, m) => (m.alive ? Math.min(least, apart(m, me)) : least), Infinity);
+    const parted = this.mates.length > 0 && !this.alone && mate > TEAM.help;
+    this.alone = mate > (this.alone ? TEAM.close : TEAM.help);
     // Only these change a plan before its time is over.
-    const big = living < this.living || (low && !this.wasLow) || (weak && target !== this.finishing);
+    const big = living < this.living || (low && !this.wasLow) || (weak && target !== this.finishing) || met || (parted && this.plan === 'fight');
+    if (this.plan === 'regroup' && this.mate && (!this.mate.alive || apart(this.mate, me) < TEAM.close - 1)) this.left = 0;
     this.living = living;
     // HP that goes up and down around the limit counts once too.
     this.wasLow = low || (this.wasLow && share(me) < this.lowHp + 0.2);
     if (weak) this.finishing = target;
     else if (target && target === this.finishing) this.finishing = null;
-    if (big || this.left <= 0) this.decide({ me, target, seen: units.filter((u) => u.team !== me.team && u.alive && canSee(me.team, u, units)) }, low, weak);
+    if (big || this.left <= 0) this.decide({ me, target, seen: units.filter((u) => this.lastSeen.get(u)?.ago === 0) }, low, weak);
     return this.plan;
   }
 
@@ -81,7 +102,7 @@ export class Planner {
   /** After a death everything starts again. */
   reset(): void {
     this.set('fight');
-    this.left = this.rest = this.standFor = 0;
+    this.left = this.rest = this.standFor = this.aheadFor = 0;
     this.wasLow = false;
     this.ranFrom = this.mate = this.finishing = null;
   }
@@ -111,21 +132,71 @@ export class Planner {
     if (low && this.unseenFor > PLANS.calm) return 'retreat';
     if (this.standFor <= 0 && this.outnumbered(me, seen)) return 'hide';
     this.mate = this.inTrouble(me, seen);
-    return this.mate ? 'help' : 'fight';
+    if (this.mate) return 'help';
+    return this.aheadFor <= 0 && this.farFor > 0 && this.mates.length ? this.together(me) : 'fight';
+  }
+
+  /** No enemy near: goes to a mate, waits for one, or goes ahead, by chance. */
+  private together(me: Unit): Plan {
+    const living = this.mates.filter((m) => m.alive);
+    if (living.some((m) => apart(m, me) <= TEAM.close)) return 'fight';
+    const kind = me.def.basic.kind === 'melee' ? 'melee' : 'ranged';
+    const will = this.random() / TEAM.character[this.character];
+    if (living.length && will < TEAM.regroup[kind]) {
+      this.mate = living.reduce((a, b) => (apart(b, me) < apart(a, me) ? b : a));
+      return 'regroup';
+    }
+    if (!living.length && this.enemiesNear(me, 1) > 1 && will < TEAM.wait[kind]) return 'hide';
+    // It does not ask itself again at once.
+    this.aheadFor = PLANS.stand;
+    return 'fight';
+  }
+
+  private remember(me: Unit, units: World['units']): void {
+    for (const u of units) {
+      if (u.team === me.team) continue;
+      let last = this.lastSeen.get(u);
+      if (!u.alive) {
+        if (last) this.lastSeen.delete(u);
+      } else if (canSee(me.team, u, units)) {
+        if (!last) this.lastSeen.set(u, (last = { x: 0, z: 0, ago: 0 }));
+        last.x = u.x;
+        last.z = u.z;
+        last.ago = 0;
+      } else if (last) last.ago += STEP;
+      // Alive, as everyone knows, but nobody of its team has seen it yet.
+      else this.lastSeen.set(u, { x: 0, z: 0, ago: Infinity });
+    }
+  }
+
+  /** How many enemies of one team are near, with those that may be. */
+  private enemiesNear(me: Unit, friends: number): number {
+    const kind = me.def.basic.kind === 'melee' ? 'melee' : 'ranged';
+    const maybe = friends > 1 ? TEAM.unseenTogether : TEAM.unseen[kind];
+    const teams = new Map<Team, number>();
+    const add = (u: Unit, n: number) => teams.set(u.team, (teams.get(u.team) ?? 0) + n);
+    for (const [u, last] of this.lastSeen) {
+      if (!u.alive) continue;
+      const distance = apart(last, me);
+      if (last.ago === 0 && distance <= PLANS.nearby) add(u, 1);
+      else if (distance - (last.ago + TEAM.soon) * TEAM.enemySpeed <= PLANS.nearby) add(u, maybe);
+    }
+    return Math.max(0, ...teams.values());
   }
 
   private isWeak(me: Unit, enemy: Unit): boolean {
     return share(enemy) <= PLANS.almostDead && apart(me, enemy) <= PLANS.nearby;
   }
 
-  /** More enemies of one team near it than friends. In a free-for-all the others fight each other too, so there it never is. */
+  /**
+   * More enemies of one team near it than friends, also counting those that may be near. Only with one in sight, or it would
+   * run from shadows. In a free-for-all the others fight each other too, so there it never is.
+   */
   private outnumbered(me: Unit, seen: readonly Unit[]): boolean {
     if (!this.mates.length) return false;
-    const friends = 1 + this.mates.filter((m) => m.alive && apart(m, me) <= PLANS.nearby).length;
-    const teams = new Map<Team, number>();
-    for (const u of seen) if (apart(u, me) <= PLANS.nearby) teams.set(u.team, (teams.get(u.team) ?? 0) + 1);
-    const enemies = Math.max(0, ...teams.values());
-    if (enemies > friends) return true;
+    const friends = 1 + this.mates.filter((m) => m.alive && apart(m, me) <= TEAM.help).length;
+    const enemies = seen.filter((u) => apart(u, me) <= PLANS.nearby).length;
+    if (enemies && this.enemiesNear(me, friends) > friends) return true;
     // Where it hides it sees nobody. It stays there until the mate is back.
     return this.plan === 'hide' && enemies === 0 && this.planFor < PLANS.hideTime && this.mates.some((m) => !m.alive);
   }

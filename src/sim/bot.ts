@@ -1,7 +1,7 @@
 // A computer player. It sees what a person in its place would see and returns an
 // Intent, like the touch controls do. It has no other way to act on the World.
 import { BOXES } from '../data/arena';
-import { AMBUSH, BOT, CAUTIOUS, CHARACTERS, ESCAPE, FLANK, HUNT, NATURE, OLD_CHARACTERS, PLANS, type Character, type Choice } from '../data/bots';
+import { AMBUSH, BOT, CAUTIOUS, CHARACTERS, ESCAPE, FLANK, HUNT, NATURE, OLD_CHARACTERS, PLANS, TEAM, type Character, type Choice } from '../data/bots';
 import { aimReach } from '../data/types';
 import type { Crate } from './arena';
 import { canHit, Escape, inSight } from './botEscape';
@@ -164,6 +164,10 @@ export class Bot {
 
   private engage(me: Unit, enemy: Target | null, helped: Unit | null, world: BotView): Intent {
     this.escape.reset();
+    if (this.plan === 'regroup' && (!enemy || apart(enemy.at, me) > PLANS.nearby)) {
+      const mate = this.planner!.mate;
+      if (mate?.alive) return this.walk(me, mate, world);
+    }
     const lurking = helped ? null : this.lurk(me, enemy, world);
     if (lurking) return lurking;
     // One that stays with its mate does not run after an enemy at the other end of the map.
@@ -182,8 +186,8 @@ export class Bot {
   private leave(me: Unit, enemy: Target | null, plan: Plan, world: BotView): Intent {
     this.hideout = null;
     const threats = world.units.filter((u) => u.team !== me.team && u.alive && canSee(me.team, u, world.units));
-    const mates = plan === 'hide' ? this.planner!.mates.filter((m) => m.alive) : [];
-    const stop = this.escape.step({ me, threats, mates, world, time: this.clock });
+    const mates = this.planner!.mates.filter((m) => m.alive);
+    const stop = this.escape.step({ me, threats, alone: plan === 'hide', mates, world, time: this.clock });
     const { spot, box, choice } = this.escape;
     if (choice === 'fight') {
       this.planner!.stand();
@@ -535,14 +539,15 @@ export class Bot {
   }
 
   private nextBush(me: Unit, world: BotView): Vec2 {
-    // A loyal one looks around its mate.
-    const mate = this.character === 'loyal' ? nearestTo(me, this.planner!.mates.filter((m) => m.alive)) : null;
+    const mate = nearestTo(me, this.planner!.mates.filter((m) => m.alive));
+    // A loyal one looks around its mate, the others not far from it.
+    const centre = this.character === 'loyal' && mate ? mate : me;
     let best: Vec2 = { x: 0, z: 0 };
     let least = Infinity;
     for (const bush of world.map.bushes) {
       const at = bush.tiles[Math.floor(this.random() * bush.tiles.length)];
       const ago = this.clock - (this.checked.get(bush) ?? -Infinity);
-      const cost = apart(at, mate ?? me) + this.random() * HUNT.chance + (ago < HUNT.again ? 100 - ago : 0);
+      const cost = apart(at, centre) + (mate ? apart(at, mate) * TEAM.together : 0) + this.random() * HUNT.chance + (ago < HUNT.again ? 100 - ago : 0);
       if (cost >= least) continue;
       least = cost;
       best = at;

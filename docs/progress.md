@@ -2,6 +2,12 @@
 
 One entry per milestone, newest first. How things work now is in `CLAUDE.md`.
 
+## M8.1 after the third test (2026-12-19)
+- Meteors get worse from 60 to 120 s. 6 boxes and 3 barrels, each with its own timer. Barrels break rocks and bushes.
+- One settings button instead of three; the fps line only with debug numbers.
+- Bots play as a team. It changes how they act, not how strong they are: 71% in 2 v 2 and 75% in 3 v 3 against the bots without plans, as before.
+- 6,600 bot matches all ended, the longest after 6:14 (3 v 3). Bots get braver from 60 to 180 s now, or it would be longer.
+
 ## M8.1 after the second test (2026-12-19)
 - The faces of dead mates have a fixed place below the fps line. Meteors get more frequent and harder from 2 to 4 minutes. Buffs last 10 s.
 - Bots never stand around, hunt, and do different things when they are in trouble. Each is a little different.
