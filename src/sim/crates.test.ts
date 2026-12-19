@@ -92,6 +92,18 @@ describe('boxes', () => {
     expect(only(after, 'hit').map((e) => e.unit).sort()).toEqual([me.id, enemy.id]);
     expect([arena.crates, arena.areas, arena.drops]).toEqual([[], [], []]);
   });
+  it('break the rocks and bushes in their circle when they explode, but no walls', () => {
+    const { world } = new Match(map, { teams: [1, 1] }, [], 1);
+    const { rocks, walls } = world.map;
+    const [rock] = rocks;
+    world.change({ type: 'crate', crate: { id: 99, x: rock.x + 2, z: rock.z, hx: 0.75, hz: 0.75, hp: 1, explosive: true, lit: false } });
+    world.mark({ kind: 'blast', x: rock.x + 2, z: rock.z, left: 0, radius: 0.5, damage: 0, breaksCover: false });
+    for (let i = 0; i < (BOXES.explosion.warning + 0.2) / STEP; i++) world.step(new Map());
+    const inside = (p: { x: number; z: number }) => Math.hypot(p.x - rock.x - 2, p.z - rock.z) <= BOXES.explosion.radius;
+    expect(world.map.rocks).toEqual(rocks.filter((r) => !inside(r)));
+    expect(world.map.rocks.length).toBeLessThan(map.rocks.length);
+    expect(world.map.walls).toEqual(walls);
+  });
   it('look about to break only when one more hit from any champion breaks them', () => {
     const { crate } = field('archer', false);
     const weakest = Math.min(...Object.values(CHAMPIONS).map((c) => c.basic.damage));

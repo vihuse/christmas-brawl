@@ -115,7 +115,7 @@ either: [docs/roadmap.md](docs/roadmap.md).
   `src/sim/map.ts` parses them and reports the row of any mistake. The border must be all `X`.
 - A tile is 2 x 2 units. `arena01` is 23 x 20 tiles, 6 bush patches, mirror symmetry on both axes, with
   3 spawns for each of teams 1 to 4 in the corners and one for teams 5 to 8 at the sides.
-- WALL: regular dark purple blocks, indestructible. ROCK: grey boulders. Only meteors break
+- WALL: regular dark purple blocks, indestructible. ROCK: grey boulders. Only meteors and barrels break
   rocks and bushes (`World.breakCover`). Both block movement, projectiles and swings.
 - A box looks whole, cracked or about to break (`crateState`): the last one only when one more hit from any champion breaks it.
 - BOX: players read "box", the code says `Crate` (`src/sim/crates.ts`), because a `Box` is a shape in `collision.ts`. All values of

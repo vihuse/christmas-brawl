@@ -36,8 +36,8 @@ export const BOXES = {
     warning: 0.25,
     radius: 3,
     damage: 60,
-    /** Whether it also breaks rocks and bushes. */
-    breaksCover: false,
+    /** Whether it also breaks the rocks and bushes whose middle is in the circle. */
+    breaksCover: true,
   },
 };
 
