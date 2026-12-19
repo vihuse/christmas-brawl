@@ -33,10 +33,8 @@ export interface ShownUnit {
 /** A team mate of the player, alive or waiting for the respawn. */
 export interface ShownMate {
   unit: Unit;
-  /** Where it is, where it fell, or where its circle is. */
+  /** Where it is drawn. */
   at: Vec2;
-  /** Its circle is there. */
-  marked: boolean;
 }
 
 /** Damage that the player can see. */
@@ -121,7 +119,7 @@ export class MatchView {
     this.hold.clear();
     for (const unit of world.units) this.add(unit);
     this.mates.length = 0;
-    for (const unit of world.all) if (unit.team === me.team && unit !== me) this.mates.push({ unit, at: unit, marked: false });
+    for (const unit of world.all) if (unit.team === me.team && unit !== me) this.mates.push({ unit, at: unit });
     // Who comes back into a match may still wait for their respawn.
     this.mine = this.units.find((v) => v.unit === me) ?? this.add(me);
     this.followed = this.mine;
@@ -178,13 +176,7 @@ export class MatchView {
       else if (c.explosive && crateState(c) === 'breaking') vfx.smoulder(c);
     }
     for (const drop of arena.drops) vfx.drop(drop, drop.kind);
-    for (const mate of this.mates) {
-      const { unit } = mate;
-      const view = this.units.find((v) => v.unit === unit);
-      const mark = unit.alive ? null : this.marks.at(unit.id);
-      mate.marked = mark !== null;
-      mate.at = mark ?? view?.pose ?? unit;
-    }
+    for (const mate of this.mates) mate.at = this.units.find((v) => v.unit === mate.unit)?.pose ?? mate.unit;
 
     // A body stays in view for a moment before the camera moves on to a team mate.
     this.atBody = this.followed.unit.alive ? 0 : this.atBody + dt;

@@ -170,7 +170,7 @@ either: [docs/roadmap.md](docs/roadmap.md).
 - On touch the player stays at or above the centre of the screen and away from the side edges
   (`CAMERA.touch`), because thumbs cover the lower corners.
 - After a death the camera stays 0.8 s at the body, then moves to a living mate in 0.3 s (`changeTime`), and back as fast.
-- Team mates off the screen show as faces at its edge (`src/ui/mateFaces.ts`), the dead with their countdown. New things on the
+- Team mates off the screen show as faces at its edge (`src/ui/mateFaces.ts`). The dead show with their countdown below the fps line, always there. New things on the
   screen during a match belong in its `BLOCKS`, so that faces keep clear of them.
 - All camera, shake and quality values are in `src/render/config.ts`.
 - While aiming, the camera shifts so the whole range plus one tile is on screen (0.25 s in and

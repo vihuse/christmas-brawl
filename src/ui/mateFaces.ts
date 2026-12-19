@@ -13,8 +13,8 @@ const BLOCKS = '.touch-controls .stick, .skill-icon, .mobile-shell .corner butto
 const LOOK_EVERY = 0.4;
 /** The point of a unit that has to be on the screen, above the ground. */
 const HEIGHT = 1;
-/** Takes any point on the screen past its edge, in the same direction. */
-const FAR = 1000;
+/** Where the dead are, in pixels: at the left edge, below the fps line, one under the other. */
+const DEAD = { left: 8, top: 34, gap: 6 };
 
 interface Face {
   el: HTMLElement;
@@ -23,13 +23,15 @@ interface Face {
   /** What it shows now. The page is only touched when it changes. */
   health: number;
   left: number;
+  /** Its place among the dead, or -1. It keeps it until it is back. */
+  place: number;
   x: number;
   y: number;
 }
 
 /**
- * Small faces at the edge of the screen: team mates who are off it, with their HP, and the dead
- * with their countdown, until their circle is in sight.
+ * Small faces: team mates who are off the screen, at its edge with their HP, and the dead with
+ * their countdown, always in the same place at the side, until they are back.
  */
 export class MateFaces {
   private readonly root = document.createElement('div');
@@ -58,26 +60,43 @@ export class MateFaces {
     const { innerWidth: w, innerHeight: h } = window;
     taken.length = 0;
     for (const block of this.blocks) taken.push(block);
-    for (const { unit, at, marked } of mates) {
+    const r = this.radius;
+    for (const { unit } of mates) {
+      const face = this.faces.get(unit) ?? this.create(unit);
+      if (unit.alive) face.place = -1;
+      else if (face.place < 0) face.place = this.freePlace();
+      if (face.place < 0) continue;
+      const x = this.screen.left + DEAD.left + r;
+      const y = this.screen.top + DEAD.top + r + face.place * (2 * r + DEAD.gap);
+      this.show(face, unit, x, y);
+      taken.push({ left: x - r, right: x + r, top: y - r, bottom: y + r });
+    }
+    for (const { unit, at } of mates) {
+      if (!unit.alive) continue;
       this.point.set(at.x, HEIGHT, at.z).project(camera);
       const x = ((this.point.x + 1) / 2) * w;
       const y = ((1 - this.point.y) / 2) * h;
-      const inSight = x >= 0 && x <= w && y >= 0 && y <= h;
-      const face = this.faces.get(unit) ?? this.create(unit);
-      const hidden = inSight && (unit.alive || marked);
-      if (face.el.hidden !== hidden) face.el.hidden = hidden;
-      if (hidden) continue;
-      const r = this.radius;
-      // Where someone fell can be in sight. Their face still goes to the edge, out of the way.
-      const far = inSight ? FAR : 1;
-      const toward = { x: w / 2 + (x - w / 2) * far, y: h / 2 + (y - h / 2) * far };
-      const spot = edgeSpot(toward, r, this.screen, taken);
+      const face = this.faces.get(unit)!;
+      if (x >= 0 && x <= w && y >= 0 && y <= h) {
+        face.el.hidden = true;
+        continue;
+      }
+      const spot = edgeSpot({ x, y }, r, this.screen, taken);
       taken.push({ left: spot.x - r, right: spot.x + r, top: spot.y - r, bottom: spot.y + r });
       this.show(face, unit, spot.x, spot.y);
     }
   }
 
+  private freePlace(): number {
+    for (let place = 0; ; place++) {
+      let free = true;
+      for (const face of this.faces.values()) if (face.place === place) free = false;
+      if (free) return place;
+    }
+  }
+
   private show(face: Face, unit: Unit, x: number, y: number): void {
+    face.el.hidden = false;
     if (!(Math.abs(x - face.x) < 0.5 && Math.abs(y - face.y) < 0.5)) {
       face.x = x;
       face.y = y;
@@ -107,6 +126,7 @@ export class MateFaces {
       count: el.querySelector('b')!,
       health: NaN,
       left: NaN,
+      place: -1,
       x: NaN,
       y: NaN,
     };

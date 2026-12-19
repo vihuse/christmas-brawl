@@ -53,11 +53,6 @@ export class SpawnMarks {
     mark.group.visible = true;
   }
 
-  /** Where a unit comes back, if that is known. */
-  at(unit: number): Vec2 | null {
-    return this.marks.find((m) => m.unit === unit)?.group.position ?? null;
-  }
-
   hide(unit: number): void {
     for (const mark of this.marks) if (mark.unit === unit) this.free(mark);
   }

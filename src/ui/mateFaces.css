@@ -41,5 +41,5 @@
   overflow: hidden;
 }
 .mate .hp > div { height: 100%; transform-origin: left; background: #2f7dff; }
-.mate.dead i { border-color: #8a8a8a; filter: grayscale(1) brightness(0.55); }
+.mate.dead i { border-color: #8a8a8a; filter: grayscale(1) brightness(0.7); }
 .mate.dead .hp { display: none; }
