@@ -4,8 +4,8 @@
 get in its way. The current milestones are in `CLAUDE.md`.
 
 ## Next milestones
-**Target: about 2 minutes per match with real players.** There will be no shrinking zone.
-- **M8.1: boxes and meteors.** The plan and the open decisions are in [m8-plan.md](m8-plan.md).
+**Target: about 2 minutes per match with real players.** A shrinking zone may take the place of the meteors, if they do not work out.
+- **M8.1: boxes and meteors.** Built, the user tests it. See [m8-plan.md](m8-plan.md).
 - **M8.2: rare effects that hit everyone**: all tiny, all giant, lightning.
 - **M9: new champions**, in two batches, see below.
 - **M10: boss and a bigger map.** Then the **map editor** in the menu, which writes the ASCII format (the lobby already has a
@@ -46,7 +46,7 @@ Build each once, for everything that needs it:
 ## Match rules
 - **Respawn in team modes.** Built in M7.4: after 10 s beside a living team mate, and the last team
   standing still wins. Maybe later another mode: first to N kills, or most kills when the time is up.
-- **Boxes and meteors** bring players out of the bushes and end matches. See [m8-plan.md](m8-plan.md).
+- **Boxes** are reasons to move. **Meteors** are an occasional event and an experiment. See [m8-plan.md](m8-plan.md).
 - **Free-for-all is winner-takes-all.** Later, against teaming up in it: a "truce breaker".
   Enemies who stay close for about 6 s without hurting each other get revealed.
 

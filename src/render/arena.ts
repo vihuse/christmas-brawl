@@ -76,7 +76,7 @@ function instanced(geometry: THREE.BufferGeometry, material: THREE.Material, til
     place.updateMatrix();
     mesh.setMatrixAt(i, place.matrix);
   });
-  // Its own shadow is painted on the ground once, see ground.ts.
+  // Its own shadow is a flat shape of its own, see coverShadows.ts.
   mesh.receiveShadow = true;
   return mesh;
 }

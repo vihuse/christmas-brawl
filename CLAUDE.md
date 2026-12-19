@@ -22,7 +22,9 @@
   ghost rooms; good on the PC, its tests on phone and iPad and of ghost matches are still to come. **M7.6**: avatars,
   hidden picks, random, respawn mark; good on the PC. **M7.7 built**: the respawn circle saves the team, faces of team
   mates at the edge. **Now: the user tests all of it on iPhone, iPad and several devices**, from https://main--capable-cocada.netlify.app/.
-- **Next: M8.1, boxes and meteors**, after the user's OK on [docs/m8-plan.md](docs/m8-plan.md) and its decisions. Then M8.2 to
+- **M8.1 built**: boxes, a meteor now and then, characters for bots, lobby switches. See [docs/m8-plan.md](docs/m8-plan.md). **The user
+  tests it and tunes `src/data/arena.ts` by playing**: never tune it from bot matches. Meteors are an experiment that may go.
+- **Next:** M8.2 to
   M10 in [docs/roadmap.md](docs/roadmap.md). Target: about 2 minutes per match with real players, tuned by the user from real
   matches. Bot matches only find crashes and endless matches.
 - **Direction:** not a Brawl Stars clone. New modes and champions come from the user's own ideas: ask before adding any.
@@ -43,6 +45,12 @@ either: [docs/roadmap.md](docs/roadmap.md).
 ### Architecture rule
 - `src/sim` is the game: `World.step(intents)` advances it by `STEP` (1/30 s, always) and returns events.
   It never imports three.js, the DOM, rendering or input; `world.test.ts` checks this.
+- `src/sim/arena.ts` holds what stands on the map now: rocks and bushes left, boxes, drops, circles on the floor. It changes
+  only through an `ArenaEvent` (`World.change`), and everyone gets every one of them. `OnlineMatch` applies them at once and plays
+  their effects later. `saved()` gives the events for someone who comes back into a match. Never change the parsed map:
+  all matches share it. `solids` is always the same array.
+- A circle on the floor is an `Area`, set by `World.mark`: what it looks like, size, time, damage, whether it breaks cover.
+  Use it for everything that announces itself on the floor.
 - `src/sim/match.ts` sets up one match: people in their teams, bots in the rest. Same seed and
   Intents, same match. No `Math.random` in the sim; use `random.ts`.
 - `FixedClock` turns frames into steps. `render/pose.ts` draws the way between the last two
@@ -60,6 +68,7 @@ either: [docs/roadmap.md](docs/roadmap.md).
     room and the game against bots share it. In a free-for-all a place may be empty; it is left out of the match, and
     from the third on it disappears. Teams of 2 and 3 are always full and equal: bots fill them, and the host
     adds and removes whole teams, never one with people and never the second last.
+  - Boxes and meteors are switches in the plan (`EXTRAS` in `modes.ts`), for the host, on by default.
   - `LobbyPlan.bots` has the pick of every bot, per team. A pick (`src/data/picks.ts`) is a champion or 'random', which
     `Match` resolves from its seed. `tell()` sends each player the picks of their own team; those of people in other
     teams are null until `start`. Keep it so in every new message: nobody may pick against them.
@@ -102,13 +111,15 @@ either: [docs/roadmap.md](docs/roadmap.md).
 
 ### Map and arena
 - Maps are ASCII grids in `src/data/maps/`, one character per tile:
-  `X` wall, `#` rock, `B` bush, `.` floor, `1` to `9` spawn of that team, one tile per member.
+  `X` wall, `#` rock, `B` bush, `o` place for a box, `.` floor, `1` to `9` spawn of that team, one tile per member.
   `src/sim/map.ts` parses them and reports the row of any mistake. The border must be all `X`.
 - A tile is 2 x 2 units. `arena01` is 23 x 20 tiles, 6 bush patches, mirror symmetry on both axes, with
   3 spawns for each of teams 1 to 4 in the corners and one for teams 5 to 8 at the sides.
-- WALL: regular dark purple blocks, indestructible. ROCK: grey boulders with HP in
-  `World.rocks`; nothing damages them yet. Both block movement, projectiles and swings.
-- `World.solids` merges walls and rocks into few boxes. Rebuild it when a rock breaks.
+- WALL: regular dark purple blocks, indestructible. ROCK: grey boulders. Only meteors break
+  rocks and bushes (`World.breakCover`). Both block movement, projectiles and swings.
+- BOX: players read "box", the code says `Crate` (`src/sim/crates.ts`), because a `Box` is a shape in `collision.ts`. All values of
+  boxes, drops, explosions, meteors and the bush rule are in `src/data/arena.ts`.
+- `World.solids` merges walls and rocks into few boxes; crates stay apart in it.
 - BUSH: walkable, green, waist-high. Fades about 2 tiles around the player's unit and
   squashes once on entering; no other movement, because sway hid projectiles.
   `src/render/bushes.ts` draws them in two passes (depth, then colour) while faded, so
@@ -118,7 +129,7 @@ either: [docs/roadmap.md](docs/roadmap.md).
 - `canSee` in `src/sim/targeting.ts` is the only visibility rule: a bush hides a unit from
   other teams unless one of them is within 2.5 units or it attacked or took damage in the last second (`Unit.reveal`).
   Drawing, auto-aim and bots all use it. A team shares what it sees. After 90 s
-  (`BUSHES_HIDE_FOR` in `rules.ts`) bushes hide nobody. There will be no shrinking zone.
+  (`BUSHES.hideFor` in `data/arena.ts`, null is never) bushes hide nobody. Hiding and healing in a bush is a valid strategy.
 - The floor is light sand. Player bolts and aim shapes are blue, enemy bolts red;
   pale colours disappear on the sand.
 
@@ -129,6 +140,7 @@ either: [docs/roadmap.md](docs/roadmap.md).
 - Mouse: left click attacks; hold E or the right button to see the skill's aim, release to use it.
 - An uncharged special does nothing: no aim, no capture. Its touch area then belongs to the attack
   stick (`pickStick`), and E or the right button is ignored (`src/input/skillPress.ts`).
+- A tap that reaches no enemy goes for the nearest box in reach (`boxInReach`), never an explosive one that would hurt the player.
 - Mouse only: a melee click swings at a visible enemy within range + 1 and 45 degrees of it
   (`meleeAssist` in `targeting.ts`). Not on touch, not for ranged attacks.
 - Each skill has an `aim` shape (line, cone, circle, self) in its data, drawn by
@@ -174,8 +186,8 @@ either: [docs/roadmap.md](docs/roadmap.md).
   under "Last matches" in the menu.
 - Every build has a name (`__BUILD__`, set in `vite.config.ts`), shown in the menu. The page
   reloads itself in the menus when `version.json` names a newer one (`src/ui/updater.ts`).
-- Only units cast live shadows. `src/render/ground.ts` paints the shadows of walls, rocks and
-  bushes on the ground once. A rock that breaks will need its shadow painted away.
+- Only units, boxes and the meteor cast live shadows. `src/render/ground.ts` paints those of the walls on the ground once.
+  Rocks and bushes have flat shapes of their own (`coverShadows.ts`), because they can break.
 - `src/assets/mergeCharacter.ts` makes one mesh of a character and its weapons. They must
   share one texture.
 - Nothing that runs every frame or sim step should create objects without need: reuse them, as
@@ -198,7 +210,7 @@ either: [docs/roadmap.md](docs/roadmap.md).
 - Stats are data in `src/data/champions.ts`; its top comment explains each one. The user
   tunes balance by hand: do not change those values unasked.
 - `npm run balance` plays 200 Archer against Tank bot duels; `npm run balance tank.hp=290`
-  also tries that one change, `a=1+b=2` tries two at once. Target: Archer wins 40 to 55%, typical duel 15 to 25 s.
+  also tries that one change, `a=1+b=2` tries two at once. Plain bots, no boxes or meteors. Target: Archer wins 40 to 55%, typical duel 15 to 25 s.
 - Balance on 2026-12-16: Archer 160 HP, 22 per bolt, 1.1 s reload; Tank 290 HP, 30 per swing,
   0.8 s reload, range 3.0, special immune for 1.5 s without any speed. 1000 duels: Archer wins 25%,
   typical duel 15 s. The user keeps this and will tune with real players. `champions.ts` has the truth if this line is old.
@@ -231,6 +243,9 @@ either: [docs/roadmap.md](docs/roadmap.md).
 - `src/sim/bot.ts` returns an Intent per step from what its team can see. No other access.
 - They play champions, not skeletons. Shot skills: when a target is in range and in the
   clear. Self skills: after taking damage, and melee bots also to close in within 8 units. Skill level is data in `src/data/bots.ts`.
+- Each bot of a match is normal, cautious or an ambusher, by chance (`CHARACTERS` in `src/data/bots.ts`). All of them leave circles on
+  the floor, fetch boxes and drops when no enemy is in sight, and shooters use explosive boxes.
+- Two bots can wait for each other for ever. After a change to bots, sweep hundreds of matches in all setups, also with `BUSHES.hideFor` null.
 - `src/sim/steering.ts` keeps movement calm: send every bot direction through `Steering.move`.
   Tests limit how often it may swing left and right.
 - `src/sim/path.ts` finds the way around rocks. A test checks that bot matches always end.
@@ -238,6 +253,7 @@ either: [docs/roadmap.md](docs/roadmap.md).
 ### Statuses and skills
 - `src/sim/status.ts` holds the statuses of one unit. Values are data (`StatusEffect`); the
   same kind twice keeps the longer time and the higher amount. Poison and heal tick every 0.5 s.
+- `strength` is more damage on attacks and the special, not on explosions.
 - `haste` speeds up running only, `frenzy` running and attacks.
 - Give `applyStatus` a source for anything that deals damage over time. The source
   is `by` in the `death` event.
@@ -374,7 +390,7 @@ ui/ (HTML/CSS overlay) · assets/ · data/ · debug/
 - M7.5 live champions, whole teams, stale matches and rooms — BUILT, tested on the PC only
 - M7.6 avatars, hidden picks, random, respawn mark — BUILT, tested on the PC only
 - M7.7 respawn circle saves the team, team mates at the edge — BUILT, waiting for the user's test
-- M8.1 boxes and meteors — PLANNED, waiting for the user's decisions
+- M8.1 boxes and meteors — BUILT, waiting for the user's test
 - M8.2 rare effects, M9 new champions, M10 boss and bigger map: see docs/roadmap.md
 ## Working rules
 - Keep it simple and readable. No new libraries without asking.

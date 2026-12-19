@@ -2,6 +2,16 @@
 
 One entry per milestone, newest first. How things work now is in `CLAUDE.md`.
 
+## M8.1: boxes and meteors (2026-12-19)
+- Rocks and bushes can break, on every page at once. Their shadows are shapes of their own now, so nothing is painted again
+  during a match.
+- Boxes: heal, speed or damage inside, or a red barrel that explodes. Meteors: one now and then at a random place, as an
+  experiment in its own files. Each has a switch in the lobby.
+- The user changed the plan: no growing waves, nothing aimed at players who hide. The 90 s bush rule stays, as a value.
+- Bots are normal, cautious or ambushers, leave circles on the floor and use boxes.
+- Found by playing 4,200 bot matches: two bots that waited for each other for ever. Once two Archers with an explosive box between
+  them, once two bots that turned back to a box each time they lost sight of each other.
+
 ## M7.7: the circle saves the team, team mates at the edge (2026-12-19)
 The user's test of M7.6 on the PC went well. iPhone, iPad and several devices at once are still to come.
 
