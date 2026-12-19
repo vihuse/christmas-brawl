@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BOXES } from '../data/arena';
-import { AMBUSH, BOT, CAUTIOUS, type Character } from '../data/bots';
+import { AMBUSH, BOT, CAUTIOUS, NATURE, type Character } from '../data/bots';
 import { CHAMPIONS, type ChampionKey } from '../data/champions';
 import { arena01 } from '../data/maps/arena01';
 import { ALL_EXTRAS, fullTeams, matchName, placesFor, TEAM_SIZES } from '../data/modes';
@@ -182,12 +182,12 @@ function zigzagMeter() {
 
 describe('Bot', () => {
   /** A bot of team 1 against a Tank of team 2 that stands still. */
-  const setup = (champion: ChampionKey, rows: string[], character: Character = 'aggressive') => {
+  const setup = (champion: ChampionKey, rows: string[], character: Character = 'aggressive', seed = 3) => {
     const world = new World(parseMap(rows.join('\n')), [
       { team: 1, def: CHAMPIONS[champion] },
       { team: 2, def: CHAMPIONS.tank },
     ]);
-    const bot = new Bot(0, 3, character);
+    const bot = new Bot(0, seed, character);
     const run = (seconds: number) => {
       const intents: Intent[] = [];
       for (let i = 0; i < seconds / STEP; i++) {
@@ -294,14 +294,17 @@ describe('Bot', () => {
   });
   it('cautious: runs when it is hurt, but not for ever', () => {
     const rows = ['XXXXXXXXX', ...Array(4).fill('X.......X'), 'X...2...X', 'X...1...X', ...Array(8).fill('X.......X'), 'XXXXXXXXX'];
-    const { run, me, enemy } = setup('tank', rows, 'cautious');
-    me.hp = me.def.hp * (CAUTIOUS.lowHp - 0.1);
-    run(1);
-    expect(me.z - enemy.z).toBeGreaterThan(5);
-    me.hp = 1;
-    // Runs, heals and comes back.
-    run(40);
-    expect(enemy.hp).toBeLessThan(enemy.def.hp);
+    let ran = 0;
+    for (let seed = 0; seed < 20; seed++) {
+      const { run, me, enemy } = setup('tank', rows, 'cautious', seed);
+      me.hp = me.def.hp * (CAUTIOUS.lowHp * NATURE.lowHp[0] - 0.05);
+      run(1);
+      if (me.z - enemy.z > 5) ran++;
+      // Heals and comes back.
+      run(60);
+      expect(enemy.hp, `seed ${seed}`).toBeLessThan(enemy.def.hp);
+    }
+    expect(ran).toBeGreaterThan(6);
   });
   it('goes for boxes and takes what they drop when nobody is in sight', () => {
     const { world, run } = setup('tank', ['XXXXXXXXX', 'X1......X', 'X.......X', 'X...XXXXX', 'X...X2..X', 'XXXXXXXXX']);

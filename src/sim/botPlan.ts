@@ -37,10 +37,13 @@ export class Planner {
   private unseenFor = Infinity;
   /** Seconds until it may run from a fight again. */
   private rest = 0;
+  /** Seconds it fights on although it is outnumbered. */
+  private standFor = 0;
   /** The enemy it ran from. Once that one is dead, the next fight is a new one. */
   private ranFrom: Unit | null = null;
 
-  constructor(private readonly character: Character, private readonly lowHp: number, private readonly random: Random) {}
+  /** @param patience how long it stays away and how much it heals, 1 is usual */
+  constructor(private readonly character: Character, private readonly lowHp: number, private readonly patience: number, private readonly random: Random) {}
 
   /** Call once per step while the bot lives. */
   step(me: Unit, target: Unit | null, units: World['units']): Plan {
@@ -50,6 +53,7 @@ export class Planner {
     const weak = target !== null && this.isWeak(me, target);
     this.unseenFor = target ? 0 : this.unseenFor + STEP;
     this.rest -= STEP;
+    this.standFor -= STEP;
     this.left -= STEP;
     this.planFor += STEP;
     if (this.ranFrom && !this.ranFrom.alive) {
@@ -67,10 +71,17 @@ export class Planner {
     return this.plan;
   }
 
+  /** It fights on instead of running from this fight. */
+  stand(): void {
+    this.set('fight');
+    this.rest = PLANS.fightAgain;
+    this.standFor = PLANS.stand;
+  }
+
   /** After a death everything starts again. */
   reset(): void {
     this.set('fight');
-    this.left = this.rest = 0;
+    this.left = this.rest = this.standFor = 0;
     this.wasLow = false;
     this.ranFrom = this.mate = this.finishing = null;
   }
@@ -91,14 +102,14 @@ export class Planner {
   private choose(now: Situation, low: boolean, weak: boolean): Plan {
     const { me, target, seen } = now;
     if (weak) return 'fight';
-    if (this.plan === 'retreat' && share(me) < PLANS.healedAt && (!target || apart(me, target) > PLANS.nearby || this.planFor < PLANS.retreatTime)) return 'retreat';
+    if (this.plan === 'retreat' && share(me) < PLANS.healedAt * this.patience && (!target || apart(me, target) > PLANS.nearby || this.planFor < PLANS.retreatTime * this.patience)) return 'retreat';
     if (low && target && this.rest <= 0) {
       this.ranFrom = target;
       return 'retreat';
     }
     // Nobody around: a good moment to heal, as often as it likes.
     if (low && this.unseenFor > PLANS.calm) return 'retreat';
-    if (this.outnumbered(me, seen)) return 'hide';
+    if (this.standFor <= 0 && this.outnumbered(me, seen)) return 'hide';
     this.mate = this.inTrouble(me, seen);
     return this.mate ? 'help' : 'fight';
   }

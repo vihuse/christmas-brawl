@@ -69,6 +69,17 @@ export class PathFinder {
     return best;
   }
 
+  /** The middles of the free tiles within this distance. */
+  tilesAround(p: Vec2, distance: number): Vec2[] {
+    const tiles: Vec2[] = [];
+    for (let i = 0; i < this.blocked.length; i++) {
+      if (this.blocked[i]) continue;
+      const at = this.centre(i);
+      if (Math.hypot(at.x - p.x, at.z - p.z) <= distance) tiles.push(at);
+    }
+    return tiles;
+  }
+
   /**
    * A way on which the other one sees it less, as tile centres. Null if there is none, or only a much longer one.
    * @param hidden whether a place is out of sight

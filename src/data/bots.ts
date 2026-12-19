@@ -20,6 +20,8 @@ export const PLANS = {
   healedAt: 0.8,
   /** Does not run from the same fight again for this long. It may once the enemy it ran from is dead. */
   fightAgain: 20,
+  /** One that decided to fight on although it is outnumbered does so for this long. */
+  stand: 8,
   /** No enemy in sight for this long is no fight. */
   calm: 3,
   /** Waits in hiding for a dead mate at most this long. */
@@ -51,8 +53,50 @@ export const HUNT = {
   probeFrom: 4,
 };
 
+/**
+ * What a bot does when it is hurt or outnumbered. It picks one by chance: 4 comes twice as often as 2. What is not there
+ * counts 0, and what is far away counts less. Every few seconds it may pick again, but only if an enemy is in sight.
+ * - bush: hides in one
+ * - cover: goes behind a rock where no enemy in sight can hit it, and around it as they move
+ * - open: stays out of reach and keeps dodging
+ * - bait: keeps its distance, dodges and shoots back
+ * - fight: stays and fights anyway
+ * - heal: takes a heal, or breaks a box if no enemy is near
+ * - mate: goes to a living mate. Only when it is outnumbered
+ */
+export type Choice = 'bush' | 'cover' | 'open' | 'bait' | 'fight' | 'heal' | 'mate';
+
+export const ODDS: Record<'melee' | 'ranged', Record<Choice, number>> = {
+  melee: { bush: 3, cover: 2, open: 1, bait: 0.3, fight: 3, heal: 5, mate: 2 },
+  ranged: { bush: 2, cover: 3, open: 1.5, bait: 3, fight: 1.5, heal: 5, mate: 2 },
+};
+
+/** Each character multiplies some of them. */
+export const CHARACTER_ODDS: Record<Character, Partial<Record<Choice, number>>> = {
+  aggressive: { fight: 2, bait: 1.5 },
+  cautious: { fight: 0.3, cover: 1.5, bush: 1.5 },
+  ambusher: { bush: 3 },
+  loyal: { mate: 3, fight: 1.5 },
+};
+
+/** Every bot is a little different: each of these is multiplied by a number between the two, its own for the whole match. */
+export const NATURE = {
+  /** The share of its HP at which it retreats. */
+  lowHp: [0.7, 1.4],
+  /** How long it stays away: seconds, and how much it heals before it comes back. */
+  patience: [0.6, 1.15],
+  /** How likely it is to fight on or to bait. */
+  brave: [0.4, 2],
+} as const;
+
 /** While it retreats or hides it keeps moving from place to place. */
 export const ESCAPE = {
+  /** A place this far away counts half as much as one beside it. */
+  half: 8,
+  /** With almost no HP left it fights on or baits this much less often than right below its limit. */
+  scared: 0.3,
+  /** Long matches make everyone braver: from `from` to `to`, in seconds, the odds to fight on grow up to this many times. */
+  braver: { from: 90, to: 240, times: 8 },
   /** Seconds it may stop in a bush, if no enemy is nearby. */
   stop: [0.4, 1.2],
   /** It runs in a zigzag while a shooter can hit it: this many degrees to each side. */

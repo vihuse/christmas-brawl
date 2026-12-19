@@ -1,7 +1,7 @@
 // A computer player. It sees what a person in its place would see and returns an
 // Intent, like the touch controls do. It has no other way to act on the World.
 import { BOXES } from '../data/arena';
-import { AMBUSH, BOT, CAUTIOUS, CHARACTERS, ESCAPE, FLANK, HUNT, OLD_CHARACTERS, PLANS, type Character } from '../data/bots';
+import { AMBUSH, BOT, CAUTIOUS, CHARACTERS, ESCAPE, FLANK, HUNT, NATURE, OLD_CHARACTERS, PLANS, type Character, type Choice } from '../data/bots';
 import { aimReach } from '../data/types';
 import type { Crate } from './arena';
 import { canHit, Escape, inSight } from './botEscape';
@@ -92,6 +92,10 @@ export class Bot {
   private hideout: Vec2 | null = null;
   private waitLeft = 0;
   private stopLeft = 0;
+  /** Where it was when it last got somewhere, how long ago that is, and until when it steps back. */
+  private lastAt: Vec2 = { x: 0, z: 0 };
+  private stuckFor = 0;
+  private backUntil = 0;
   private readonly lowHp: number;
   private readonly planner: Planner | null;
   private readonly escape: Escape;
@@ -104,14 +108,21 @@ export class Bot {
 
   constructor(readonly unitId: number, seed: number, readonly character = pickCharacter(seededRandom(seed + 1))) {
     this.random = seededRandom(seed);
-    this.lowHp = character === 'cautious' ? CAUTIOUS.lowHp : BOT.lowHp;
-    this.planner = PLANS.on ? new Planner(this.character, this.lowHp, seededRandom(seed + 2)) : null;
-    this.escape = new Escape(seededRandom(seed + 3));
+    const nature = seededRandom(seed + 4);
+    const own = (range: readonly [number, number]) => (PLANS.on ? between(range, nature) : 1);
+    this.lowHp = (character === 'cautious' ? CAUTIOUS.lowHp : BOT.lowHp) * own(NATURE.lowHp);
+    this.planner = PLANS.on ? new Planner(this.character, this.lowHp, own(NATURE.patience), seededRandom(seed + 2)) : null;
+    this.escape = new Escape(this.character, own(NATURE.brave), this.lowHp, seededRandom(seed + 3));
   }
 
   /** What it wants right now. */
   get plan(): Plan {
     return this.planner?.plan ?? 'fight';
+  }
+
+  /** What it does about being hurt or outnumbered, or null if it is not. */
+  get choice(): Choice | null {
+    return this.escape.choice;
   }
 
   /** Call once per step of the world. */
@@ -130,8 +141,25 @@ export class Bot {
     const helped = this.plan === 'help' && this.planner!.mate?.alive ? this.planner!.mate : null;
     const enemy = this.look(me, helped ?? me, world);
     const plan = this.planner?.step(me, enemy?.unit ?? null, world.units);
-    const intent = plan === 'retreat' || plan === 'hide' ? this.leave(me, enemy, world) : this.engage(me, enemy, helped, world);
-    return me.casting ? intent : this.stayOutOfCircles(me, intent, world);
+    const intent = plan === 'retreat' || plan === 'hide' ? this.leave(me, enemy, plan, world) : this.engage(me, enemy, helped, world);
+    return me.casting ? intent : this.stayOutOfCircles(me, this.giveWay(me, intent, world), world);
+  }
+
+  /** Two that want to pass each other between rocks would push for ever. One that gets nowhere steps back for a moment. */
+  private giveWay(me: Unit, intent: Intent, world: BotView): Intent {
+    if (!this.planner) return intent;
+    const moving = Math.hypot(intent.move.x, intent.move.z) > 0.5 && !me.status.has('stun');
+    if (!moving || apart(me, this.lastAt) > 0.5) {
+      this.lastAt = { x: me.x, z: me.z };
+      this.stuckFor = 0;
+    } else if ((this.stuckFor += STEP) > 0.8) {
+      this.stuckFor = 0;
+      this.backUntil = this.clock + 0.6;
+    }
+    if (this.clock >= this.backUntil) return intent;
+    const other = nearestTo(me, world.units.filter((u) => u !== me && u.alive && canSee(me.team, u, world.units)));
+    const back = other && this.away(me, other, world);
+    return back ? { ...intent, move: this.steering.move(me, back, world) } : intent;
   }
 
   private engage(me: Unit, enemy: Target | null, helped: Unit | null, world: BotView): Intent {
@@ -150,12 +178,19 @@ export class Bot {
     return { ...IDLE, move: this.steering.move(me, this.steering.towards(me, to, world), world) };
   }
 
-  /** Keeps away from the enemies, always on the move. Still shoots at whoever is close behind. */
-  private leave(me: Unit, enemy: Target | null, world: BotView): Intent {
+  /** In trouble: does what `Escape` picks, always on the move. Still shoots at whoever is close behind. */
+  private leave(me: Unit, enemy: Target | null, plan: Plan, world: BotView): Intent {
     this.hideout = null;
     const threats = world.units.filter((u) => u.team !== me.team && u.alive && canSee(me.team, u, world.units));
-    const stop = this.escape.step(me, threats, world);
-    const { spot } = this.escape;
+    const mates = plan === 'hide' ? this.planner!.mates.filter((m) => m.alive) : [];
+    const stop = this.escape.step({ me, threats, mates, world, time: this.clock });
+    const { spot, box, choice } = this.escape;
+    if (choice === 'fight') {
+      this.planner!.stand();
+      return this.engage(me, enemy, null, world);
+    }
+    if (choice === 'bait' && enemy && me.def.basic.kind !== 'melee') return this.fight(me, enemy, world);
+    if (box) return this.breakBox(me, box, world);
     const nearest = nearestTo(me, threats);
     let move = spot ? this.steering.towards(me, spot, world) : nearest && (this.away(me, nearest, world) ?? this.around(me, nearest, PLANS.nearby, world));
     if (stop) move = null;
@@ -300,7 +335,18 @@ export class Bot {
     return apart(me, crate) <= range && world.solids.every((s) => s === crate || segmentHitsBox(me, crate, s, SHOT_CORE) === null);
   }
 
-  /** Breaks a box, with the same pauses as in a fight. */
+  /** Goes to a box and breaks it. */
+  private breakBox(me: Unit, crate: Crate, world: BotView): Intent {
+    // A swing reaches the near side of a box, a little closer than its middle.
+    if (!this.reaches(me, crate, me.def.basic.range * 0.85, world)) return this.walk(me, crate, world);
+    const hit = this.attackCrate(me, crate);
+    if (!this.planner) return hit;
+    // Comes closer while it shoots, or moves around the box.
+    const move = apart(me, crate) > 3.5 ? this.steering.towards(me, crate, world) : this.around(me, crate, 2, world);
+    return { ...hit, move: this.steering.move(me, move, world) };
+  }
+
+  /** Attacks a box, with the same pauses as in a fight. */
   private attackCrate(me: Unit, crate: Crate): Intent {
     if (this.attackWait > 0) return IDLE;
     this.attackWait = me.def.basic.cooldown + between(BOT.attackGap, this.random);
@@ -430,7 +476,7 @@ export class Bot {
       this.backFor -= STEP;
       return this.backFor > 0 ? (this.away(me, at, world) ?? side) : side;
     }
-    return this.around(me, at, basic.range * (me.hp < me.def.hp * this.lowHp ? BOT.shootFromWhenLow : BOT.shootFrom), world) ?? approach;
+    return this.around(me, at, basic.range * (me.hp < me.def.hp * this.lowHp || this.escape.choice === 'bait' ? BOT.shootFromWhenLow : BOT.shootFrom), world) ?? approach;
   }
 
   /** Goes sideways around a place, about this far from it. Null if there is no room. */
@@ -511,19 +557,7 @@ export class Bot {
     const keen = this.planner ? this.isBold(me, world) : me.hp >= me.def.hp * this.lowHp;
     if (errand && !(this.chasing && this.goal && keen)) {
       this.goal = null;
-      if ('crate' in errand) {
-        const { basic } = me.def;
-        // A swing reaches the near side of a box, a little closer than its middle.
-        if (this.reaches(me, errand.crate, basic.range * 0.85, world)) {
-          const hit = this.attackCrate(me, errand.crate);
-          if (!this.planner) return hit;
-          // Comes closer while it shoots, or moves around the box.
-          const move = apart(me, errand.crate) > 3.5 ? this.steering.towards(me, errand.crate, world) : this.around(me, errand.crate, 2, world);
-          return { ...hit, move: this.steering.move(me, move, world) };
-        }
-      }
-      const to = 'drop' in errand ? errand.drop : errand.crate;
-      return { ...IDLE, move: this.steering.move(me, this.steering.towards(me, to, world), world) };
+      return 'crate' in errand ? this.breakBox(me, errand.crate, world) : this.walk(me, errand.drop, world);
     }
     if (this.retreat !== null) {
       const cover = nearestTo(me, bushes.flatMap((b) => b.tiles));

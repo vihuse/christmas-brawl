@@ -31,25 +31,60 @@ const put = (u: Unit, x: number, z: number) => Object.assign(u, { x, z });
 const apart = (a: Unit, b: Unit) => Math.hypot(a.x - b.x, a.z - b.z);
 
 describe('plans', () => {
-  it('outnumbered after the death of its mate: runs, and comes back with the mate', () => {
-    const { world, bot, run, me, others, path } = stage(arena01, [[1, 'tank'], [1, 'archer'], [2, 'tank'], [2, 'tank']]);
-    const [mate, a, b] = others;
-    put(me, -6, 1);
-    put(mate, -7, 1);
-    put(a, 1, 1);
-    put(b, 2, 3);
-    run(0.5);
-    expect(bot.plan).toBe('fight');
-    world.damage(mate, 1e9);
-    run(0.2);
-    expect(bot.plan).toBe('hide');
-    run(5);
-    expect(Math.min(apart(me, a), apart(me, b))).toBeGreaterThan(8);
-    // It hides until the mate is there again.
-    while (!mate.alive) run(STEP);
-    path.length = 0;
-    run(PLANS.keep[1] + 3);
-    expect(path.some((p) => p.plan !== 'hide')).toBe(true);
+  /** Runs this with bots that only differ by chance. */
+  const each = <T>(play: (seed: number) => T) => Array.from({ length: 30 }, (_, seed) => play(seed));
+
+  it('outnumbered after the death of its mate: mostly keeps away until the mate is back', () => {
+    const all = each((seed) => {
+      const { world, bot, run, me, others } = stage(arena01, [[1, 'tank'], [1, 'archer'], [2, 'tank'], [2, 'tank']], 'aggressive', seed);
+      const [mate, a, b] = others;
+      put(me, -6, 1);
+      put(mate, -7, 1);
+      put(a, 1, 1);
+      put(b, 2, 3);
+      run(0.5);
+      expect(bot.plan).toBe('fight');
+      world.damage(mate, 1e9);
+      run(0.2);
+      if (bot.plan !== 'hide') return false;
+      run(3);
+      return Math.min(apart(me, a), apart(me, b)) > 6;
+    });
+    const away = all.filter(Boolean).length;
+    expect(away).toBeGreaterThan(8);
+    expect(away).toBeLessThan(30);
+  });
+
+  it('bots in the same trouble do different things', () => {
+    for (const champion of ['archer', 'tank'] as const) {
+      const seen = new Set(
+        each((seed) => {
+          const { bot, run, me, others } = stage(arena01, [[1, champion], [2, 'archer']], 'aggressive', seed);
+          put(me, -6, 1);
+          put(others[0], 1, 1);
+          run(0.3);
+          me.hp = me.def.hp * 0.15;
+          run(0.1);
+          return bot.choice ?? bot.plan;
+        }),
+      );
+      expect(seen.size, champion).toBeGreaterThanOrEqual(4);
+    }
+  });
+
+  it('they do not all retreat at the same HP', () => {
+    const limits = each((seed) => {
+      const { bot, run, me, others } = stage(arena01, [[1, 'tank'], [2, 'tank']], 'aggressive', seed);
+      put(me, -6, 1);
+      put(others[0], 1, 1);
+      for (let share = 0.6; share > 0.05; share -= 0.02) {
+        me.hp = me.def.hp * share;
+        run(STEP);
+        if (bot.choice) return share;
+      }
+      return 0;
+    }).filter((limit) => limit > 0);
+    expect(Math.max(...limits) - Math.min(...limits)).toBeGreaterThan(0.1);
   });
 
   it('outnumbered, but the enemy is almost dead: finishes it', () => {
@@ -66,27 +101,26 @@ describe('plans', () => {
     expect(a.alive).toBe(false);
   });
 
-  it('low on HP: a Tank leaves, heals and comes back, and then stays', () => {
-    const { bot, run, me, others, path } = stage(arena01, [[1, 'tank'], [2, 'tank']]);
-    const [enemy] = others;
-    // It never dies, so it stays the same fight.
-    const keepAlive = () => void (enemy.hp = enemy.def.hp);
-    put(me, -4, 1);
-    put(enemy, -1, 1);
-    run(0.5, keepAlive);
-    me.hp = me.def.hp * 0.2;
-    run(0.1, keepAlive);
-    expect(bot.plan).toBe('retreat');
-    run(4, keepAlive);
-    expect(apart(me, enemy)).toBeGreaterThan(8);
-    path.length = 0;
-    while (bot.plan === 'retreat' && path.length < 40 / STEP) run(STEP, keepAlive);
-    expect(me.hp / me.def.hp).toBeGreaterThanOrEqual(PLANS.healedAt);
-    while (apart(me, enemy) > 4 && path.length < 60 / STEP) run(STEP, keepAlive);
-    expect(apart(me, enemy)).toBeLessThanOrEqual(4);
-    me.hp = me.def.hp * 0.2;
-    run(1, keepAlive);
-    expect(bot.plan).toBe('fight');
+  it('low on HP: a Tank that leaves heals, comes back, and then stays', () => {
+    let left = 0;
+    each((seed) => {
+      const { bot, run, me, others, path } = stage(arena01, [[1, 'tank'], [2, 'tank']], 'aggressive', seed);
+      const [enemy] = others;
+      // It never dies, so it stays the same fight.
+      const keepAlive = () => void (enemy.hp = enemy.def.hp);
+      put(me, -4, 1);
+      put(enemy, -1, 1);
+      run(0.5, keepAlive);
+      me.hp = me.def.hp * 0.2;
+      run(0.1, keepAlive);
+      if (bot.plan !== 'retreat') return;
+      left++;
+      path.length = 0;
+      while (bot.plan === 'retreat' && path.length < 40 / STEP) run(STEP, keepAlive);
+      while (apart(me, enemy) > 4 && path.length < 80 / STEP) run(STEP, keepAlive);
+      expect(apart(me, enemy), `seed ${seed}`).toBeLessThanOrEqual(4);
+    });
+    expect(left).toBeGreaterThan(8);
   });
 
   it('a loyal one stays with its mate', () => {
