@@ -16,7 +16,7 @@ import { canSee } from '../sim/targeting';
 import type { ArenaMap } from '../sim/map';
 import { Match } from '../sim/match';
 import type { Intent, Unit } from '../sim/unit';
-import { STEP, type SimEvent } from '../sim/world';
+import { isArenaEvent, STEP, type SimEvent } from '../sim/world';
 import { ActivityWatch, IDLE_LIMIT } from './idle';
 import { InputQueue } from './inputQueue';
 import { Lobby, type LobbyPlan } from './lobby';
@@ -532,6 +532,7 @@ export class Room {
       slots: this.defs.map((def, id) => ({ team: teams[id], champion: CHAMPION_KEYS.find((k) => CHAMPIONS[k] === def)! })),
       you: player.unit!.id,
       gone: this.match!.world.all.filter((u) => !u.alive).map((u) => [u.id, round(u.deadTime)]),
+      arena: this.match!.world.arena.saved(),
     });
   }
 
@@ -621,8 +622,9 @@ const lastHeard = (p: Player) => Math.max(p.heard, p.line?.heard?.() ?? 0);
 /** How many units each team has, from the team of each unit. */
 const sizes = (teams: readonly number[]) => Array.from({ length: Math.max(...teams) }, (_, i) => teams.filter((t) => t === i + 1).length);
 
-/** Deaths and respawns are known to all, like the places. So is the mark where someone comes back. Everything else only if the team sees the unit. */
+/** The map, deaths and respawns are known to all, like the places. So is the mark where someone comes back. Everything else only if the team sees the unit. */
 function mayKnow(me: Unit, event: SimEvent, units: readonly Unit[]): boolean {
+  if (isArenaEvent(event)) return true;
   if (event.type === 'death' || event.type === 'respawn' || event.type === 'respawnSoon' || event.unit === me.id) return true;
   const unit = units.find((u) => u.id === event.unit);
   return unit !== undefined && canSee(me.team, unit, units);

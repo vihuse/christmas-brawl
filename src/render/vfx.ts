@@ -11,6 +11,8 @@ export type Side = keyof typeof GLOW;
 const CORE = color(0xffffff);
 const SPARK = color(0x2fa8ff);
 const DUST = color(0xf3ecff);
+const ROCK = color(0x9a9da8);
+const LEAF = color(0x58b22c);
 const STAR = color(0xffc21a);
 const STAR_EDGE = color(0x6b3200);
 
@@ -145,6 +147,26 @@ export class Vfx {
       });
     }
     if (heavy) this.glow.add({ x: at.x, y, z: at.z, size: 5, color: CORE, life: 0.18 });
+  }
+
+  /** A rock or a bush goes to pieces. */
+  crumble(at: Vec2, what: 'rock' | 'bush'): void {
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2 + Math.random() * 0.5;
+      const s = 2 + Math.random() * 3;
+      const piece = i % 3 > 0;
+      this.glow.add({
+        x: at.x + Math.cos(a) * 0.5,
+        y: 0.4 + Math.random() * 0.8,
+        z: at.z + Math.sin(a) * 0.5,
+        vx: Math.cos(a) * s,
+        vy: 1 + Math.random() * 3,
+        vz: Math.sin(a) * s,
+        size: piece ? 1.1 : 2.2,
+        color: what === 'bush' ? LEAF : piece ? ROCK : DUST,
+        life: 0.4 + Math.random() * 0.3,
+      });
+    }
   }
 
   /** A cloud of dust with sparks in the team's colour. */

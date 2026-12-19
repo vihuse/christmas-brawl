@@ -73,8 +73,21 @@ describe('World', () => {
     expect(uses()).toBe(1);
     expect(player.superCharge).toBe(0);
   });
-  it('gives rocks HP', () => {
-    expect(duel('archer', ['#']).world.rocks[0].hp).toBeGreaterThan(0);
+  it('lets units, shots and paths through where a rock broke, and leaves the map of the next match whole', () => {
+    const { world, run, player, enemy } = duel('archer', ['.', '#', '.']);
+    const whole = parseMap('XXXXX\nX.2.X\nX.#BX\nX.1.X\nXXXXX');
+    const other = new World(whole, [{ team: 1, def: CHAMPIONS.archer }, { team: 2, def: CHAMPIONS.tank }]);
+    const solids = other.solids;
+    other.breakCover({ x: 0, z: 0 }, 2);
+    expect([other.map.rocks, other.map.bushes]).toEqual([[], []]);
+    expect(other.solids).toBe(solids);
+    expect([whole.rocks.length, whole.bushes.length]).toEqual([1, 1]);
+
+    expect(world.paths.clear(player, enemy, 0.5)).toBe(false);
+    world.breakCover(world.map.rocks[0], 1);
+    expect(world.paths.clear(player, enemy, 0.5)).toBe(true);
+    run(0.8, { aim: UP, attack: true });
+    expect(enemy.hp).toBeLessThan(enemy.def.hp);
   });
   it('never lets a running unit through the border', () => {
     const { world, run, player } = duel('archer', ['.']);

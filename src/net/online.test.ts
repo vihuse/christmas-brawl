@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { CHAMPIONS } from '../data/champions';
-import { BUSHES_HIDE_FOR, RESPAWN } from '../data/rules';
+import { BUSHES } from '../data/arena';
+import { RESPAWN } from '../data/rules';
 import { parseMap } from '../sim/map';
 import { canSee } from '../sim/targeting';
 import { IDLE, type Intent } from '../sim/unit';
@@ -40,7 +41,7 @@ describe('online match', () => {
           const message = JSON.parse(text) as ServerMessage;
           if (message.t !== 'snap') continue;
           for (const [id] of message.units) expect(unseen).not.toContain(id);
-          for (const [, e] of message.events) if (e.type !== 'death') expect(unseen).not.toContain(e.unit);
+          for (const [, e] of message.events) if ('unit' in e && e.type !== 'death') expect(unseen).not.toContain(e.unit);
         }
         rig.received.length = before;
       });
@@ -103,6 +104,36 @@ describe('online match', () => {
     match.tick += 900;
     rig.run(2);
     expect(Math.abs(match.tick - (rig.server.room as unknown as { tick: number }).tick)).toBeLessThan(10);
+  });
+
+  it('breaks rocks and bushes on the page too, also for someone who comes back later', () => {
+    const rig = playOnline({ lag: { lag: 100, jitter: 40 } }, () => ({}));
+    rig.run(0.5);
+    const { arena } = rig.match.world;
+    const [rock] = arena.map.rocks;
+    const all = arena.map.rocks.length;
+    const step = rig.real.step.bind(rig.real);
+    let broken = false;
+    rig.real.step = (intents) => {
+      const events = step(intents);
+      if (!broken) rig.real.world.breakCover(rock, 2.5);
+      broken = true;
+      return events;
+    };
+    rig.run(1);
+    const same = () => {
+      const { map, solids } = rig.real.world;
+      expect(map.rocks.length).toBeLessThan(all);
+      expect(rig.match.world.arena.map).toEqual(map);
+      expect(rig.match.world.solids).toEqual(solids);
+    };
+    same();
+    expect(rig.events.filter((e) => e.type === 'broke').length).toBeGreaterThan(0);
+    const old = rig.match;
+    rig.client.comeBack();
+    rig.run(0.5);
+    expect(rig.match).not.toBe(old);
+    same();
   });
 
   it('shows each attack of the player once, as soon as it is made', () => {
@@ -271,8 +302,8 @@ describe('messages from a client', () => {
       'nonsense',
       '{"t":"plan","plan":{"places":5,"teamSize":2,"bots":[]}}',
       '{"t":"plan","plan":{"places":4,"teamSize":1,"bots":[0,99]}}',
-      '{"t":"hello","v":6,"key":"short","name":"Ana","champion":"tank"}',
-      '{"t":"hello","v":6,"key":"0123456789abcdef","name":"<b>loud</b>","champion":"tank"}',
+      '{"t":"hello","v":7,"key":"short","name":"Ana","champion":"tank"}',
+      '{"t":"hello","v":7,"key":"0123456789abcdef","name":"<b>loud</b>","champion":"tank"}',
       '{"t":"pick","champion":"__proto__"}',
       '{"t":"botPick","team":2,"nth":-1,"champion":"tank"}',
       '{"t":"botPick","team":2,"nth":0,"champion":"elf"}',
@@ -346,20 +377,34 @@ describe('src/net', () => {
 });
 
 describe('bushes', () => {
-  it(`stop hiding anyone after ${BUSHES_HIDE_FOR} s`, () => {
+  const hidingPair = () => {
     const world = new World(parseMap(['XXXXX', 'X2BBX', 'X...X', 'X...X', 'X1..X', 'XXXXX'].join('\n')), [
       { team: 1, def: CHAMPIONS.archer },
       { team: 2, def: CHAMPIONS.archer },
     ]);
     const [me, enemy] = world.units;
     enemy.x += 2;
-    const step = () => world.step(new Map());
-    step();
-    expect(canSee(me.team, enemy, world.units)).toBe(false);
-    for (let t = 0; t < BUSHES_HIDE_FOR - 1; t += STEP) step();
-    expect(canSee(me.team, enemy, world.units)).toBe(false);
-    for (let t = 0; t < 1.1; t += STEP) step();
+    const run = (seconds: number) => {
+      for (let t = 0; t < seconds; t += STEP) world.step(new Map());
+      return canSee(me.team, enemy, world.units);
+    };
+    return { world, run };
+  };
+  const { hideFor } = BUSHES;
+  afterEach(() => {
+    BUSHES.hideFor = hideFor;
+  });
+
+  it('stop hiding anyone after the time in the data', () => {
+    BUSHES.hideFor = 20;
+    const { world, run } = hidingPair();
+    expect(run(0.1)).toBe(false);
+    expect(run(18.9)).toBe(false);
+    expect(run(1.2)).toBe(true);
     expect(world.bushesHide).toBe(false);
-    expect(canSee(me.team, enemy, world.units)).toBe(true);
+  });
+  it('hide for the whole match without that time', () => {
+    BUSHES.hideFor = null;
+    expect(hidingPair().run(200)).toBe(false);
   });
 });

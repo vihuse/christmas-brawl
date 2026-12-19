@@ -4,7 +4,8 @@ import { aimReach } from '../data/types';
 import type { Vec2 } from '../sim/collision';
 import { canSee } from '../sim/targeting';
 import type { Team, Unit } from '../sim/unit';
-import type { SimEvent, WorldView } from '../sim/world';
+import { isArenaEvent, type SimEvent, type WorldView } from '../sim/world';
+import type { ArenaEvent } from '../sim/arena';
 import { AimHold, type SkillShot } from './aimHold';
 import { AimIndicator, type AimPreview } from './aimIndicator';
 import { ArenaView } from './arena';
@@ -174,7 +175,7 @@ export class MatchView {
       if (mate) this.watch(mate);
     }
     const { pose, unit } = this.followed;
-    this.arena.update(unit.bush && unit.alive ? pose : null, dt);
+    this.arena.update(world.arena, unit.bush && unit.alive ? pose : null, dt);
 
     const aim = me.alive ? aiming : null;
     this.indicator.update(pose, aim, world.solids);
@@ -211,7 +212,13 @@ export class MatchView {
     return world.projectiles.some((p) => p.owner === me.id && p.shot === effect.shot) ? 'flying' : 'none';
   }
 
+  /** What breaks or lands on the map. The things themselves are drawn from the Arena. */
+  private onArenaEvent(e: ArenaEvent): void {
+    if (e.type === 'broke') this.vfx.crumble(e.at, e.what);
+  }
+
   private onEvent(e: SimEvent): void {
+    if (isArenaEvent(e)) return this.onArenaEvent(e);
     // Who comes back into a match may not have seen that unit yet.
     if (e.type === 'respawnSoon') this.marks.show(e.unit, e.team, e.at, teamColor(e.team, this.team));
     else if (e.type === 'respawn') this.marks.hide(e.unit);

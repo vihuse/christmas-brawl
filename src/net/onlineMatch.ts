@@ -3,13 +3,14 @@
 //    corrects it. Hits, damage, charge and death only ever come from the server
 //  - everyone else is drawn a moment late, on the way between two snapshots
 import { CHAMPIONS } from '../data/champions';
-import { BUSHES_HIDE_FOR, REGEN } from '../data/rules';
+import { REGEN } from '../data/rules';
 import type { Play, PlayHooks } from '../play';
+import type { ArenaEvent } from '../sim/arena';
 import type { Circle, Vec2 } from '../sim/collision';
 import { bushAt, type ArenaMap } from '../sim/map';
 import { damp } from '../sim/movement';
 import { CORPSE_TIME, type Intent, type Team, type Unit, type UnitActions } from '../sim/unit';
-import { STEP, World, type SimEvent, type WorldView } from '../sim/world';
+import { bushesHideAt, isArenaEvent, STEP, World, type SimEvent, type WorldView } from '../sim/world';
 import { guessIntent } from './inputQueue';
 import { INPUTS_PER_MESSAGE, packIntent, readIntent, SNAPSHOT_EVERY, type WireIntent, type ClientMessage, type Snapshot, type StartMessage, type WireUnit } from './messages';
 import { OnlineShots } from './onlineShots';
@@ -143,18 +144,20 @@ export class OnlineMatch implements Play {
     this.placed = start.tick === 0;
     const shots = (this.shots = new OnlineShots(this.me, base.units, base.solids));
     this.world = {
-      map,
+      map: base.map,
+      arena: base.arena,
       solids: base.solids,
       units: base.units,
       all: base.all,
       places: base.places,
       resultFor: (team) => base.resultFor(team),
       locate: (unit) => this.locate(unit),
-      bushesHide: true,
+      bushesHide: bushesHideAt(0),
       get projectiles() {
         return shots.live;
       },
     };
+    for (const e of start.arena) this.change(e);
     // Someone who comes back into the match: without those who are out already.
     for (const [id, deadTime] of start.gone) Object.assign(this.units[id], { hp: 0, deadTime });
     this.world.units = base.units.filter((u) => u.alive);
@@ -177,7 +180,14 @@ export class OnlineMatch implements Play {
     this.bodies = snapshot.units.filter((u) => u[5] > 0).map(([id, x, z]) => ({ x, z, r: this.units[id].def.radius }));
     this.pending.push(...snapshot.events);
     this.shots.receive(snapshot);
+    // At once, because my unit is ahead of the server: it must not bump into what is gone.
+    for (const [, e] of snapshot.events) if (isArenaEvent(e)) this.change(e);
     this.fresh = true;
+  }
+
+  private change(e: ArenaEvent): void {
+    this.world.arena.apply(e);
+    this.shots.solidsChanged();
   }
 
   /** Call before messages are handed over. @param now seconds, the local clock */
@@ -336,7 +346,7 @@ export class OnlineMatch implements Play {
     while (snapshots.length > 2 && snapshots[2].snapshot.tick <= view) snapshots.shift();
     // HP and statuses are shown as early as hits are.
     const latest = snapshots.filter((s) => s.snapshot.tick <= view + VIEW_DELAY).at(-1);
-    world.bushesHide = view * STEP < BUSHES_HIDE_FOR;
+    world.bushesHide = bushesHideAt(view * STEP);
     if (!latest) return;
     for (const [team, place] of latest.snapshot.places) world.places.set(team, place);
     for (const unit of this.others) {
@@ -445,6 +455,10 @@ export class OnlineMatch implements Play {
     const { me, view } = this;
     this.expected = this.expected.filter((e) => e.tick > this.tick - 2 * SAME);
     this.pending = this.pending.filter(([tick, e]) => {
+      if (isArenaEvent(e)) {
+        if (tick <= view + VIEW_DELAY) events.push(e);
+        return tick > view + VIEW_DELAY;
+      }
       const unit = this.units[e.unit];
       const action = OWN_EVENTS.includes(e.type);
       if (unit === me && action) {

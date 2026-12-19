@@ -9,7 +9,6 @@ import type { OnlineMatch } from '../src/net/onlineMatch';
 import { SocketConnection } from '../src/net/socket';
 import { Bot, type BotView } from '../src/sim/bot';
 import { parseMap } from '../src/sim/map';
-import { PathFinder } from '../src/sim/path';
 import { IDLE } from '../src/sim/unit';
 import type { SimEvent } from '../src/sim/world';
 
@@ -150,7 +149,7 @@ class FakePlayer {
       this.doneAt = -1;
       this.bot = new Bot(match.me.id, this.seed + Date.now());
       const { world } = match;
-      this.view = { map: world.map, units: world.units, solids: world.solids, paths: new PathFinder(world.map, world.solids) };
+      this.view = { map: world.map, arena: world.arena, units: world.units, solids: world.solids, paths: world.arena.paths };
       this.log(`match on, as ${match.me.def.name}`);
     };
     client.hello({ key: this.key, name: this.name, champion: this.champion, guest: true });

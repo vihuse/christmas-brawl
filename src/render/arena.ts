@@ -3,9 +3,11 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { AssetLibrary } from '../assets/loader';
 import type { ForestKey } from '../assets/manifest';
+import type { Arena } from '../sim/arena';
 import type { Vec2 } from '../sim/collision';
 import { TILE, type ArenaMap } from '../sim/map';
 import { BushView } from './bushes';
+import { CoverShadows } from './coverShadows';
 import { buildGround } from './ground';
 import { hullOf, OUTLINE_LAYER, outlineMaterial, TOON_STEPS } from './toon';
 
@@ -79,12 +81,13 @@ function instanced(geometry: THREE.BufferGeometry, material: THREE.Material, til
   return mesh;
 }
 
+const ROCKS: ForestKey[] = ['rockA', 'rockB'];
+/** The tiles that are drawn with the nth rock model. */
+const rocksOf = (tiles: readonly Vec2[], nth: number) => tiles.filter((t) => tileHash(t) % 2 === nth);
+
 function buildRocks(lib: AssetLibrary, tiles: readonly Vec2[]): THREE.InstancedMesh[] {
-  const keys: ForestKey[] = ['rockA', 'rockB'];
   const stone = new THREE.MeshToonMaterial({ color: ROCK_COLOR, gradientMap: TOON_STEPS });
-  return keys.map((key, k) =>
-    instanced(tileGeometry(lib, key, ROCK_HEIGHT, ROCK_FILL), stone, tiles.filter((t) => tileHash(t) % 2 === k)),
-  );
+  return ROCKS.map((key, k) => instanced(tileGeometry(lib, key, ROCK_HEIGHT, ROCK_FILL), stone, rocksOf(tiles, k)));
 }
 
 /** A dark line around things that stand in many places, in one more draw call. */
@@ -108,23 +111,67 @@ function buildWalls(tiles: readonly Vec2[]): THREE.InstancedMesh {
   return mesh;
 }
 
-/** Draws a map: plain sand, walls, rocks and bushes. */
+/** A tile of cover as it is drawn, and how to hide it. */
+interface Cover {
+  at: Vec2;
+  whole: THREE.Matrix4;
+  put(matrix: THREE.Matrix4): void;
+}
+const NOTHING = new THREE.Matrix4().makeScale(0, 0, 0);
+const key = ({ x, z }: Vec2) => `${x},${z}`;
+
+/** Draws a map: plain sand, walls, rocks and bushes. Rocks and bushes can break. */
 export class ArenaView {
   readonly group = new THREE.Group();
   private readonly bushes: BushView;
+  /** In the order of the shapes in `shadows`. */
+  private readonly cover: Cover[];
+  private readonly shadows: CoverShadows;
+  private arena: Arena | null = null;
+  private version = -1;
 
   constructor(lib: AssetLibrary, map: ArenaMap) {
     const rocks = buildRocks(lib, map.rocks);
-    const blocks = [buildWalls(map.walls), ...rocks];
+    const walls = buildWalls(map.walls);
     const geometry = tileGeometry(lib, 'bush', BUSH_HEIGHT, BUSH_FILL);
     const tiles = map.bushes.flatMap((b) => b.tiles);
     this.bushes = new BushView((material) => instanced(geometry, material, tiles));
-    const shadows = [...blocks, this.bushes.mesh].map((places) => ({ geometry: places.geometry, places }));
-    this.group.add(buildGround(map.halfWidth, map.halfDepth, shadows), ...blocks, ...rocks.map((r) => outlined(r, ROCK_OUTLINE)), this.bushes.group);
+    const tilesOf = (mesh: THREE.InstancedMesh, places: readonly Vec2[], put: (i: number, m: THREE.Matrix4) => void) =>
+      places.map((at, i): Cover => {
+        const whole = new THREE.Matrix4();
+        mesh.getMatrixAt(i, whole);
+        return { at, whole, put: (m) => put(i, m) };
+      });
+    this.cover = [
+      ...rocks.flatMap((mesh, k) =>
+        tilesOf(mesh, rocksOf(map.rocks, k), (i, m) => {
+          mesh.setMatrixAt(i, m);
+          mesh.instanceMatrix.needsUpdate = true;
+        }),
+      ),
+      ...tilesOf(this.bushes.mesh, tiles, (i, m) => this.bushes.place(i, m)),
+    ];
+    this.shadows = new CoverShadows([...rocks, this.bushes.mesh]);
+    const ground = buildGround(map.halfWidth, map.halfDepth, [{ geometry: walls.geometry, places: walls }]);
+    this.group.add(ground, this.shadows.mesh, walls, ...rocks, ...rocks.map((r) => outlined(r, ROCK_OUTLINE)), this.bushes.group);
   }
 
-  /** @param hider where the player's unit is, if it is in a bush */
-  update(hider: Vec2 | null, dt: number): void {
+  /**
+   * @param arena what stands on the map now
+   * @param hider where the player's unit is, if it is in a bush
+   */
+  update(arena: Arena, hider: Vec2 | null, dt: number): void {
+    if (arena !== this.arena || arena.version !== this.version) this.refresh(arena);
     this.bushes.update(hider, dt);
+  }
+
+  /** Hides what is broken, and shows the rest again for a new match. */
+  private refresh(arena: Arena): void {
+    this.arena = arena;
+    this.version = arena.version;
+    const left = new Set([...arena.map.rocks, ...arena.map.bushes.flatMap((b) => b.tiles)].map(key));
+    const there = this.cover.map(({ at }) => left.has(key(at)));
+    this.cover.forEach(({ whole, put }, i) => put(there[i] ? whole : NOTHING));
+    this.shadows.show(there);
   }
 }

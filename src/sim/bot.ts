@@ -12,7 +12,7 @@ import { IDLE, type Intent, type Unit } from './unit';
 import { STEP, type World } from './world';
 
 /** What a bot needs to know: a World, or the copy of one that an online client keeps. */
-export type BotView = Pick<World, 'map' | 'units' | 'solids' | 'paths'>;
+export type BotView = Pick<World, 'map' | 'arena' | 'units' | 'solids' | 'paths'>;
 
 /** Close enough to a place to call it reached. */
 const ARRIVED = 1.2;

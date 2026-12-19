@@ -62,6 +62,14 @@ export class BushView {
     uRustle.value = RUSTLE_SIZE * Math.sin((this.rustle / RUSTLE_TIME) * Math.PI);
   }
 
+  /** Puts every bush where its matrix says, in both passes. */
+  place(i: number, matrix: THREE.Matrix4): void {
+    for (const mesh of [this.depth, this.mesh]) {
+      mesh.setMatrixAt(i, matrix);
+      mesh.instanceMatrix.needsUpdate = true;
+    }
+  }
+
   /** Both passes use the same shader, so they get exactly the same depth. */
   private material(): THREE.Material {
     const material = new THREE.MeshLambertMaterial({ color: BUSH_COLOR, transparent: true });

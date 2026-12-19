@@ -21,8 +21,8 @@ export interface StaticShadow {
 }
 
 /**
- * The sand, with the shadows of walls, rocks and bushes painted on it once. The
- * live shadow map is then only needed for the units.
+ * The sand, with the shadows of the walls painted on it once. Those of rocks and bushes can go,
+ * see coverShadows.ts. The live shadow map is then only needed for things that move.
  */
 export function buildGround(halfWidth: number, halfDepth: number, shadows: readonly StaticShadow[]): THREE.Mesh {
   const halfX = halfWidth + MARGIN;
@@ -62,6 +62,9 @@ function shade(): THREE.Color {
   const sun = new THREE.Color(SUN.color).multiplyScalar(SUN.intensity * SUN_DIRECTION.clone().normalize().y);
   return new THREE.Color(sky.r / (sky.r + sun.r), sky.g / (sky.g + sun.g), sky.b / (sky.b + sun.b));
 }
+
+/** The sand in the shadow of something. */
+export const SHADED_FLOOR = new THREE.Color(FLOOR).multiply(shade());
 
 /** Adds the outline of every triangle that faces the sun, pushed down to the ground along its light. */
 function addShadow(ctx: CanvasRenderingContext2D, { geometry, places }: StaticShadow): void {

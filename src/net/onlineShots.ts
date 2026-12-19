@@ -116,6 +116,17 @@ export class OnlineShots {
     return along > 0 && along < left + THREAT && aside < THREAT;
   }
 
+  /** Something on the map broke or appeared: shots may fly further now, or less far. */
+  solidsChanged(): void {
+    for (const f of this.flights) if (f.ends === Infinity) f.reach = this.reach(f.from, f.projectile.dir, f.projectile.shot.range);
+  }
+
+  /** How far a shot gets before something stops it. */
+  private reach(from: Vec2, dir: Vec2, range: number): number {
+    const end = { x: from.x + dir.x * range, z: from.z + dir.z * range };
+    return range * Math.min(1, ...this.solids.map((s) => segmentHitsBox(from, end, s, SHOT_CORE) ?? 1));
+  }
+
   private hit(tick: number, { shot: id, by, heavy }: ShotHit): void {
     let flight = this.flights.find((f) => f.id === id);
     // A hit at close range can come before any snapshot has shown the shot.
@@ -132,8 +143,6 @@ export class OnlineShots {
 
   private add(shooter: Unit, shot: Shot, from: Vec2, dir: Vec2, born: number, id: number | null): void {
     const { range } = shot;
-    const end = { x: from.x + dir.x * range, z: from.z + dir.z * range };
-    const open = Math.min(1, ...this.solids.map((s) => segmentHitsBox(from, end, s, SHOT_CORE) ?? 1));
     const projectile: Projectile = {
       id: this.nextId--,
       owner: shooter.id,
@@ -145,6 +154,6 @@ export class OnlineShots {
       scale: shooter.def.scale,
       hit: new Set(),
     };
-    this.flights.push({ projectile, id, predicted: id === null, born, from, reach: range * open, ends: Infinity, lead: 0, touched: false });
+    this.flights.push({ projectile, id, predicted: id === null, born, from, reach: this.reach(from, dir, range), ends: Infinity, lead: 0, touched: false });
   }
 }

@@ -7,19 +7,25 @@ const SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 export class PathFinder {
   private readonly cols: number;
   private readonly rows: number;
-  private readonly blocked: boolean[];
+  private blocked: boolean[] = [];
   /** For the search, reused: the next tile on the way to the goal, or -1 if not reached yet. */
   private readonly towards: Int32Array;
   private readonly queue: Int32Array;
 
+  /** @param solids may change later; call `update` then */
   constructor(private readonly map: ArenaMap, private readonly solids: readonly Box[]) {
     this.cols = Math.round((map.halfWidth * 2) / TILE);
     this.rows = Math.round((map.halfDepth * 2) / TILE);
     this.towards = new Int32Array(this.cols * this.rows);
     this.queue = new Int32Array(this.cols * this.rows);
+    this.update();
+  }
+
+  /** Looks again at what is in the way. */
+  update(): void {
     this.blocked = Array.from({ length: this.cols * this.rows }, (_, i) => {
       const p = this.centre(i);
-      return solids.some((s) => Math.abs(p.x - s.x) < s.hx && Math.abs(p.z - s.z) < s.hz);
+      return this.solids.some((s) => Math.abs(p.x - s.x) < s.hx && Math.abs(p.z - s.z) < s.hz);
     });
   }
 

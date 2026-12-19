@@ -1,12 +1,14 @@
 // The whole game state and its rules. Intents go in, new state and events come
 // out, one fixed step at a time. Nothing in src/sim may touch three.js, the DOM,
 // or input devices: the same code has to run on a server later.
-import { BUSHES_HIDE_FOR, RESPAWN } from '../data/rules';
+import { BUSHES } from '../data/arena';
+import { RESPAWN } from '../data/rules';
 import type { Shot, StatusEffect, StatusKind, UnitDef } from '../data/types';
+import { Arena, type ArenaEvent } from './arena';
 import type { Box, Vec2 } from './collision';
 import { meleeHits } from './combat';
-import { bushAt, mergeTiles, type ArenaMap } from './map';
-import { PathFinder } from './path';
+import { bushAt, type ArenaMap } from './map';
+import type { PathFinder } from './path';
 import { Projectiles, type Projectile } from './projectiles';
 import { castSkill, type SkillApi } from './skills';
 import type { Locate } from './targeting';
@@ -17,7 +19,6 @@ import { CORPSE_TIME, IDLE, Unit, type Intent, type Team } from './unit';
  * or server; src/sim/clock.ts turns frames into steps.
  */
 export const STEP = 1 / 30;
-const ROCK_HP = 100;
 /** A unit under a spawn shield does not get these. */
 const HARMFUL: readonly StatusKind[] = ['stun', 'root', 'sleep', 'poison', 'slow'];
 
@@ -27,13 +28,11 @@ export interface Slot {
   def: UnitDef;
 }
 
-/** A destructible obstacle. Nothing damages rocks yet. */
-export interface Rock extends Vec2 {
-  hp: number;
-}
+/** Things that happened in a step. `unit` is a unit id. */
+export type SimEvent = UnitEvent | ArenaEvent;
 
-/** Things that happened in a step, for animations and effects. `unit` is a unit id. */
-export type SimEvent =
+/** Something a unit did, or that happened to one. */
+export type UnitEvent =
   | { type: 'attack'; unit: number }
   /** A skill started; `skillLanded` follows after its windup. */
   | { type: 'skill'; unit: number }
@@ -54,13 +53,22 @@ export type SimEvent =
   | { type: 'status'; unit: number; kind: StatusKind };
 
 /** What is needed to draw a match and to aim in it. Offline the World itself, online a copy of the server's. */
-export type WorldView = Pick<World, 'map' | 'solids' | 'units' | 'all' | 'projectiles' | 'places' | 'resultFor' | 'bushesHide'> & {
+export type WorldView = Pick<World, 'map' | 'arena' | 'solids' | 'units' | 'all' | 'projectiles' | 'places' | 'resultFor' | 'bushesHide'> & {
   locate?: Locate;
 };
 
+/** Whether an event is about the map and not about a unit. */
+export const isArenaEvent = (e: SimEvent): e is ArenaEvent => !('unit' in e);
+
+/** Bushes hide units only for the first part of a match. @param time seconds since its start */
+export const bushesHideAt = (time: number) => BUSHES.hideFor === null || time < BUSHES.hideFor;
+
 export class World implements SkillApi {
-  readonly rocks: Rock[];
-  /** Everything that blocks units and projectiles, merged into few boxes. */
+  /** What stands on the map now. */
+  readonly arena: Arena;
+  /** The map without what is broken. */
+  readonly map: ArenaMap;
+  /** Everything that blocks units and projectiles. */
   readonly solids: readonly Box[];
   readonly paths: PathFinder;
   /** Without the dead, once their body is gone. */
@@ -78,10 +86,11 @@ export class World implements SkillApi {
   private events: SimEvent[] = [];
 
   /** Unit ids follow the order of the slots, from 0. */
-  constructor(readonly map: ArenaMap, slots: readonly Slot[]) {
-    this.rocks = map.rocks.map((r) => ({ ...r, hp: ROCK_HP }));
-    this.solids = mergeTiles([...map.walls, ...this.rocks]);
-    this.paths = new PathFinder(map, this.solids);
+  constructor(map: ArenaMap, slots: readonly Slot[]) {
+    this.arena = new Arena(map);
+    this.map = this.arena.map;
+    this.solids = this.arena.solids;
+    this.paths = this.arena.paths;
     const used = new Map<Team, number>();
     this.units = slots.map(({ team, def }, id) => {
       const nth = used.get(team) ?? 0;
@@ -95,9 +104,8 @@ export class World implements SkillApi {
     this.all = [...this.units];
   }
 
-  /** Bushes hide units only for the first part of a match. */
   get bushesHide(): boolean {
-    return this.time < BUSHES_HIDE_FOR;
+    return bushesHideAt(this.time);
   }
 
   get projectiles() {
@@ -176,6 +184,18 @@ export class World implements SkillApi {
       target.die();
       this.events.push({ type: 'death', unit: target.id, by: from?.id });
     }
+  }
+
+  /** Breaks the rocks and bushes whose middle is in a circle. Walls never break. */
+  breakCover(at: Vec2, radius: number): void {
+    const hit = (t: Vec2) => Math.hypot(t.x - at.x, t.z - at.z) <= radius;
+    for (const t of this.map.rocks.filter(hit)) this.change({ type: 'broke', what: 'rock', at: t });
+    for (const t of this.map.bushes.flatMap((b) => b.tiles).filter(hit)) this.change({ type: 'broke', what: 'bush', at: t });
+  }
+
+  private change(e: ArenaEvent): void {
+    this.arena.apply(e);
+    this.events.push(e);
   }
 
   private rankTeams(): void {

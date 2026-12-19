@@ -7,11 +7,12 @@ import type { StatusKind } from '../data/types';
 import type { Vec2 } from '../sim/collision';
 import { clampLength } from '../sim/movement';
 import type { Intent, SavedUnit, Team } from '../sim/unit';
+import type { ArenaEvent } from '../sim/arena';
 import type { SimEvent } from '../sim/world';
 import type { LobbyPlan } from './lobby';
 
 /** Goes up when an old page could not play with a new server. The page then has to reload. */
-export const PROTOCOL = 6;
+export const PROTOCOL = 7;
 
 /** The server sends a snapshot after every this many sim steps: 15 per second. */
 export const SNAPSHOT_EVERY = 2;
@@ -100,6 +101,8 @@ export interface StartMessage {
   you: number;
   /** The units that are dead now, and for how many seconds. */
   gone: [unit: number, seconds: number][];
+  /** What has changed on the map so far. */
+  arena: ArenaEvent[];
 }
 
 /**
