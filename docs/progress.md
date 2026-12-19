@@ -2,6 +2,12 @@
 
 One entry per milestone, newest first. How things work now is in `CLAUDE.md`.
 
+## Boxes count hits (2026-12-19)
+- Boxes and barrels have no HP any more. 3 hits break them, the same for every champion, the special and the damage buff. Before, Gregor
+  needed 2 and HikkenDJ 3.
+- `PROTOCOL` is 9: an old page would show every box as cracked.
+- 1,050 bot matches in all setups ended, the longest after 5:47 (3 v 3).
+
 ## Names, and meteors that stay the same (2026-12-19)
 - Meteors always do 60 damage. Only their pace still grows.
 - Players read "Gregor" for the Tank and "HikkenDJ" for the Archer. The code and the log of the server say `tank` and `archer`.

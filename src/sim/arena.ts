@@ -8,7 +8,8 @@ import { PathFinder } from './path';
 /** What players call a box. It blocks units and shots. */
 export interface Crate extends Box {
   id: number;
-  hp: number;
+  /** Taken so far. How many break it is in the data. */
+  hits: number;
   explosive: boolean;
   /** About to explode. */
   lit: boolean;
@@ -44,7 +45,7 @@ export type ArenaEvent =
   /** A whole tile is gone. `at` is its centre. */
   | { type: 'broke'; what: 'rock' | 'bush'; at: Vec2 }
   | { type: 'crate'; crate: Crate }
-  | { type: 'crateHit'; crate: number; hp: number; at: Vec2 }
+  | { type: 'crateHit'; crate: number; hits: number; at: Vec2 }
   | { type: 'crateGone'; crate: number; at: Vec2 }
   | { type: 'drop'; drop: Drop }
   /** Who took it is not said: nobody has to know who is in a bush. */
@@ -92,7 +93,7 @@ export class Arena {
         return this.rebuild();
       case 'crateHit': {
         const crate = this.crates.find((c) => c.id === e.crate);
-        if (crate) crate.hp = e.hp;
+        if (crate) crate.hits = e.hits;
         return;
       }
       case 'crateGone':

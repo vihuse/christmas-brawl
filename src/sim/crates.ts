@@ -1,7 +1,6 @@
 // The boxes: where they stand, what breaks them and what they leave behind. Players read "box";
 // here they are crates, because a Box is a shape in collision.ts.
 import { BOXES, type DropKind } from '../data/arena';
-import { CHAMPIONS } from '../data/champions';
 import type { Area, Crate } from './arena';
 import type { Box, Vec2 } from './collision';
 import type { Random } from './random';
@@ -11,16 +10,16 @@ const distance = (a: Vec2, b: Vec2) => Math.hypot(a.x - b.x, a.z - b.z);
 /** From a point to the nearest edge of a box, 0 inside. */
 const toEdge = (p: Vec2, b: Box) => Math.hypot(Math.max(0, Math.abs(p.x - b.x) - b.hx), Math.max(0, Math.abs(p.z - b.z) - b.hz));
 
-/** The smallest hit that any champion does. */
-const WEAKEST_HIT = Math.min(...Object.values(CHAMPIONS).map((c) => c.basic.damage));
+/** How many hits break it. */
+const hitsFor = ({ explosive }: Crate) => BOXES[explosive ? 'barrels' : 'normal'].hits;
 
-/** How broken a crate looks: not hit, hit, or so weak that one more hit from any champion breaks it. */
+/** How broken a crate looks: not hit, hit, or so weak that the next hit breaks it. */
 export type CrateState = 'whole' | 'cracked' | 'breaking';
 
-export function crateState({ hp, lit }: Crate): CrateState {
-  if (lit) return 'breaking';
-  if (hp >= BOXES.hp) return 'whole';
-  return hp <= WEAKEST_HIT ? 'breaking' : 'cracked';
+export function crateState(crate: Crate): CrateState {
+  if (crate.lit) return 'breaking';
+  if (crate.hits === 0) return 'whole';
+  return crate.hits >= hitsFor(crate) - 1 ? 'breaking' : 'cracked';
 }
 
 export class Crates {
@@ -64,17 +63,19 @@ export class Crates {
   }
 
   /**
-   * Something hit a crate.
+   * Something hit a crate. How much damage it does to units means nothing here.
    * @param by unit id of who did it
+   * @param count Infinity breaks it at once
    */
-  hit(crate: Crate, damage: number, by?: number): void {
+  hit(crate: Crate, by?: number, count = 1): void {
     const { world } = this;
     // An explosive one that is lit goes off by itself.
-    if (crate.lit || crate.hp <= 0) return;
+    const most = hitsFor(crate);
+    if (crate.lit || crate.hits >= most) return;
     const { id, x, z } = crate;
     const at = { x, z };
-    world.change({ type: 'crateHit', crate: id, hp: Math.max(0, crate.hp - damage), at });
-    if (crate.hp > 0) return;
+    world.change({ type: 'crateHit', crate: id, hits: Math.min(most, crate.hits + count), at });
+    if (crate.hits < most) return;
     if (crate.explosive) {
       const { warning, ...blast } = BOXES.explosion;
       world.mark({ kind: 'blast', ...at, left: warning, crate: id, by, ...blast });
@@ -87,12 +88,12 @@ export class Crates {
 
   /** Something went off on the floor: it breaks every crate it touches. */
   blast(area: Area): void {
-    for (const c of [...this.world.arena.crates]) if (toEdge(area, c) < area.radius) this.hit(c, c.hp, area.by);
+    for (const c of [...this.world.arena.crates]) if (toEdge(area, c) < area.radius) this.hit(c, area.by, Infinity);
   }
 
   private place({ x, z }: Vec2, explosive: boolean): void {
     const half = BOXES.size / 2;
-    this.world.change({ type: 'crate', crate: { id: this.nextId++, x, z, hx: half, hz: half, hp: BOXES.hp, explosive, lit: false } });
+    this.world.change({ type: 'crate', crate: { id: this.nextId++, x, z, hx: half, hz: half, hits: 0, explosive, lit: false } });
   }
 
   private isFree(at: Vec2): boolean {

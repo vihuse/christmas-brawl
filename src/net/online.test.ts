@@ -9,7 +9,7 @@ import { STEP, World } from '../sim/world';
 import { SlowPipe } from './connection';
 import { InputQueue } from './inputQueue';
 import { randomBots } from './lobby';
-import { packIntent, readClientMessage, readIntent, type ServerMessage } from './messages';
+import { packIntent, PROTOCOL, readClientMessage, readIntent, type ServerMessage } from './messages';
 import { FFA, playOnline } from './testRig';
 
 /** Runs in circles, attacks now and then, and uses the special when it can. */
@@ -342,8 +342,8 @@ describe('messages from a client', () => {
       '{"t":"plan","plan":{"places":2,"teamSize":1,"bots":[[],[]],"meteors":"yes"}}',
       '{"t":"plan","plan":{"places":5,"teamSize":2,"bots":[]}}',
       '{"t":"plan","plan":{"places":4,"teamSize":1,"bots":[0,99]}}',
-      '{"t":"hello","v":8,"key":"short","name":"Ana","champion":"tank"}',
-      '{"t":"hello","v":8,"key":"0123456789abcdef","name":"<b>loud</b>","champion":"tank"}',
+      `{"t":"hello","v":${PROTOCOL},"key":"short","name":"Ana","champion":"tank"}`,
+      `{"t":"hello","v":${PROTOCOL},"key":"0123456789abcdef","name":"<b>loud</b>","champion":"tank"}`,
       '{"t":"pick","champion":"__proto__"}',
       '{"t":"botPick","team":2,"nth":-1,"champion":"tank"}',
       '{"t":"botPick","team":2,"nth":0,"champion":"elf"}',

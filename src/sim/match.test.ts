@@ -279,7 +279,7 @@ describe('Bot', () => {
     const rows = ['XXXXXXX', 'X..2..X', ...Array(5).fill('X.....X'), 'X..1..X', 'XXXXXXX'];
     const { world, run, enemy } = setup('archer', rows);
     const half = BOXES.size / 2;
-    world.change({ type: 'crate', crate: { id: 1, x: enemy.x + 2, z: enemy.z, hx: half, hz: half, hp: 10, explosive: true, lit: false } });
+    world.change({ type: 'crate', crate: { id: 1, x: enemy.x + 2, z: enemy.z, hx: half, hz: half, hits: BOXES.barrels.hits - 1, explosive: true, lit: false } });
     const intents = run(1.5);
     expect(intents.find((i) => i.attack)!.aim!.x).toBeGreaterThan(0.1);
   });
@@ -311,7 +311,7 @@ describe('Bot', () => {
     const { world, run } = setup('tank', ['XXXXXXXXX', 'X1......X', 'X.......X', 'X...XXXXX', 'X...X2..X', 'XXXXXXXXX']);
     const half = BOXES.size / 2;
     world.units.pop();
-    world.change({ type: 'crate', crate: { id: 1, x: 5, z: -3, hx: half, hz: half, hp: 60, explosive: false, lit: false } });
+    world.change({ type: 'crate', crate: { id: 1, x: 5, z: -3, hx: half, hz: half, hits: 0, explosive: false, lit: false } });
     expect(run(4).filter((i) => i.attack).length).toBeGreaterThan(1);
   });
   it('walks around rocks to reach an enemy', () => {

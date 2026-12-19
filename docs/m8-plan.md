@@ -6,7 +6,7 @@ balances by playing: never tune values from bot matches. Changed after the first
 
 ## Boxes
 - 14 marked places on the map (`o`), mirrored. 6 boxes and 3 barrels at the start. Each kind has its own timer: a new one every 15 s while one is missing, on a free place away from living
-  units. 60 HP. They block the way and shots.
+  units. 3 hits break one. They block the way and shots.
 - A broken one drops a heal, speed or damage for whoever walks over it first. A red barrel explodes instead,
   0.25 s after it breaks, and hurts everyone near, also who shot it. One sets off the next.
 - They give no special charge.
@@ -23,7 +23,7 @@ balances by playing: never tune values from bot matches. Changed after the first
 - Dropped: waves of meteors that grow, and meteors aimed at quiet players.
 
 ## After the first test (2026-12-19)
-- Boxes show how broken they are, and have no switch any more. Barrels explode after 0.25 s.
+- Boxes and barrels break after 3 hits, whoever hits them, and show how broken they are. They have no switch any more. Barrels explode after 0.25 s.
 - Meteors: the first at 60 s, then one every 8 to 12 s. From 1 to 2 minutes that goes down to 3 to 4 s. The damage is always 60.
 - Bushes always hide, for the whole match.
 - The respawn circle shows 1 s before. Speed and damage buffs show as icons beside the HP bar that empty.

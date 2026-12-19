@@ -118,7 +118,8 @@ either: [docs/roadmap.md](docs/roadmap.md).
   3 spawns for each of teams 1 to 4 in the corners and one for teams 5 to 8 at the sides.
 - WALL: regular dark purple blocks, indestructible. ROCK: grey boulders. Only meteors and barrels break
   rocks and bushes (`World.breakCover`). Both block movement, projectiles and swings.
-- A box looks whole, cracked or about to break (`crateState`): the last one only when one more hit from any champion breaks it.
+- Boxes and barrels have no HP: they break after a number of hits (`hits` of each kind in `BOXES`, both 3), the same for every champion, special and
+  buff. Meteors and explosions break them at once. They look whole, cracked, and about to break before the last hit (`crateState`).
 - BOX: players read "box", the code says `Crate` (`src/sim/crates.ts`), because a `Box` is a shape in `collision.ts`. All values of
   boxes, drops, explosions, meteors and the bush rule are in `src/data/arena.ts`.
 - `World.solids` merges walls and rocks into few boxes; crates stay apart in it.

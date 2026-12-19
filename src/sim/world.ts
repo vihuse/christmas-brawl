@@ -321,7 +321,7 @@ export class World implements SkillApi {
     for (const crate of [...this.arena.crates]) {
       const others = this.solids.filter((s) => s !== crate);
       if (!meleeHits(attacker, attacker.attackDir, { x: crate.x, z: crate.z, r: crate.hx }, attack, others)) continue;
-      this.crates?.hit(crate, attack.damage * attacker.status.power, attacker.id);
+      this.crates?.hit(crate, attacker.id);
     }
   }
 
@@ -335,9 +335,9 @@ export class World implements SkillApi {
 
   private readonly impacts: OnHit = {
     unit: this.onShotHit,
-    solid: (box, { shot, owner }) => {
+    solid: (box, { owner }) => {
       const crate = this.arena.crates.find((c) => c === box);
-      if (crate) this.crates?.hit(crate, shot.damage * this.all[owner].status.power, owner);
+      if (crate) this.crates?.hit(crate, owner);
     },
   };
 }

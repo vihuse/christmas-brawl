@@ -10,14 +10,13 @@ export type DropKind = 'heal' | 'speed' | 'damage';
 export const BOXES = {
   /**
    * How many stand there at the start, and at most, and the time until a new one comes while there are fewer. Barrels are
-   * the explosive ones, which drop nothing. Both use the places marked `o` in the map (14 in arena01).
+   * the explosive ones, which drop nothing. `hits` is how many break one: every attack and special counts as one hit, whoever does it, and the
+   * damage buff changes nothing. Meteors and explosions break it at once. Both kinds use the places marked `o` in the map (14 in arena01).
    */
-  normal: { count: 6, newEvery: 15 },
-  barrels: { count: 3, newEvery: 15 },
+  normal: { count: 6, newEvery: 15, hits: 3 },
+  barrels: { count: 3, newEvery: 15, hits: 3 },
   /** A box never appears closer than this to a living unit. */
   awayFromUnits: 5,
-  /** HP. An Archer bolt does 22 and a Tank swing 30. */
-  hp: 60,
   /** Width. They block the way and shots. */
   size: 1.5,
   /** How often each thing drops, compared to the others: 2 is twice as often as 1, and 0 is never. */

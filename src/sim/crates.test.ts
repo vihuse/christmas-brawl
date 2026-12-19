@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { BOXES } from '../data/arena';
 import { CHAMPIONS, type ChampionKey } from '../data/champions';
+import { CHAMPION_KEYS } from '../data/picks';
 import { arena01 } from '../data/maps/arena01';
 import { Arena, type Crate } from './arena';
 import { crateState } from './crates';
@@ -18,8 +19,8 @@ afterEach(() => void Object.assign(BOXES, structuredClone(defaults)));
 /** Team 1 at the bottom, a box two tiles above it, team 2 at the top. */
 function field(champion: ChampionKey, explosive: boolean, middle = ['.', 'o', '.']) {
   Object.assign(BOXES, {
-    normal: { count: explosive ? 0 : 1, newEvery: 15 },
-    barrels: { count: explosive ? 1 : 0, newEvery: 15 },
+    normal: { ...BOXES.normal, count: explosive ? 0 : 1 },
+    barrels: { ...BOXES.barrels, count: explosive ? 1 : 0 },
     awayFromUnits: 0,
   });
   const rows = ['2', ...middle, '1'].map((c) => `X.${c}.X`);
@@ -42,7 +43,7 @@ describe('boxes', () => {
     expect(me.z).toBeGreaterThan(0);
     const events: SimEvent[] = [];
     while (arena.crates.length && events.length < 99) events.push(...run(STEP, { aim: UP, attack: true }));
-    expect(only(events, 'crateHit')).toHaveLength(Math.ceil(BOXES.hp / CHAMPIONS.archer.basic.damage));
+    expect(only(events, 'crateHit')).toHaveLength(BOXES.normal.hits);
     expect(only(events, 'crateGone')).toHaveLength(1);
     expect(arena.crates).toHaveLength(0);
     expect(me.superCharge).toBe(0);
@@ -63,7 +64,7 @@ describe('boxes', () => {
       me.hp = 20;
       run(STEP);
       const hit = world.change.bind(world);
-      hit({ type: 'crateHit', crate: crate.id, hp: 1, at: crate });
+      hit({ type: 'crateHit', crate: crate.id, hits: BOXES.normal.hits - 1, at: crate });
       run(1, { aim: UP, attack: true });
       expect(arena.drops.map((d) => d.kind)).toEqual([kind]);
       const events = run(1.2, { move: UP });
@@ -82,7 +83,7 @@ describe('boxes', () => {
   it('explode after a warning, and hurt everyone near, also who shot them', () => {
     const { run, arena, me, enemy, crate, world } = field('archer', true);
     Object.assign(enemy, { z: crate.z - 2 });
-    world.change({ type: 'crateHit', crate: crate.id, hp: 1, at: crate });
+    world.change({ type: 'crateHit', crate: crate.id, hits: BOXES.barrels.hits - 1, at: crate });
     Object.assign(me, { z: crate.z + 2 });
     const before = run(0.3, { aim: UP, attack: true });
     expect(only(before, 'mark')).toHaveLength(1);
@@ -96,7 +97,7 @@ describe('boxes', () => {
     const { world } = new Match(map, { teams: [1, 1] }, [], 1);
     const { rocks, walls } = world.map;
     const [rock] = rocks;
-    world.change({ type: 'crate', crate: { id: 99, x: rock.x + 2, z: rock.z, hx: 0.75, hz: 0.75, hp: 1, explosive: true, lit: false } });
+    world.change({ type: 'crate', crate: { id: 99, x: rock.x + 2, z: rock.z, hx: 0.75, hz: 0.75, hits: 0, explosive: true, lit: false } });
     world.mark({ kind: 'blast', x: rock.x + 2, z: rock.z, left: 0, radius: 0.5, damage: 0, breaksCover: false });
     for (let i = 0; i < (BOXES.explosion.warning + 0.2) / STEP; i++) world.step(new Map());
     const inside = (p: { x: number; z: number }) => Math.hypot(p.x - rock.x - 2, p.z - rock.z) <= BOXES.explosion.radius;
@@ -104,13 +105,47 @@ describe('boxes', () => {
     expect(world.map.rocks.length).toBeLessThan(map.rocks.length);
     expect(world.map.walls).toEqual(walls);
   });
-  it('look about to break only when one more hit from any champion breaks them', () => {
-    const { crate } = field('archer', false);
-    const weakest = Math.min(...Object.values(CHAMPIONS).map((c) => c.basic.damage));
-    expect(crateState(crate)).toBe('whole');
-    expect(crateState({ ...crate, hp: weakest + 1 })).toBe('cracked');
-    expect(crateState({ ...crate, hp: weakest })).toBe('breaking');
-    expect(crateState({ ...crate, lit: true })).toBe('breaking');
+  it('break after as many hits as the data says, whoever hits them and with the damage buff too', () => {
+    for (const champion of CHAMPION_KEYS) {
+      for (const explosive of [false, true]) {
+        for (const buff of [false, true]) {
+          const { run, world, me, arena, crate } = field(champion, explosive);
+          if (buff) world.applyStatus(me, { kind: 'strength', time: 99, amount: 5 });
+          me.z = crate.z + 2;
+          const looks = [crateState(crate)];
+          while (looks.length < 9 && !arena.crates[0]?.lit && arena.crates.length) {
+            for (const _ of only(run(STEP, { aim: UP, attack: true }), 'crateHit')) looks.push(crateState(crate));
+          }
+          expect(looks.slice(0, 3), `${champion} ${explosive} ${buff}`).toEqual(['whole', 'cracked', 'breaking']);
+          expect(looks).toHaveLength(1 + BOXES[explosive ? 'barrels' : 'normal'].hits);
+        }
+      }
+    }
+  });
+  it('count a special as one hit', () => {
+    const { run, me, crate } = field('archer', false);
+    me.superCharge = 1;
+    expect(only(run(1.5, { aim: UP, skill: true }), 'crateHit').map((e) => e.hits)).toEqual([1]);
+    expect(crateState(crate)).toBe('cracked');
+  });
+  it('have their own number of hits for each kind', () => {
+    BOXES.normal.hits = 2;
+    BOXES.barrels.hits = 5;
+    for (const explosive of [false, true]) {
+      const { run, me, crate } = field('tank', explosive);
+      me.z = crate.z + 2;
+      expect(only(run(8, { aim: UP, attack: true }), 'crateHit').filter((e) => e.crate === crate.id)).toHaveLength(explosive ? 5 : 2);
+    }
+  });
+  it('break at once under a meteor or another explosion', () => {
+    for (const explosive of [false, true]) {
+      for (const kind of ['meteor', 'blast'] as const) {
+        const { world, run, arena, crate } = field('archer', explosive);
+        world.mark({ kind, x: crate.x, z: crate.z, radius: 1, left: 0, damage: 0, breaksCover: false });
+        run(BOXES.explosion.warning + 2 * STEP);
+        expect(arena.crates).toEqual([]);
+      }
+    }
   });
   it('set each other off', () => {
     const { world, arena, run } = field('archer', true);
