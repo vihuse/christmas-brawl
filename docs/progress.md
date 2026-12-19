@@ -12,7 +12,11 @@ The user's test of M7.6 on the PC went well. iPhone, iPad and several devices at
   countdown, until their circle is in sight. The faces move aside for sticks, buttons and texts (`edgeSpot.ts`).
 - Who comes back into a match gets how long everyone has been dead, so `PROTOCOL` is 6.
 
-Tried in the browser at phone size in a match of 3 v 3 against bots. Online only by tests.
+- **An older bug, found on the way:** after a page was asleep, such as on a locked phone, the next online match could stand
+  still on it for as long as it had slept. The wait counted as a ping. Such pings are ignored now, and a client that is far
+  ahead of the server goes back to its time.
+
+Tried in the browser at phone size in a match of 3 v 3 against bots, and online with the fake player.
 
 ## M7.6: avatars, hidden picks, random, respawn mark (2026-12-18)
 From the user's test of M7.5 on the PC. Phone, iPad and the ghost match tests of M7.5 are still to come.

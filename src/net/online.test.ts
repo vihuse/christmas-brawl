@@ -76,6 +76,35 @@ describe('online match', () => {
     expect(messages).toBeLessThan(10 * 18);
   });
 
+  it('starts in time after the page was asleep, although that looked like a very long ping', () => {
+    const rig = playOnline({ plan: FFA, lag: { lag: 80 } }, busy);
+    // Pings go every half second: one of these pauses catches one on its way.
+    for (let i = 0; i < 8; i++) {
+      rig.run(0.55);
+      rig.pause(12);
+    }
+    rig.run(1);
+    rig.client.leave();
+    rig.run(1);
+    const old = rig.match;
+    rig.client.setReady(true);
+    rig.run(5);
+    expect(rig.match).not.toBe(old);
+    const before = (rig.match as unknown as { tick: number }).tick;
+    rig.run(2);
+    const { tick } = rig.match as unknown as { tick: number };
+    expect(tick - before).toBeGreaterThan(50);
+    expect(Math.abs(tick - (rig.server.room as unknown as { tick: number }).tick)).toBeLessThan(10);
+  });
+
+  it('gets going again if its first guess of the time was far ahead', () => {
+    const rig = playOnline({ plan: FFA, lag: { lag: 80 } }, busy);
+    const match = rig.match as unknown as { tick: number };
+    match.tick += 900;
+    rig.run(2);
+    expect(Math.abs(match.tick - (rig.server.room as unknown as { tick: number }).tick)).toBeLessThan(10);
+  });
+
   it('shows each attack of the player once, as soon as it is made', () => {
     const rig = playOnline({ champion: 'tank', lag: { lag: 100, jitter: 40 } }, busy);
     rig.run(0.5);

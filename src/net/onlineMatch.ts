@@ -197,7 +197,8 @@ export class OnlineMatch implements Play {
     }
     const command = this.commands.at(now);
     const view = this.playback.at(now);
-    if (command - this.tick > MOST_STEPS) this.tick = Math.floor(command) - 1;
+    // Far behind after a pause, or far ahead after a wrong first guess, which would stand still.
+    if (Math.abs(command - this.tick) > MOST_STEPS) this.tick = Math.floor(command) - 1;
     while (this.tick + 1 <= command) {
       this.tick++;
       this.step(Math.max(this.view, view - (command - this.tick)), events);

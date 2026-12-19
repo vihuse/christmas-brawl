@@ -46,6 +46,8 @@ export class OnlineClient {
   private menuPings = 0;
   private lastSnapshot = 0;
   private lastPoll = 0;
+  /** When the page last came back from a pause, such as a locked phone. */
+  private wokeAt = 0;
   /** The last round trips, in seconds. */
   private readonly pings: number[] = [];
 
@@ -104,7 +106,7 @@ export class OnlineClient {
   /** Call every frame. @param now seconds, the local clock */
   poll(now: number): void {
     // While the page was hidden nothing was read. That says nothing about the line.
-    if (now - this.lastPoll > 1) this.lastSnapshot = now;
+    if (now - this.lastPoll > 1) this.lastSnapshot = this.wokeAt = now;
     this.lastPoll = this.now = now;
     this.match?.setNow(now);
     if (this.match && now - this.pingAt >= PING_EVERY) {
@@ -131,6 +133,8 @@ export class OnlineClient {
   private receive(message: ServerMessage): void {
     switch (message.t) {
       case 'pong':
+        // The answer waited for the page to wake up. That is not the line.
+        if (message.id / 1000 < this.wokeAt) return;
         this.pings.push(this.now - message.id / 1000);
         if (this.pings.length > PINGS) this.pings.shift();
         return;
