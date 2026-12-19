@@ -46,7 +46,7 @@ export const METEORS = {
   /** When the first one appears, after the start. */
   first: 60,
   /** They get worse from `from` to `to`, in seconds after the start. Before it they are as in `start`, after it as in `end`. */
-  grow: { from: 120, to: 240 },
+  grow: { from: 60, to: 120 },
   /** From one circle to the next: somewhere between these two. Longer than `warning`, because there is never more than one. */
   between: { start: [8, 12], end: [3, 4] },
   damage: { start: 60, end: 120 },
