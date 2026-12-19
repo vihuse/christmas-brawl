@@ -1,8 +1,8 @@
-import { basicAim, type AimShape, type UnitDef } from '../data/types';
+import { aimReach, basicAim, type AimShape, type UnitDef } from '../data/types';
 import type { AimPreview } from '../render/aimIndicator';
 import type { ScreenPoint } from '../render/camera';
 import type { Vec2 } from '../sim/collision';
-import { autoAim, meleeAssist } from '../sim/targeting';
+import { autoAim, boxInReach, meleeAssist } from '../sim/targeting';
 import { IDLE, type Intent, type Unit } from '../sim/unit';
 import type { WorldView } from '../sim/world';
 import { KeyboardMouse } from './keyboardMouse';
@@ -103,7 +103,7 @@ export class Controls {
     // One release per step, because an Intent has a single aim. The other waits one step.
     for (const slot of ['skill', 'attack'] as const) {
       const release = touch.take(slot);
-      if (release) return { ...intent, [slot]: true, ...this.resolve(release, world, player, this.shapes[slot]) };
+      if (release) return { ...intent, [slot]: true, ...this.resolve(release, world, player, slot, this.shapes[slot]) };
     }
     return intent;
   }
@@ -126,12 +126,17 @@ export class Controls {
     };
   }
 
-  /** A tap aims at the nearest visible enemy, or straight ahead if there is none. */
-  private resolve(release: Release, world: WorldView, player: Unit, shape?: AimShape): Pick<Intent, 'aim' | 'reach'> {
+  /** A tap aims at the nearest visible enemy, or straight ahead if there is none. An attack that reaches no enemy goes for a box. */
+  private resolve(release: Release, world: WorldView, player: Unit, slot: 'attack' | 'skill', shape?: AimShape): Pick<Intent, 'aim' | 'reach'> {
     if (release.kind === 'aimed') {
       return { aim: toDirection(release.value), reach: Math.hypot(release.value.x, release.value.y) };
     }
     const target = autoAim(player, world.units, world.solids, world.locate);
+    const reach = shape ? aimReach(shape) : 0;
+    if (slot === 'attack' && (!target || target.distance > reach + 1)) {
+      const box = boxInReach(player, reach, world.arena);
+      if (box) return { aim: box, reach: 0 };
+    }
     const range = shape ? castRange(shape) : 0;
     return { aim: target?.dir ?? null, reach: target && range ? Math.min(1, target.distance / range) : 0 };
   }

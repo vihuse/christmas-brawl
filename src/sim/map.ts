@@ -17,6 +17,8 @@ export interface ArenaMap {
   /** Centres of the rock tiles. Their HP lives in the World. */
   rocks: Vec2[];
   bushes: BushPatch[];
+  /** Where boxes may stand. */
+  boxes: Vec2[];
   /** Spawn tiles per team number. The first member of a team gets the one furthest from the centre. */
   spawns: ReadonlyMap<number, Vec2[]>;
 }
@@ -26,7 +28,7 @@ export function parseMap(text: string): ArenaMap {
   const cols = rows[0].length;
   rows.forEach((row, i) => {
     if (row.length !== cols) throw new Error(`Map row ${i + 1} has ${row.length} tiles, expected ${cols}`);
-    const bad = row.match(/[^X#B.1-9]/);
+    const bad = row.match(/[^X#Bo.1-9]/);
     if (bad) throw new Error(`Map row ${i + 1} has an unknown tile "${bad[0]}"`);
     const outer = i === 0 || i === rows.length - 1 ? row : row[0] + row[cols - 1];
     if (/[^X]/.test(outer)) throw new Error(`Map row ${i + 1} has a gap in the border, use X all around`);
@@ -51,6 +53,7 @@ export function parseMap(text: string): ArenaMap {
     walls: find('X'),
     rocks: find('#'),
     bushes: groupTouching(find('B')),
+    boxes: find('o'),
     spawns,
   };
 }

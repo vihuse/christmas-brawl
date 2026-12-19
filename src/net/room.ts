@@ -506,7 +506,7 @@ export class Room {
     this.startAt = null;
     if (this.match) this.end();
     const people = this.players.map(({ team, champion }) => ({ team, champion }));
-    const match = new Match(this.map, { teams: this.lobby.teams, bots: this.lobby.plan.bots }, people, Math.floor(this.random() * 2 ** 31));
+    const match = new Match(this.map, this.lobby.game, people, Math.floor(this.random() * 2 ** 31));
     this.match = match;
     this.matchId++;
     this.tick = 0;

@@ -1,3 +1,5 @@
+import { BOXES } from '../data/arena';
+import type { Arena } from './arena';
 import { segmentHitsBox, type Box, type Vec2 } from './collision';
 import type { Team, Unit } from './unit';
 
@@ -49,6 +51,22 @@ export function autoAim(from: Unit, units: readonly Unit[], solids: readonly Box
     if (score >= bestScore) continue;
     bestScore = score;
     best = { dir: { x: dx / dist, z: dz / dist }, distance: dist };
+  }
+  return best;
+}
+
+/** The nearest box that an attack with this reach can hit. Not an explosive one that would hurt the unit itself. */
+export function boxInReach(from: Unit, reach: number, { crates, solids }: Arena): Vec2 | null {
+  let best: Vec2 | null = null;
+  let nearest = Infinity;
+  for (const c of crates) {
+    const dx = c.x - from.x;
+    const dz = c.z - from.z;
+    const dist = Math.hypot(dx, dz);
+    if (c.lit || dist >= nearest || dist - c.hx > reach || dist < 1e-6 || (c.explosive && dist <= BOXES.explosion.radius)) continue;
+    if (solids.some((s) => s !== c && segmentHitsBox(from, c, s) !== null)) continue;
+    nearest = dist;
+    best = { x: dx / dist, z: dz / dist };
   }
   return best;
 }

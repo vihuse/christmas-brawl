@@ -24,7 +24,11 @@ export interface Projectile {
   hit: Set<number>;
 }
 
-type OnHit = (target: Unit, projectile: Projectile) => void;
+export interface OnHit {
+  unit(target: Unit, projectile: Projectile): void;
+  /** A wall, rock or crate stopped it. */
+  solid(box: Box, projectile: Projectile): void;
+}
 
 /** Flies every shot in a straight line until something stops it or it runs out of range. */
 export class Projectiles {
@@ -60,7 +64,13 @@ function advance(p: Projectile, distance: number, solids: readonly Box[], units:
   const step = Math.min(distance, p.left);
   const to = { x: p.x + p.dir.x * step, z: p.z + p.dir.z * step };
   let wall = Infinity;
-  for (const s of solids) wall = Math.min(wall, segmentHitsBox(p, to, s, SHOT_CORE) ?? Infinity);
+  let stopper: Box | null = null;
+  for (const s of solids) {
+    const t = segmentHitsBox(p, to, s, SHOT_CORE) ?? Infinity;
+    if (t >= wall) continue;
+    wall = t;
+    stopper = s;
+  }
 
   const targets: { unit: Unit; t: number }[] = [];
   for (const unit of units) {
@@ -71,10 +81,13 @@ function advance(p: Projectile, distance: number, solids: readonly Box[], units:
   targets.sort((a, b) => a.t - b.t);
   for (const { unit } of targets) {
     p.hit.add(unit.id);
-    onHit(unit, p);
+    onHit.unit(unit, p);
     if (!shot.pierce) return false;
   }
-  if (wall <= 1) return false;
+  if (stopper) {
+    onHit.solid(stopper, p);
+    return false;
+  }
   p.x = to.x;
   p.z = to.z;
   p.left -= step;

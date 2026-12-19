@@ -1,0 +1,137 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { BOXES } from '../data/arena';
+import { CHAMPIONS, type ChampionKey } from '../data/champions';
+import { arena01 } from '../data/maps/arena01';
+import { Arena, type Crate } from './arena';
+import { parseMap } from './map';
+import { Match } from './match';
+import { boxInReach } from './targeting';
+import { IDLE, type Intent } from './unit';
+import { STEP, World, type SimEvent } from './world';
+
+const UP = { x: 0, z: -1 };
+const map = parseMap(arena01);
+const defaults = structuredClone(BOXES);
+afterEach(() => void Object.assign(BOXES, structuredClone(defaults)));
+
+/** Team 1 at the bottom, a box two tiles above it, team 2 at the top. */
+function field(champion: ChampionKey, explosive: boolean, middle = ['.', 'o', '.']) {
+  Object.assign(BOXES, { count: 1, awayFromUnits: 0, explosiveShare: explosive ? 1 : 0 });
+  const rows = ['2', ...middle, '1'].map((c) => `X.${c}.X`);
+  const slots = [1, 2].map((team) => ({ team, def: CHAMPIONS[team === 1 ? champion : 'tank'] }));
+  const world = new World(parseMap(['XXXXX', ...rows, 'XXXXX'].join('\n')), slots, { boxes: true });
+  const run = (seconds: number, intent: Partial<Intent> = {}) => {
+    const events: SimEvent[] = [];
+    for (let i = 0; i < Math.round(seconds / STEP); i++) events.push(...world.step(new Map([[0, { ...IDLE, ...intent }]])));
+    return events;
+  };
+  const [me, enemy] = world.units;
+  return { world, run, me, enemy, arena: world.arena, crate: world.arena.crates[0] };
+}
+const only = <T extends SimEvent['type']>(events: SimEvent[], type: T) => events.filter((e) => e.type === type) as Extract<SimEvent, { type: T }>[];
+
+describe('boxes', () => {
+  it('stop shots and units, and break after enough bolts', () => {
+    const { run, enemy, arena, me } = field('archer', false);
+    run(1, { move: UP });
+    expect(me.z).toBeGreaterThan(0);
+    const events: SimEvent[] = [];
+    while (arena.crates.length && events.length < 99) events.push(...run(STEP, { aim: UP, attack: true }));
+    expect(only(events, 'crateHit')).toHaveLength(Math.ceil(BOXES.hp / CHAMPIONS.archer.basic.damage));
+    expect(only(events, 'crateGone')).toHaveLength(1);
+    expect(arena.crates).toHaveLength(0);
+    expect(me.superCharge).toBe(0);
+    expect(arena.solids).not.toContainEqual(expect.objectContaining({ explosive: false }));
+    run(6, { aim: UP, attack: true });
+    expect(enemy.hp).toBeLessThan(enemy.def.hp);
+  });
+  it('break under swings of the Tank', () => {
+    const { run, arena } = field('tank', false);
+    run(1, { move: UP });
+    run(3, { aim: UP, attack: true });
+    expect(arena.crates).toHaveLength(0);
+  });
+  it('leave something for whoever walks over it first', () => {
+    for (const kind of ['heal', 'speed', 'damage'] as const) {
+      BOXES.dropChances = { heal: 0, speed: 0, damage: 0, nothing: 0, [kind]: 1 };
+      const { run, arena, me, world, crate } = field('archer', false);
+      me.hp = 20;
+      run(STEP);
+      const hit = world.change.bind(world);
+      hit({ type: 'crateHit', crate: crate.id, hp: 1, at: crate });
+      run(1, { aim: UP, attack: true });
+      expect(arena.drops.map((d) => d.kind)).toEqual([kind]);
+      const events = run(1.2, { move: UP });
+      expect(only(events, 'taken')).toHaveLength(1);
+      expect(arena.drops).toHaveLength(0);
+      if (kind === 'heal') expect(me.hp).toBeGreaterThanOrEqual(20 + me.def.hp * BOXES.heal.share);
+      else expect(me.status.has(kind === 'speed' ? 'haste' : 'strength')).toBe(true);
+    }
+  });
+  it('do more damage with the damage drop', () => {
+    const { run, world, me, enemy } = field('archer', false, ['.']);
+    world.applyStatus(me, { kind: 'strength', time: 9, amount: 0.5 });
+    const [hit] = only(run(0.8, { aim: UP, attack: true }), 'hit');
+    expect(hit).toMatchObject({ unit: enemy.id, amount: me.def.basic.damage * 1.5 });
+  });
+  it('explode after a warning, and hurt everyone near, also who shot them', () => {
+    const { run, arena, me, enemy, crate, world } = field('archer', true);
+    Object.assign(enemy, { z: crate.z - 2 });
+    world.change({ type: 'crateHit', crate: crate.id, hp: 1, at: crate });
+    Object.assign(me, { z: crate.z + 2 });
+    const before = run(0.4, { aim: UP, attack: true });
+    expect(only(before, 'mark')).toHaveLength(1);
+    expect(arena.crates[0].lit).toBe(true);
+    const after = run(BOXES.explosion.warning);
+    expect(only(after, 'landed')).toHaveLength(1);
+    expect(only(after, 'hit').map((e) => e.unit).sort()).toEqual([me.id, enemy.id]);
+    expect([arena.crates, arena.areas, arena.drops]).toEqual([[], [], []]);
+  });
+  it('set each other off', () => {
+    const { world, arena, run } = field('archer', true);
+    const { id: _, ...first } = arena.crates[0];
+    world.change({ type: 'crate', crate: { ...first, id: 99, x: first.x + 2 } });
+    world.mark({ kind: 'blast', x: first.x - 2, z: first.z, radius: 2, left: 0, damage: 0, breaksCover: false });
+    const events = run(2);
+    expect(only(events, 'crateGone').map((e) => e.crate).sort()).toEqual([1, 99]);
+  });
+
+  it('stand mirrored at the start, and come back one by one, never near a unit', () => {
+    for (let seed = 1; seed <= 20; seed++) {
+      const { world } = new Match(map, { teams: [1, 1], boxes: true }, [], seed);
+      const { crates } = world.arena;
+      expect(crates).toHaveLength(BOXES.count);
+      const mirrored = (c: Crate) => crates.some((o) => Math.abs(o.x + c.x) < 0.1 && Math.abs(o.z + c.z) < 0.1);
+      expect(crates.every(mirrored)).toBe(true);
+      for (const c of [...crates]) world.change({ type: 'crateGone', crate: c.id, at: c });
+      const seconds = BOXES.newEvery + 1;
+      for (let i = 0; i < seconds / STEP; i++) {
+        for (const e of only(world.step(new Map()), 'crate')) {
+          for (const u of world.units) expect(Math.hypot(u.x - e.crate.x, u.z - e.crate.z)).toBeGreaterThanOrEqual(BOXES.awayFromUnits);
+        }
+      }
+      expect(world.arena.crates).toHaveLength(1);
+    }
+  });
+  it('are not there when they are switched off', () => {
+    expect(new Match(map, { teams: [1, 1] }, [], 1).world.arena.crates).toHaveLength(0);
+  });
+  it('can be rebuilt from what is saved', () => {
+    const { world } = new Match(map, { teams: [1, 1], boxes: true }, [], 3);
+    world.breakCover(world.map.rocks[0], 2);
+    world.change({ type: 'drop', drop: { id: 50, kind: 'heal', x: 0, z: 0 } });
+    world.mark({ kind: 'blast', x: 1, z: 1, radius: 2, left: 1, damage: 5, breaksCover: true });
+    const copy = new Arena(map);
+    for (const e of JSON.parse(JSON.stringify(world.arena.saved()))) copy.apply(e);
+    expect(copy.map).toEqual(world.map);
+    expect(copy.solids).toEqual(world.solids);
+    expect([copy.crates, copy.drops, copy.areas]).toEqual([world.arena.crates, world.arena.drops, world.arena.areas]);
+  });
+  it('are picked by a tap in reach, but not an explosive one that would hurt the player', () => {
+    const { me, arena, crate } = field('archer', true);
+    expect(boxInReach(me, 11, arena)).toEqual(UP);
+    expect(boxInReach(me, 2, arena)).toBeNull();
+    me.z = crate.z + 2;
+    expect(boxInReach(me, 11, arena)).toBeNull();
+  });
+});

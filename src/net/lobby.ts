@@ -4,12 +4,12 @@
 //    out of the match, and from the third on it disappears.
 //  - Teams of 2 or 3: bots fill every place without a person, so teams always have the same size.
 //    Whole teams come and go.
-import { fitSetup, fullTeams, isSetup, MOST_PLACES, type Setup, type TeamSize } from '../data/modes';
+import { ALL_EXTRAS, extrasOf, fitSetup, fullTeams, isSetup, MOST_PLACES, type Extras, type Setup, type TeamList, type TeamSize } from '../data/modes';
 import type { ChampionPick } from '../data/picks';
 import type { Team } from '../sim/unit';
 
 /** What the host decides, as plain data. `bots` has what each bot plays, for each team. */
-export interface LobbyPlan extends Setup {
+export interface LobbyPlan extends Setup, Extras {
   bots: ChampionPick[][];
 }
 
@@ -17,20 +17,27 @@ export interface LobbyPlan extends Setup {
 export const randomBots = (counts: readonly number[]): ChampionPick[][] => counts.map((n) => Array<ChampionPick>(n).fill('random'));
 
 /** The first time: a free-for-all of 4 with bots. */
-export const FIRST_PLAN: LobbyPlan = { places: 4, teamSize: 1, bots: randomBots([0, 1, 1, 1]) };
+export const FIRST_PLAN: LobbyPlan = { places: 4, teamSize: 1, bots: randomBots([0, 1, 1, 1]), ...ALL_EXTRAS };
 
 export class Lobby<M extends { team: Team }> {
   private setup: Setup;
   private bots: ChampionPick[][];
+  private extras: Extras;
 
   /** Takes a plan and people that fit together already, such as from the server. */
-  constructor({ places, teamSize, bots }: LobbyPlan = { places: 4, teamSize: 1, bots: [[], [], [], []] }, readonly people: M[] = []) {
+  constructor({ places, teamSize, bots, ...extras }: LobbyPlan = { places: 4, teamSize: 1, bots: [[], [], [], []] }, readonly people: M[] = []) {
     this.setup = { places, teamSize };
+    this.extras = extrasOf(extras);
     this.bots = bots.map((picks) => [...picks]);
   }
 
   get plan(): LobbyPlan {
-    return { ...this.setup, bots: this.bots.map((picks) => [...picks]) };
+    return { ...this.setup, ...this.extras, bots: this.bots.map((picks) => [...picks]) };
+  }
+
+  /** The match that would start now. */
+  get game(): TeamList & Extras {
+    return { ...this.extras, teams: this.teams, bots: this.plan.bots };
   }
 
   get teamCount(): number {
@@ -142,8 +149,9 @@ export class Lobby<M extends { team: Team }> {
    * Takes what the host wants, as far as everyone still fits.
    * @returns false if the people do not fit; nothing changes then
    */
-  change({ places, teamSize, bots }: LobbyPlan): boolean {
+  change({ places, teamSize, bots, ...extras }: LobbyPlan): boolean {
     if (!isSetup({ places, teamSize }) || places < this.people.length) return false;
+    this.extras = extrasOf(extras);
     const before = this.setup;
     this.setup = { places, teamSize };
     this.bots = fullTeams(this.setup).map(() => []);
@@ -160,7 +168,7 @@ export class Lobby<M extends { team: Team }> {
   resized(teamSize: TeamSize): LobbyPlan {
     const fighters = this.teams.reduce((a, b) => a + b, 0);
     const next = fitSetup(teamSize, fighters);
-    return { ...next, bots: randomBots(fullTeams(next)) };
+    return { ...next, ...this.extras, bots: randomBots(fullTeams(next)) };
   }
 
   /** Makes the rules at the top true again after a change. */

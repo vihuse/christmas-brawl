@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { DropKind } from '../data/arena';
 import type { StatusKind } from '../data/types';
 import type { Vec2 } from '../sim/collision';
 import type { Unit } from '../sim/unit';
@@ -13,6 +14,10 @@ const SPARK = color(0x2fa8ff);
 const DUST = color(0xf3ecff);
 const ROCK = color(0x9a9da8);
 const LEAF = color(0x58b22c);
+const PLANK = color(0xb5793c);
+const FIRE = color(0xff6a1a);
+const POWER = color(0xff2f6e);
+const EDGE = color(0x2b2430);
 const STAR = color(0xffc21a);
 const STAR_EDGE = color(0x6b3200);
 
@@ -23,6 +28,7 @@ const PUFFS: Partial<Record<StatusKind, THREE.Color>> = {
   poison: color(0x3f9b1f),
   frenzy: color(0xff3b1f),
   haste: color(0xff9d1f),
+  strength: POWER,
   slow: color(0x3fb4e6),
   heal: color(0x2fd05f),
 };
@@ -65,12 +71,29 @@ function plusGeometry(): THREE.BufferGeometry {
   return new THREE.ShapeGeometry(new THREE.Shape(corners.map(([x, y]) => new THREE.Vector2(x, y))));
 }
 
+/** A lightning bolt, 1 unit high. */
+function boltGeometry(): THREE.BufferGeometry {
+  const corners = [[0.12, 0.5], [-0.3, -0.06], [-0.04, -0.06], [-0.14, -0.5], [0.3, 0.1], [0.04, 0.1]];
+  return new THREE.ShapeGeometry(new THREE.Shape(corners.map(([x, y]) => new THREE.Vector2(x, y))));
+}
+
+/** A sword that points up, 1 unit high. */
+function swordGeometry(): THREE.BufferGeometry {
+  const right = [[0.1, 0.36], [0.1, -0.12], [0.28, -0.12], [0.28, -0.25], [0.07, -0.25], [0.07, -0.5]];
+  const corners = [[0, 0.5], ...right, ...right.map(([x, y]) => [-x, y]).reverse()];
+  return new THREE.ShapeGeometry(new THREE.Shape(corners.map(([x, y]) => new THREE.Vector2(x, y))));
+}
+
 /** All particle effects. Pooled: nothing is created during play. */
 export class Vfx {
   readonly group = new THREE.Group();
   private readonly glow: ParticlePool;
   private readonly stars: ParticlePool;
   private readonly pluses: ParticlePool;
+  private readonly bolts: ParticlePool;
+  private readonly swords: ParticlePool;
+  /** The picture of each drop. */
+  private readonly icons: Record<DropKind, { pool: ParticlePool; color: THREE.Color }>;
   private time = 0;
   private puffTimer = 0;
   private puffNow = false;
@@ -82,11 +105,18 @@ export class Vfx {
     this.glow = new ParticlePool(
       new THREE.PlaneGeometry(1, 1),
       new THREE.MeshBasicMaterial({ ...flat, map: softDisc() }),
-      256,
+      384,
     );
     this.stars = new ParticlePool(starGeometry(), new THREE.MeshBasicMaterial({ ...flat, depthTest: false }), 96);
     this.pluses = new ParticlePool(plusGeometry(), new THREE.MeshBasicMaterial({ ...flat, depthTest: false }), 64);
-    this.group.add(this.glow.mesh, this.stars.mesh, this.pluses.mesh);
+    this.bolts = new ParticlePool(boltGeometry(), new THREE.MeshBasicMaterial({ ...flat, depthTest: false }), 32);
+    this.swords = new ParticlePool(swordGeometry(), new THREE.MeshBasicMaterial({ ...flat, depthTest: false }), 32);
+    this.icons = {
+      heal: { pool: this.pluses, color: HEAL },
+      speed: { pool: this.bolts, color: STAR },
+      damage: { pool: this.swords, color: POWER },
+    };
+    this.group.add(this.glow.mesh, this.stars.mesh, this.pluses.mesh, this.bolts.mesh, this.swords.mesh);
   }
 
   /** Call first in a frame, then add effects, then draw(). */
@@ -101,18 +131,24 @@ export class Vfx {
     this.glow.age(dt);
     this.stars.age(dt);
     this.pluses.age(dt);
+    this.bolts.age(dt);
+    this.swords.age(dt);
   }
 
   draw(camera: THREE.Camera): void {
     this.glow.draw(camera.quaternion);
     this.stars.draw(camera.quaternion);
     this.pluses.draw(camera.quaternion);
+    this.bolts.draw(camera.quaternion);
+    this.swords.draw(camera.quaternion);
   }
 
   clear(): void {
     this.glow.clear();
     this.stars.clear();
     this.pluses.clear();
+    this.bolts.clear();
+    this.swords.clear();
   }
 
   /** One puff of a heavy shot's trail. */
@@ -149,8 +185,63 @@ export class Vfx {
     if (heavy) this.glow.add({ x: at.x, y, z: at.z, size: 5, color: CORE, life: 0.18 });
   }
 
-  /** A rock or a bush goes to pieces. */
-  crumble(at: Vec2, what: 'rock' | 'bush'): void {
+  /** Something to pick up, for one frame. */
+  drop(at: Vec2, kind: DropKind): void {
+    const { pool, color } = this.icons[kind];
+    const y = 0.95 + 0.14 * Math.sin(this.time * 4 + at.x);
+    this.glow.add({ x: at.x, y: 0.35, z: at.z, size: 2.6 + 0.3 * Math.sin(this.time * 4), color });
+    // A bigger dark one behind makes an edge that reads on the sand.
+    pool.add({ x: at.x, y, z: at.z, size: 1.42, color: EDGE });
+    pool.add({ x: at.x, y, z: at.z, size: 1.1, color });
+  }
+
+  /** Someone took it. */
+  taken(at: Vec2, kind: DropKind): void {
+    const { pool, color } = this.icons[kind];
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      pool.add({ x: at.x + Math.cos(a) * 0.6, y: 0.8, z: at.z + Math.sin(a) * 0.6, vx: Math.cos(a), vy: 2.4, vz: Math.sin(a), size: 0.7, color, life: 0.6 });
+    }
+    this.glow.add({ x: at.x, y: 0.8, z: at.z, size: 4, color, life: 0.25 });
+  }
+
+  /** A box about to explode, for one frame. */
+  ember(at: Vec2): void {
+    this.glow.add({ x: at.x, y: 1.2, z: at.z, size: 3.4 + Math.sin(this.time * 45), color: FIRE });
+  }
+
+  /** A hit on a box. */
+  chips(at: Vec2): void {
+    for (let i = 0; i < 5; i++) {
+      const a = Math.random() * Math.PI * 2;
+      this.glow.add({ x: at.x, y: 0.8, z: at.z, vx: Math.cos(a) * 4, vy: 2 + Math.random() * 2, vz: Math.sin(a) * 4, size: 0.7, color: PLANK, life: 0.35 });
+    }
+  }
+
+  /** Something went off in a circle on the floor. */
+  blast(at: Vec2, radius: number): void {
+    for (let i = 0; i < 30; i++) {
+      const dust = i % 3 === 0;
+      const a = (i / 30) * Math.PI * 2 + Math.random() * 0.3;
+      const s = (radius / 0.4) * (0.35 + Math.random() * 0.65);
+      this.glow.add({
+        x: at.x,
+        y: 0.4,
+        z: at.z,
+        vx: Math.cos(a) * s,
+        vy: 1 + Math.random() * 4,
+        vz: Math.sin(a) * s,
+        size: dust ? 2.4 : 1.6,
+        color: dust ? DUST : i % 2 ? FIRE : STAR,
+        life: 0.4 + Math.random() * 0.2,
+      });
+    }
+    this.glow.add({ x: at.x, y: 0.6, z: at.z, size: radius * 3, color: FIRE, life: 0.3 });
+    this.glow.add({ x: at.x, y: 0.8, z: at.z, size: radius * 2.2, color: CORE, life: 0.2 });
+  }
+
+  /** A rock, a bush or a box goes to pieces. */
+  crumble(at: Vec2, what: 'rock' | 'bush' | 'box'): void {
     for (let i = 0; i < 12; i++) {
       const a = (i / 12) * Math.PI * 2 + Math.random() * 0.5;
       const s = 2 + Math.random() * 3;
@@ -163,7 +254,7 @@ export class Vfx {
         vy: 1 + Math.random() * 3,
         vz: Math.sin(a) * s,
         size: piece ? 1.1 : 2.2,
-        color: what === 'bush' ? LEAF : piece ? ROCK : DUST,
+        color: what === 'bush' ? LEAF : what === 'box' ? PLANK : piece ? ROCK : DUST,
         life: 0.4 + Math.random() * 0.3,
       });
     }
@@ -242,6 +333,9 @@ export class Vfx {
         this.stars.add({ ...star, size: 0.78, color: STAR_EDGE });
         this.stars.add({ ...star, size: 0.55, color: STAR });
       }
+    }
+    if (unit.status.has('strength')) {
+      this.glow.add({ x: at.x, y: 0.3, z: at.z, size: 3.6 * unit.def.scale * (1 + 0.1 * Math.sin(this.time * 10)), color: POWER });
     }
     if (unit.regenerating && this.plusNow) {
       const side = () => (Math.random() - 0.5) * 1.3;

@@ -18,6 +18,16 @@ export interface Setup {
   teamSize: TeamSize;
 }
 
+/** What happens on the map besides the fights. The host switches each one on or off in the lobby. */
+export const EXTRAS = { boxes: 'Boxes' } as const;
+export type ExtraKey = keyof typeof EXTRAS;
+/** Those that are on. Missing is off. */
+export type Extras = { readonly [K in ExtraKey]?: boolean };
+export const EXTRA_KEYS = Object.keys(EXTRAS) as ExtraKey[];
+/** Only the switches from something that has more. */
+export const extrasOf = (v: Extras): Extras => Object.fromEntries(EXTRA_KEYS.map((k) => [k, v[k]]));
+export const ALL_EXTRAS: Extras = Object.fromEntries(EXTRA_KEYS.map((k) => [k, true]));
+
 export const FEWEST_PLACES = 2;
 export const MOST_PLACES = 8;
 

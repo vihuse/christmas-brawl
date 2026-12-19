@@ -1,22 +1,69 @@
 // What stands on the map right now. It only changes through events, and the same events change
 // it everywhere: in the World, on the server, and in the copy of it on each player's page.
+import type { DropKind } from '../data/arena';
 import type { Box, Vec2 } from './collision';
 import { mergeTiles, TILE, type ArenaMap } from './map';
 import { PathFinder } from './path';
 
+/** What players call a box. It blocks units and shots. */
+export interface Crate extends Box {
+  id: number;
+  hp: number;
+  explosive: boolean;
+  /** About to explode. */
+  lit: boolean;
+}
+
+/** What a crate left behind, for whoever comes first. */
+export interface Drop extends Vec2 {
+  id: number;
+  kind: DropKind;
+}
+
+/**
+ * A circle on the floor where something is about to happen. One system for all of them: what
+ * happens is in the data of the area, see `World.land`.
+ */
+export interface Area extends Vec2 {
+  id: number;
+  /** Only for the looks. */
+  kind: 'blast';
+  radius: number;
+  /** Seconds until it happens. */
+  left: number;
+  damage: number;
+  breaksCover: boolean;
+  /** Unit id of who set it off, if it was a unit. */
+  by?: number;
+  /** The crate that explodes. */
+  crate?: number;
+}
+
 /** A change of the map. Everyone may know all of them. */
 export type ArenaEvent =
   /** A whole tile is gone. `at` is its centre. */
-  { type: 'broke'; what: 'rock' | 'bush'; at: Vec2 };
+  | { type: 'broke'; what: 'rock' | 'bush'; at: Vec2 }
+  | { type: 'crate'; crate: Crate }
+  | { type: 'crateHit'; crate: number; hp: number; at: Vec2 }
+  | { type: 'crateGone'; crate: number; at: Vec2 }
+  | { type: 'drop'; drop: Drop }
+  /** Who took it is not said: nobody has to know who is in a bush. */
+  | { type: 'taken'; drop: number; kind: DropKind; at: Vec2 }
+  | { type: 'mark'; area: Area }
+  /** The time of an area is over. */
+  | { type: 'landed'; area: number; kind: Area['kind']; at: Vec2; radius: number };
 
 const sameTile = (a: Vec2, b: Vec2) => Math.abs(a.x - b.x) < TILE / 2 && Math.abs(a.z - b.z) < TILE / 2;
 
 export class Arena {
   /** The map without what is broken. The original stays whole for the next match. */
   readonly map: ArenaMap;
-  /** Everything that blocks units and shots, merged into few boxes. Always the same array. */
+  /** Everything that blocks units and shots: walls and rocks, merged into few boxes, and the crates themselves. Always the same array. */
   readonly solids: Box[] = [];
   readonly paths: PathFinder;
+  crates: Crate[] = [];
+  drops: Drop[] = [];
+  areas: Area[] = [];
   /** Goes up with every change, so that a view knows when to look. */
   version = 0;
   private readonly broken: ArenaEvent[] = [];
@@ -39,17 +86,53 @@ export class Arena {
           for (const b of this.map.bushes) b.tiles = b.tiles.filter((t) => !sameTile(t, e.at));
           this.map.bushes = this.map.bushes.filter((b) => b.tiles.length > 0);
         }
+        return;
+      case 'crate':
+        this.crates.push({ ...e.crate });
+        return this.rebuild();
+      case 'crateHit': {
+        const crate = this.crates.find((c) => c.id === e.crate);
+        if (crate) crate.hp = e.hp;
+        return;
+      }
+      case 'crateGone':
+        this.crates = this.crates.filter((c) => c.id !== e.crate);
+        return this.rebuild();
+      case 'drop':
+        this.drops.push({ ...e.drop });
+        return;
+      case 'taken':
+        this.drops = this.drops.filter((d) => d.id !== e.drop);
+        return;
+      case 'mark': {
+        this.areas.push({ ...e.area });
+        const crate = this.crates.find((c) => c.id === e.area.crate);
+        if (crate) crate.lit = true;
+        return;
+      }
+      case 'landed':
+        this.areas = this.areas.filter((a) => a.id !== e.area);
     }
   }
 
   /** The events that turn a new arena into this one, for someone who comes into the middle of a match. */
   saved(): ArenaEvent[] {
-    return [...this.broken];
+    return [
+      ...this.broken,
+      ...this.crates.map((c): ArenaEvent => ({ type: 'crate', crate: { ...c } })),
+      ...this.drops.map((d): ArenaEvent => ({ type: 'drop', drop: { ...d } })),
+      ...this.areas.map((a): ArenaEvent => ({ type: 'mark', area: { ...a } })),
+    ];
+  }
+
+  /** Time passes for the circles on the floor. */
+  tick(dt: number): void {
+    for (const a of this.areas) a.left -= dt;
   }
 
   private rebuild(): void {
     const { walls, rocks } = this.map;
-    this.solids.splice(0, Infinity, ...mergeTiles([...walls, ...rocks]));
+    this.solids.splice(0, Infinity, ...mergeTiles([...walls, ...rocks]), ...this.crates);
     this.paths.update();
   }
 }

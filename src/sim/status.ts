@@ -58,6 +58,10 @@ export class StatusSet {
   get attackRate(): number {
     return 1 + this.amount('frenzy');
   }
+  /** Multiplies the damage it does. */
+  get power(): number {
+    return 1 + this.amount('strength');
+  }
   /** Multiplies incoming damage. */
   get damageRate(): number {
     return this.has('spawnShield') ? 0 : 1 - this.amount('shield');

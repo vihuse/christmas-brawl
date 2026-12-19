@@ -31,9 +31,10 @@ export function aimReach(shape: AimShape): number {
  *   slow                share of speed lost, 0 to 1
  *   frenzy              share of move and attack speed gained
  *   haste               share of move speed gained, attacks stay the same
+ *   strength            share of damage gained
  */
 /** `spawnShield` blocks everything until its unit attacks. Only the rules give it, no champion. */
-export type StatusKind = 'spawnShield' | 'stun' | 'root' | 'sleep' | 'poison' | 'shield' | 'frenzy' | 'haste' | 'slow' | 'heal';
+export type StatusKind = 'spawnShield' | 'stun' | 'root' | 'sleep' | 'poison' | 'shield' | 'frenzy' | 'haste' | 'strength' | 'slow' | 'heal';
 export interface StatusEffect {
   kind: StatusKind;
   /** Seconds. */

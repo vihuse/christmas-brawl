@@ -15,6 +15,7 @@ const STATUS_TEXT: Record<StatusKind, (status: StatusEffect) => string> = {
   shield: ({ amount }) => (amount === 1 ? 'immune to damage' : `blocks ${percent(amount)} damage`),
   slow: ({ amount }) => `-${percent(amount)} speed`,
   haste: ({ amount }) => `+${percent(amount)} speed`,
+  strength: ({ amount }) => `+${percent(amount)} damage`,
   frenzy: ({ amount }) => `+${percent(amount)} speed and attack speed`,
 };
 /** These already say how long they last. */

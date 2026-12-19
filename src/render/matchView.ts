@@ -9,8 +9,10 @@ import type { ArenaEvent } from '../sim/arena';
 import { AimHold, type SkillShot } from './aimHold';
 import { AimIndicator, type AimPreview } from './aimIndicator';
 import { ArenaView } from './arena';
+import { AreaMarks } from './areaMarks';
 import { TopDownCamera, type ScreenPoint } from './camera';
 import { CAMERA, HIT_STOP, IMPACT_RANGE } from './config';
+import { CrateViews } from './crateViews';
 import { ProjectileViews, weaponHeight } from './projectileViews';
 import { SpawnMarks } from './spawnMarks';
 import { teamColor } from './teamColors';
@@ -54,6 +56,8 @@ export class MatchView {
   private readonly view: TopDownCamera;
   private readonly vfx: Vfx;
   private readonly marks: SpawnMarks;
+  private readonly areas = new AreaMarks();
+  private readonly crates: CrateViews;
   private readonly projectiles: ProjectileViews;
   private readonly indicator = new AimIndicator();
   private readonly hold = new AimHold();
@@ -84,10 +88,11 @@ export class MatchView {
     const { map } = world;
     this.arena = new ArenaView(lib, map);
     this.vfx = new Vfx();
+    this.crates = new CrateViews(map.boxes.length);
     this.marks = new SpawnMarks(this.vfx);
     this.projectiles = new ProjectileViews(lib, this.vfx);
     this.view = new TopDownCamera(map.halfWidth, map.halfDepth);
-    scene.add(this.arena.group, this.projectiles.group, this.marks.group, this.indicator.group, this.vfx.group);
+    scene.add(this.arena.group, this.projectiles.group, this.marks.group, this.areas.group, this.crates.group, this.indicator.group, this.vfx.group);
     this.show(world, me);
   }
 
@@ -109,6 +114,7 @@ export class MatchView {
     this.projectiles.clear();
     this.vfx.clear();
     this.marks.clear();
+    this.crates.clear();
     this.hold.clear();
     for (const unit of world.units) this.add(unit);
     this.mates.length = 0;
@@ -159,6 +165,11 @@ export class MatchView {
       if (unit.alive) this.shown.push(this.bars[i]);
     }
     this.projectiles.update(alpha);
+    const { arena } = world;
+    this.crates.update(arena.crates, dt);
+    this.areas.update(arena.areas);
+    for (const c of arena.crates) if (c.lit) vfx.ember(c);
+    for (const drop of arena.drops) vfx.drop(drop, drop.kind);
     for (const mate of this.mates) {
       const { unit } = mate;
       const view = this.units.find((v) => v.unit === unit);
@@ -214,7 +225,23 @@ export class MatchView {
 
   /** What breaks or lands on the map. The things themselves are drawn from the Arena. */
   private onArenaEvent(e: ArenaEvent): void {
-    if (e.type === 'broke') this.vfx.crumble(e.at, e.what);
+    const { vfx } = this;
+    switch (e.type) {
+      case 'broke':
+        return vfx.crumble(e.at, e.what);
+      case 'crateHit':
+        this.crates.hit(e.crate);
+        return vfx.chips(e.at);
+      case 'crateGone':
+        return vfx.crumble(e.at, 'box');
+      case 'taken':
+        return vfx.taken(e.at, e.kind);
+      case 'landed': {
+        vfx.blast(e.at, e.radius);
+        const { x, z } = this.followed.pose;
+        if (Math.hypot(e.at.x - x, e.at.z - z) <= IMPACT_RANGE) this.view.shake();
+      }
+    }
   }
 
   private onEvent(e: SimEvent): void {

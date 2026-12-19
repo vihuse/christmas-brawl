@@ -2,14 +2,17 @@
 // out, one fixed step at a time. Nothing in src/sim may touch three.js, the DOM,
 // or input devices: the same code has to run on a server later.
 import { BUSHES } from '../data/arena';
+import type { Extras } from '../data/modes';
 import { RESPAWN } from '../data/rules';
 import type { Shot, StatusEffect, StatusKind, UnitDef } from '../data/types';
-import { Arena, type ArenaEvent } from './arena';
+import { Arena, type Area, type ArenaEvent } from './arena';
 import type { Box, Vec2 } from './collision';
 import { meleeHits } from './combat';
+import { Crates } from './crates';
 import { bushAt, type ArenaMap } from './map';
 import type { PathFinder } from './path';
-import { Projectiles, type Projectile } from './projectiles';
+import { Projectiles, type OnHit, type Projectile } from './projectiles';
+import { seededRandom } from './random';
 import { castSkill, type SkillApi } from './skills';
 import type { Locate } from './targeting';
 import { CORPSE_TIME, IDLE, Unit, type Intent, type Team } from './unit';
@@ -83,10 +86,15 @@ export class World implements SkillApi {
   readonly places = new Map<Team, number>();
   private time = 0;
   private readonly shots = new Projectiles();
+  private readonly crates: Crates | null = null;
+  private nextArea = 1;
   private events: SimEvent[] = [];
 
-  /** Unit ids follow the order of the slots, from 0. */
-  constructor(map: ArenaMap, slots: readonly Slot[]) {
+  /**
+   * Unit ids follow the order of the slots, from 0.
+   * @param seed for what happens by chance. It does not change the rest of the match
+   */
+  constructor(map: ArenaMap, slots: readonly Slot[], { boxes }: Extras = {}, seed = 1) {
     this.arena = new Arena(map);
     this.map = this.arena.map;
     this.solids = this.arena.solids;
@@ -102,6 +110,7 @@ export class World implements SkillApi {
       return new Unit(id, def, team, spawn, facing);
     });
     this.all = [...this.units];
+    if (boxes) this.crates = new Crates(this, seededRandom(seed + 1));
   }
 
   get bushesHide(): boolean {
@@ -144,7 +153,9 @@ export class World implements SkillApi {
       }
       if (unit.alive) this.stepStatus(unit, dt);
     }
-    this.shots.step(dt, this.solids, this.units, this.onShotHit);
+    this.shots.step(dt, this.solids, this.units, this.impacts);
+    this.crates?.step(dt);
+    this.stepAreas(dt);
     this.rankTeams();
     this.bringBack(dt);
     this.units = this.units.filter((u) => {
@@ -156,7 +167,7 @@ export class World implements SkillApi {
   }
 
   fire(from: Unit, shot: Shot, dir: Vec2): void {
-    this.shots.fire(from, shot, dir, this.solids, this.units, this.onShotHit);
+    this.shots.fire(from, shot, dir, this.solids, this.units, this.impacts);
   }
 
   /** @param source who caused it, so that damage over time counts as theirs */
@@ -193,7 +204,35 @@ export class World implements SkillApi {
     for (const t of this.map.bushes.flatMap((b) => b.tiles).filter(hit)) this.change({ type: 'broke', what: 'bush', at: t });
   }
 
-  private change(e: ArenaEvent): void {
+  /** Puts a circle on the floor where something will happen. */
+  mark(area: Omit<Area, 'id'>): void {
+    this.change({ type: 'mark', area: { id: this.nextArea++, ...area } });
+  }
+
+  private stepAreas(dt: number): void {
+    this.arena.tick(dt);
+    for (const area of [...this.arena.areas]) if (area.left <= 1e-6) this.land(area);
+  }
+
+  /** It happens: everyone in the circle gets hurt, on whatever side they are. */
+  private land(area: Area): void {
+    const { id, kind, x, z, radius, crate, by } = area;
+    const at = { x, z };
+    this.change({ type: 'landed', area: id, kind, at, radius });
+    if (crate !== undefined) this.change({ type: 'crateGone', crate, at });
+    if (area.breaksCover) this.breakCover(at, radius);
+    const from = this.all.find((u) => u.id === by);
+    for (const u of this.units) if (Math.hypot(u.x - x, u.z - z) <= radius) this.damage(u, area.damage, from);
+    this.crates?.blast(area);
+  }
+
+  /** Where living units stand, or will in a moment. */
+  get standing(): Vec2[] {
+    return [...this.units.filter((u) => u.alive), ...this.spots.values()];
+  }
+
+  /** Changes the map, here and for everyone who watches. */
+  change(e: ArenaEvent): void {
     this.arena.apply(e);
     this.events.push(e);
   }
@@ -278,16 +317,29 @@ export class World implements SkillApi {
     for (const target of this.units) {
       if (target.team === attacker.team || !target.alive) continue;
       if (!meleeHits(attacker, attacker.attackDir, target.body, attack, this.solids)) continue;
-      this.damage(target, attack.damage, attacker);
+      this.damage(target, attack.damage * attacker.status.power, attacker);
       attacker.charge();
+    }
+    for (const crate of [...this.arena.crates]) {
+      const others = this.solids.filter((s) => s !== crate);
+      if (!meleeHits(attacker, attacker.attackDir, { x: crate.x, z: crate.z, r: crate.hx }, attack, others)) continue;
+      this.crates?.hit(crate, attack.damage * attacker.status.power, attacker.id);
     }
   }
 
   private readonly onShotHit = (target: Unit, { id, shot, dir, owner }: Projectile): void => {
     const from = this.units.find((u) => u.id === owner);
     this.events.push({ type: 'shotHit', unit: target.id, heavy: shot.heavy ?? false, dir, shot: id, by: owner });
-    this.damage(target, shot.damage, from);
+    this.damage(target, shot.damage * (from?.status.power ?? 1), from);
     if (from) from.charge(shot === from.def.basic ? 1 : (from.def.skill?.specialHitCharge ?? 0));
     if (shot.onHit) this.applyStatus(target, shot.onHit, from);
+  };
+
+  private readonly impacts: OnHit = {
+    unit: this.onShotHit,
+    solid: (box, { shot, owner }) => {
+      const crate = this.arena.crates.find((c) => c === box);
+      if (crate) this.crates?.hit(crate, shot.damage * this.all[owner].status.power, owner);
+    },
   };
 }

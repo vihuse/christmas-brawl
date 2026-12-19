@@ -1,7 +1,7 @@
 // What client and server say to each other, as JSON. Nothing in src/net may touch three.js
 // or the DOM: the Room runs in a page (?net=local) and on a server.
 import type { ChampionKey } from '../data/champions';
-import { isSetup, MOST_PLACES } from '../data/modes';
+import { EXTRA_KEYS, extrasOf, isSetup, MOST_PLACES } from '../data/modes';
 import { isPick, type ChampionPick } from '../data/picks';
 import type { StatusKind } from '../data/types';
 import type { Vec2 } from '../sim/collision';
@@ -173,11 +173,11 @@ export const KEY = /^[a-z0-9]{16,40}$/;
 export const isPlan = (v: unknown): v is LobbyPlan => {
   const plan = v as LobbyPlan | null;
   return (
-    typeof plan === 'object' && plan !== null && isSetup(plan) && Array.isArray(plan.bots) && plan.bots.length <= MOST_PLACES &&
+    typeof plan === 'object' && plan !== null && isSetup(plan) && EXTRA_KEYS.every((k) => plan[k] === undefined || typeof plan[k] === 'boolean') && Array.isArray(plan.bots) && plan.bots.length <= MOST_PLACES &&
     plan.bots.every((picks: unknown) => Array.isArray(picks) && picks.length <= plan.teamSize && picks.every(isPick))
   );
 };
-const readPlan = ({ places, teamSize, bots }: LobbyPlan): LobbyPlan => ({ places, teamSize, bots: bots.map((picks) => [...picks]) });
+const readPlan = ({ places, teamSize, bots, ...extras }: LobbyPlan): LobbyPlan => ({ places, teamSize, ...extrasOf(extras), bots: bots.map((picks) => [...picks]) });
 const readName = (v: unknown): string | null => {
   const name = typeof v === 'string' ? v.trim() : '';
   return NAME.test(name) ? name : null;

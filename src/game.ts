@@ -2,7 +2,7 @@ import type * as THREE from 'three';
 import type { AssetLibrary } from './assets/loader';
 import { CHAMPIONS, type ChampionKey } from './data/champions';
 import { arena01 } from './data/maps/arena01';
-import { fullTeams, matchName, type Setup } from './data/modes';
+import { ALL_EXTRAS, fullTeams, matchName, type Setup } from './data/modes';
 import { isPick, type ChampionPick } from './data/picks';
 import { RESPAWN } from './data/rules';
 import { Controls } from './input/controls';
@@ -94,7 +94,9 @@ function serverDay(): string {
 /** The game the player set up last time. */
 function savedPlan(): LobbyPlan {
   try {
-    const plan: unknown = JSON.parse(storage.get('plan') ?? 'null');
+    const saved: unknown = JSON.parse(storage.get('plan') ?? 'null');
+    // New switches are on until the player turns them off.
+    const plan: unknown = saved && { ...ALL_EXTRAS, ...saved };
     const lobby = new Lobby();
     // One of another version may not fit.
     if (isPlan(plan) && lobby.change(plan)) return lobby.plan;
@@ -325,7 +327,7 @@ export class Game {
 
   /** Starts at once against bots, for the URL. */
   quick(setup: Setup | undefined, champion: ChampionKey | undefined): void {
-    if (setup) this.solo = soloLobby({ ...setup, bots: randomBots(fullTeams(setup)) });
+    if (setup) this.solo = soloLobby({ ...ALL_EXTRAS, ...setup, bots: randomBots(fullTeams(setup)) });
     this.champion = champion ?? this.champion;
     this.rematch();
   }
@@ -765,8 +767,7 @@ export class Game {
 
   private newPlay(): Play {
     const { plan, team, champion } = this;
-    const { teams } = new Lobby(plan, [{ team }]);
-    const match = new Match(this.map, { teams, bots: plan.bots }, [{ team, champion }], Math.floor(Math.random() * 2 ** 31));
+    const match = new Match(this.map, new Lobby(plan, [{ team }]).game, [{ team, champion }], Math.floor(Math.random() * 2 ** 31));
     return new OfflinePlay(match, this.hooks);
   }
 

@@ -1,6 +1,6 @@
 // One match: who plays in which team, with bots in the places nobody took.
 import { CHAMPIONS, type ChampionKey } from '../data/champions';
-import type { TeamList } from '../data/modes';
+import type { Extras, TeamList } from '../data/modes';
 import { CHAMPION_KEYS, type ChampionPick } from '../data/picks';
 import { Bot } from './bot';
 import type { ArenaMap } from './map';
@@ -21,7 +21,7 @@ export class Match {
   private readonly bots = new Map<number, Bot>();
 
   /** The same seed and the same Intents always give the same match. */
-  constructor(map: ArenaMap, { teams, bots }: TeamList, people: readonly Person[], private readonly seed: number) {
+  constructor(map: ArenaMap, { teams, bots, ...extras }: TeamList & Extras, people: readonly Person[], private readonly seed: number) {
     const random = seededRandom(seed);
     const waiting = [...people];
     const slots = teams.flatMap((size, i) => {
@@ -44,7 +44,7 @@ export class Match {
       });
     });
     if (waiting.length) throw new Error(`No place for ${waiting.length} of the players`);
-    this.world = new World(map, slots.map(({ team, champion }) => ({ team, def: CHAMPIONS[champion] })));
+    this.world = new World(map, slots.map(({ team, champion }) => ({ team, def: CHAMPIONS[champion] })), extras, seed);
     for (const unit of this.world.units) unit.protect();
     this.people = people.map((p) => slots.findIndex((s) => s.person === p));
     slots.forEach((s, id) => {

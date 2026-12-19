@@ -157,7 +157,6 @@ export class OnlineMatch implements Play {
         return shots.live;
       },
     };
-    for (const e of start.arena) this.change(e);
     // Someone who comes back into the match: without those who are out already.
     for (const [id, deadTime] of start.gone) Object.assign(this.units[id], { hp: 0, deadTime });
     this.world.units = base.units.filter((u) => u.alive);
@@ -166,6 +165,7 @@ export class OnlineMatch implements Play {
     this.playback.begin(now, start.tick - VIEW_DELAY);
     this.tick = Math.floor(this.commands.at(now)) - 1;
     this.view = start.tick ? start.tick - VIEW_DELAY : 0;
+    for (const e of start.arena) this.arrive(start.tick, e);
   }
 
   receive(snapshot: Snapshot): void {
@@ -181,12 +181,15 @@ export class OnlineMatch implements Play {
     this.pending.push(...snapshot.events);
     this.shots.receive(snapshot);
     // At once, because my unit is ahead of the server: it must not bump into what is gone.
-    for (const [, e] of snapshot.events) if (isArenaEvent(e)) this.change(e);
+    for (const [tick, e] of snapshot.events) if (isArenaEvent(e)) this.arrive(tick, e);
     this.fresh = true;
   }
 
-  private change(e: ArenaEvent): void {
-    this.world.arena.apply(e);
+  /** The map changed in this step of the server. */
+  private arrive(tick: number, e: ArenaEvent): void {
+    // A circle has to run out in the same step of my unit in which the server looks who is in it.
+    const late = (this.tick - tick) * STEP;
+    this.world.arena.apply(e.type === 'mark' ? { ...e, area: { ...e.area, left: e.area.left - late } } : e);
     this.shots.solidsChanged();
   }
 
@@ -264,6 +267,7 @@ export class OnlineMatch implements Play {
     me.z += fix.z;
     this.act(did, events);
 
+    this.world.arena.tick(STEP);
     this.showOthers();
     this.shots.step(tick, view, view + VIEW_DELAY);
     this.playEvents(events);

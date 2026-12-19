@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { CHAMPIONS } from '../data/champions';
 import { BUSHES } from '../data/arena';
 import { RESPAWN } from '../data/rules';
+import type { Arena } from '../sim/arena';
 import { parseMap } from '../sim/map';
 import { canSee } from '../sim/targeting';
 import { IDLE, type Intent } from '../sim/unit';
@@ -134,6 +135,43 @@ describe('online match', () => {
     rig.run(0.5);
     expect(rig.match).not.toBe(old);
     same();
+  });
+
+  it('has the same boxes, drops and circles on the page as on the server', () => {
+    for (const seed of [1, 2, 3]) {
+      const rig = playOnline({ plan: { ...FFA, boxes: true }, seed, lag: { lag: 100, jitter: 40 } }, busy);
+      const state = ({ crates, drops, areas }: Arena) => JSON.stringify([crates, drops, areas.map((a) => a.id)]);
+      for (let i = 0; i < 10; i++) {
+        rig.run(2);
+        if (!rig.server.room.playing) break;
+        let same = false;
+        rig.run(1, () => (same ||= state(rig.match.world.arena) === state(rig.real.world.arena)));
+        expect(same).toBe(true);
+      }
+    }
+  });
+
+  it('shows a circle that runs out in the step in which the server looks who is in it', () => {
+    const rig = playOnline({ lag: { lag: 100 } }, () => ({}));
+    rig.run(1);
+    const { room } = rig.server;
+    const steps = room as unknown as { tick: number };
+    const step = rig.real.step.bind(rig.real);
+    let landed = 0;
+    rig.real.step = (intents) => {
+      const events = step(intents);
+      if (!landed) {
+        rig.real.world.mark({ kind: 'blast', x: 0, z: 0, radius: 1, left: 1, damage: 0, breaksCover: false });
+        landed = steps.tick + 30;
+      }
+      return events;
+    };
+    let shown = 0;
+    rig.run(1.5, () => {
+      const [area] = rig.match.world.arena.areas;
+      if (area && area.left <= 1e-6) shown ||= (rig.match as unknown as { tick: number }).tick;
+    });
+    expect(Math.abs(shown - landed)).toBeLessThanOrEqual(1);
   });
 
   it('shows each attack of the player once, as soon as it is made', () => {
