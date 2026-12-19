@@ -246,6 +246,13 @@ either: [docs/roadmap.md](docs/roadmap.md).
   clear. Self skills: after taking damage, and melee bots also to close in within 8 units. Skill level is data in `src/data/bots.ts`.
 - Aggressive is the base: the user prefers it to a bot that hesitates. `src/sim/botPlan.ts` picks a plan (fight, retreat, hide, help) and keeps
   it 3 to 5 s. Only a dead mate, low HP or an almost dead enemy changes it earlier, each once. A test limits the changes.
+- In trouble (retreat, hide) `src/sim/botEscape.ts` picks by chance: bush, cover, open, bait, fight, heal, mate. Odds (`ODDS`, `CHARACTER_ODDS`) and
+  the differences between bots (`NATURE`) are in `src/data/bots.ts`. `ESCAPE.braver` makes them fight on more in long matches: without it
+  some 3 v 3 never end.
+- Bots never stand around: they go from spot to spot, move around what they hit, and step back if stuck (`giveWay`). Only a short stop in a
+  bush with no enemy near. A test limits how long one stands in the open or where a visible enemy can hit it.
+- With nobody in sight: boxes and drops, then `hunt`: the place where it last saw someone, then near bushes not looked into lately, often with an attack into
+  them first (`HUNT`). With good HP the last place comes before boxes. They know only what their team sees.
 - `PLANS.on = false` in `src/data/bots.ts` gives exactly the bots from before the plans, to compare. `npm run balance` always uses those.
 - Each bot of a match is aggressive (half), cautious, an ambusher or loyal (stays with its mate), by chance (`CHARACTERS`). All of them leave circles on
   the floor, fetch boxes and drops when no enemy is in sight, and shooters use explosive boxes.

@@ -2,6 +2,12 @@
 
 One entry per milestone, newest first. How things work now is in `CLAUDE.md`.
 
+## M8.1 after the second test (2026-12-19)
+- The faces of dead mates have a fixed place below the fps line. Meteors get more frequent and harder from 2 to 4 minutes. Buffs last 10 s.
+- Bots never stand around, hunt, and do different things when they are in trouble. Each is a little different.
+- Running well made 3 v 3 matches endless, because mates always came back in time. Bots that get braver after 90 s solved it.
+- 6,600 bot matches all ended, the longest after 3:48. The new ones win 58% of the duels against the old ones, 69% in 2 v 2 and 75% in 3 v 3.
+
 ## M8.1 after the first test (2026-12-19)
 - Boxes and barrels show how broken they are, buffs are icons that empty beside the HP bar. Boxes are always there, bushes always
   hide. Barrels wait 0.25 s, the respawn circle 1 s. Meteors from 60 s, every 8 to 12 s.
