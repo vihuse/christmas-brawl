@@ -1,14 +1,14 @@
 // A computer player. It sees what a person in its place would see and returns an
 // Intent, like the touch controls do. It has no other way to act on the World.
 import { BOXES } from '../data/arena';
-import { AMBUSH, BOT, CAUTIOUS, CHARACTERS, ESCAPE, FLANK, OLD_CHARACTERS, PLANS, type Character } from '../data/bots';
+import { AMBUSH, BOT, CAUTIOUS, CHARACTERS, ESCAPE, FLANK, HUNT, OLD_CHARACTERS, PLANS, type Character } from '../data/bots';
 import { aimReach } from '../data/types';
 import type { Crate } from './arena';
-import { canHit, Escape } from './botEscape';
+import { canHit, Escape, inSight } from './botEscape';
 import { Planner, type Plan } from './botPlan';
 import { segmentHitsBox, type Vec2 } from './collision';
 import { meleeHits } from './combat';
-import { bushAt } from './map';
+import { bushAt, type BushPatch } from './map';
 import { SHOT_CORE } from './projectiles';
 import { seededRandom, type Random } from './random';
 import { BODY_FIT, direction, Steering } from './steering';
@@ -64,6 +64,11 @@ export class Bot {
   private goal: Vec2 | null = null;
   /** The goal is where an enemy disappeared. Boxes wait until it has looked there, or it would turn back and forth for ever. */
   private chasing = false;
+  /** Whether it attacks into the bush it goes to before it goes in. */
+  private probe = false;
+  /** When it last looked into each bush, in seconds of its own clock. */
+  private readonly checked = new Map<BushPatch, number>();
+  private clock = 0;
   private lastHp = 0;
   private hurtLeft = 0;
   private attackWait = 0;
@@ -72,6 +77,11 @@ export class Bot {
   private close = false;
   private strafe = 1;
   private strafeLeft = 0;
+  /** How long it still steps back, because there is no way around the enemy. */
+  private backFor = 0;
+  /** How far it turned away from a wall while it runs, in degrees, and until when it stays with that. */
+  private turn = 0;
+  private turnUntil = 0;
   /** How far it turned away from a rock, in degrees. Kept until the next change of direction. */
   private dodge = 0;
   /** How long it has stood in a circle on the floor. */
@@ -115,6 +125,7 @@ export class Bot {
     this.hurtLeft = me.hp < this.lastHp ? BOT.hurtTime : Math.max(0, this.hurtLeft - STEP);
     this.lastHp = me.hp;
     this.attackWait -= STEP;
+    this.clock += STEP;
     this.updateRetreat(me);
     const helped = this.plan === 'help' && this.planner!.mate?.alive ? this.planner!.mate : null;
     const enemy = this.look(me, helped ?? me, world);
@@ -226,8 +237,14 @@ export class Bot {
   /** The direction away from a place, past what is in the way. Null in a dead end. */
   private away(me: Unit, from: Vec2, world: BotView): Vec2 | null {
     const dir = direction(from, me);
-    const turn = TURNS.find((t) => this.isFree(me, turned(dir, t), world));
-    return turn === undefined ? null : turned(dir, turn);
+    const free = (t: number) => this.isFree(me, turned(dir, t), world);
+    // Along a wall it stays with one turn for a moment, or it would shake.
+    if (this.planner && this.clock < this.turnUntil && free(this.turn)) return turned(dir, this.turn);
+    const turn = TURNS.find(free);
+    if (turn === undefined) return null;
+    this.turn = turn;
+    this.turnUntil = this.clock + 0.5;
+    return turned(dir, turn);
   }
 
   private isFree(me: Unit, d: Vec2, world: BotView): boolean {
@@ -238,7 +255,7 @@ export class Bot {
   private lurk(me: Unit, enemy: Target | null, world: BotView): Intent | null {
     if (this.character !== 'ambusher' || !world.map.bushes.length) return null;
     const found = me.revealed > 0 || (enemy && apart(enemy.at, me) <= AMBUSH.distance);
-    if (found || (enemy && !me.bush)) {
+    if (found || (enemy && !me.bush) || (this.planner && this.chasing && this.goal && this.isBold(me, world))) {
       this.hideout = null;
       return null;
     }
@@ -255,7 +272,7 @@ export class Bot {
     }
     if ((this.waitLeft -= STEP) <= 0) this.hideout = null;
     this.goal = null;
-    if (!this.planner || (this.stopLeft -= STEP) > 0) return IDLE;
+    if (!this.planner || ((this.stopLeft -= STEP) > 0 && !enemy)) return IDLE;
     // Goes to the next tile of the bush, and stops there only while nobody is around.
     this.stopLeft = enemy ? 0 : between(AMBUSH.stop, this.random);
     const here = this.hideout;
@@ -307,6 +324,12 @@ export class Bot {
       if (this.target?.unit.alive) {
         this.goal = this.target.at;
         this.chasing = true;
+        if (this.planner) {
+          // Most likely it went into the bush beside that place.
+          const tile = nearestTo(this.target.at, world.map.bushes.flatMap((b) => b.tiles));
+          if (tile && apart(tile, this.target.at) < 3) this.goal = tile;
+          this.probe = this.random() < HUNT.probeSeen;
+        }
       }
       this.target = null;
       return null;
@@ -394,10 +417,18 @@ export class Bot {
       this.close = distance < basic.range * (this.close ? 0.9 : 0.7);
       if (!this.close) return approach;
       if (!this.planner) return null;
-      const side = this.around(me, at, basic.range * 0.6, world);
       const to = direction(me, at);
-      // In a narrow place it can only step back and come again.
-      return side && side.x * to.x + side.z * to.z < 0.5 ? side : (this.away(me, at, world) ?? side);
+      const past = (d: Vec2 | null) => d !== null && d.x * to.x + d.z * to.z < 0.5;
+      let side = this.around(me, at, basic.range * 0.6, world);
+      if (!past(side) && this.backFor <= 0) {
+        this.strafe = -this.strafe;
+        this.dodge = 0;
+        side = this.around(me, at, basic.range * 0.6, world);
+        // In a narrow place it can only step back and come again.
+        if (!past(side)) this.backFor = BOT.keepDirection;
+      }
+      this.backFor -= STEP;
+      return this.backFor > 0 ? (this.away(me, at, world) ?? side) : side;
     }
     return this.around(me, at, basic.range * (me.hp < me.def.hp * this.lowHp ? BOT.shootFromWhenLow : BOT.shootFrom), world) ?? approach;
   }
@@ -423,18 +454,72 @@ export class Bot {
     this.dodge = 0;
   }
 
+  /** Well enough to go after someone: good HP, or more friends than enemies around. Never when it is low. */
+  private isBold(me: Unit, world: BotView): boolean {
+    const share = me.hp / me.def.hp;
+    if (share < this.lowHp) return false;
+    if (share >= HUNT.goodHp) return true;
+    const near = world.units.filter((u) => u.alive && apart(u, me) <= PLANS.nearby && canSee(me.team, u, world.units));
+    const friends = near.filter((u) => u.team === me.team).length;
+    return friends > Math.max(1, near.length - friends);
+  }
+
+  /** Looks into the bushes: first where it last saw someone, then the near ones that it has not looked into lately. */
+  private hunt(me: Unit, world: BotView): Intent {
+    if (me.bush) this.checked.set(me.bush, this.clock);
+    if (this.goal && apart(this.goal, me) < ARRIVED) {
+      const bush = bushAt(world.map, this.goal);
+      if (bush) this.checked.set(bush, this.clock);
+      this.goal = null;
+    }
+    if (!this.goal) {
+      this.chasing = false;
+      this.goal = this.nextBush(me, world);
+      this.probe = this.random() < HUNT.probe;
+    }
+    const { goal } = this;
+    const intent = this.walk(me, goal, world);
+    const { basic } = me.def;
+    const way = apart(goal, me);
+    const near = basic.kind === 'melee' ? way < basic.range : way < basic.range * 0.8 && way > HUNT.probeFrom && inSight(me, goal, world);
+    if (!this.probe || !near || me.bush || this.attackWait > 0 || me.status.has('spawnShield') || me.hp < me.def.hp * this.lowHp || !bushAt(world.map, goal)) return intent;
+    this.probe = false;
+    this.attackWait = basic.cooldown;
+    return { ...intent, attack: true, aim: direction(me, goal) };
+  }
+
+  private nextBush(me: Unit, world: BotView): Vec2 {
+    // A loyal one looks around its mate.
+    const mate = this.character === 'loyal' ? nearestTo(me, this.planner!.mates.filter((m) => m.alive)) : null;
+    let best: Vec2 = { x: 0, z: 0 };
+    let least = Infinity;
+    for (const bush of world.map.bushes) {
+      const at = bush.tiles[Math.floor(this.random() * bush.tiles.length)];
+      const ago = this.clock - (this.checked.get(bush) ?? -Infinity);
+      const cost = apart(at, mate ?? me) + this.random() * HUNT.chance + (ago < HUNT.again ? 100 - ago : 0);
+      if (cost >= least) continue;
+      least = cost;
+      best = at;
+    }
+    return best;
+  }
+
   /** Nobody in sight: fetches something, or walks from bush to bush, because that is where enemies hide. */
   private search(me: Unit, world: BotView): Intent {
     const { bushes } = world.map;
     const errand = this.errand(me, world);
-    if (errand && !(this.chasing && this.goal && me.hp >= me.def.hp * this.lowHp)) {
+    const keen = this.planner ? this.isBold(me, world) : me.hp >= me.def.hp * this.lowHp;
+    if (errand && !(this.chasing && this.goal && keen)) {
       this.goal = null;
       if ('crate' in errand) {
         const { basic } = me.def;
         // A swing reaches the near side of a box, a little closer than its middle.
         if (this.reaches(me, errand.crate, basic.range * 0.85, world)) {
           const hit = this.attackCrate(me, errand.crate);
-          return this.planner ? { ...hit, move: this.steering.move(me, this.around(me, errand.crate, basic.range * 0.6, world), world) } : hit;
+          if (!this.planner) return hit;
+          // Comes closer while it shoots, or moves around the box.
+          const move = apart(me, errand.crate) > 3.5 ? this.steering.towards(me, errand.crate, world) : this.around(me, errand.crate, 2, world);
+          return { ...hit, move: this.steering.move(me, move, world) };
         }
       }
       const to = 'drop' in errand ? errand.drop : errand.crate;
@@ -446,6 +531,7 @@ export class Bot {
       if (!cover || apart(cover, me) < ARRIVED) return IDLE;
       return { ...IDLE, move: this.steering.move(me, this.steering.towards(me, cover, world), world) };
     }
+    if (this.planner) return this.hunt(me, world);
     if (this.goal && Math.hypot(this.goal.x - me.x, this.goal.z - me.z) < ARRIVED) this.goal = null;
     if (!this.goal) {
       this.chasing = false;

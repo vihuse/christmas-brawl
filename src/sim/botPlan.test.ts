@@ -3,6 +3,7 @@ import { FLANK, PLANS, type Character } from '../data/bots';
 import { CHAMPIONS, type ChampionKey } from '../data/champions';
 import { arena01 } from '../data/maps/arena01';
 import { Bot } from './bot';
+import { bushAt } from './map';
 import { parseMap } from './map';
 import type { Unit } from './unit';
 import { STEP, World } from './world';
@@ -10,15 +11,16 @@ import { STEP, World } from './world';
 type Who = [team: number, champion: ChampionKey];
 
 /** Unit 0 is a bot. The others do nothing. */
-function stage(rows: string[] | string, who: Who[], character: Character = 'aggressive') {
+function stage(rows: string[] | string, who: Who[], character: Character = 'aggressive', seed = 3) {
   const map = parseMap(typeof rows === 'string' ? rows : rows.join('\n'));
   const world = new World(map, who.map(([team, champion]) => ({ team, def: CHAMPIONS[champion] })));
-  const bot = new Bot(0, 3, character);
-  const path: { x: number; z: number; plan: string }[] = [];
+  const bot = new Bot(0, seed, character);
+  const path: { x: number; z: number; plan: string; attack: boolean }[] = [];
   const run = (seconds: number, each = () => {}) => {
     for (let i = 0; i < seconds / STEP; i++) {
-      world.step(new Map([[0, bot.think(world)]]));
-      path.push({ x: me.x, z: me.z, plan: bot.plan });
+      const intent = bot.think(world);
+      world.step(new Map([[0, intent]]));
+      path.push({ x: me.x, z: me.z, plan: bot.plan, attack: intent.attack });
       each();
     }
   };
@@ -120,5 +122,52 @@ describe('plans', () => {
     expect(widest(bushes, 'tank')).toBeLessThan(0.5);
     // The same cover at the far side of the map is too far away.
     expect(widest(wall('X........BX', 7), 'archer')).toBeLessThan(0.5);
+  });
+});
+
+describe('hunting', () => {
+  // The only enemy is in the corner behind the wall, out of reach.
+  const BUSHES = ['XXXXXXXXXXXXX', 'X1....X....2X', 'X.....X.....X', 'X.....X.....X', 'X.....X.....X', 'XBB...XXXXXXX', 'X...........X', 'X.........BBX', 'XBB.........X', 'XXXXXXXXXXXXX'];
+  /** What it does in 12 seconds in which it never sees anyone. */
+  const probes = (champion: ChampionKey, seed: number, hp = 1) => {
+    const { world, run, me, path } = stage(BUSHES, [[1, champion], [2, 'tank']], 'aggressive', seed);
+    world.units.splice(1, 1);
+    me.hp = me.def.hp * hp;
+    const visited = new Set<object>();
+    run(12, () => {
+      me.hp = me.def.hp * hp;
+      if (me.bush) visited.add(me.bush);
+    });
+    return { attacks: path.filter((p) => p.attack).length, visited: visited.size };
+  };
+
+  it('looks into one bush after the other, and often attacks into it first, but not always', () => {
+    for (const champion of ['archer', 'tank'] as const) {
+      const all = Array.from({ length: 12 }, (_, seed) => probes(champion, seed));
+      for (const { visited } of all) expect(visited, champion).toBeGreaterThanOrEqual(2);
+      const sum = (of: (p: (typeof all)[0]) => number) => all.reduce((n, p) => n + of(p), 0);
+      expect(sum((p) => p.attacks), champion).toBeGreaterThan(5);
+      expect(sum((p) => p.attacks), champion).toBeLessThan(sum((p) => p.visited));
+    }
+  });
+  it('does not attack bushes when it is low on HP', () => {
+    for (let seed = 0; seed < 12; seed++) expect(probes('archer', seed, 0.2).attacks).toBe(0);
+  });
+  it('goes to the bush into which it saw someone go, and only knows that place', () => {
+    const rows = ['XXXXXXXXXXXXX', 'X.....BB....X', ...Array(5).fill('X...........X'), 'X.....1....2X', ...Array(5).fill('X...........X'), 'X.....BB....X', 'XXXXXXXXXXXXX'];
+    const { world, run, me, others } = stage(rows, [[1, 'tank'], [2, 'archer']]);
+    const [enemy] = others;
+    put(me, 0, 2);
+    put(enemy, 1, -9.5);
+    run(0.3);
+    put(enemy, 1, -12);
+    enemy.revealed = 0;
+    run(0.2);
+    // It is really somewhere else by now.
+    put(enemy, 1, 12);
+    const bush = bushAt(world.map, { x: 1, z: -12 });
+    let looked = false;
+    run(4, () => (looked ||= me.bush === bush));
+    expect(looked).toBe(true);
   });
 });

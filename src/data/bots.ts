@@ -35,6 +35,22 @@ export const PLANS = {
   stayAt: 3.5,
 };
 
+/** Nobody in sight: what it looks for. Low on HP it does not, because attacking would stop its healing. */
+export const HUNT = {
+  /** With this share of its HP, or with more friends than enemies nearby, it goes after whom it last saw before it fetches a box. */
+  goodHp: 0.6,
+  /** Does not look into the same bush again for this many seconds, if there is another one. */
+  again: 25,
+  /** Goes to a near bush rather than a far one, but not always: this many units are up to chance. */
+  chance: 8,
+  /** How often it attacks into a bush before it goes in: a warrior swings, a shooter shoots from a distance. */
+  probe: 0.6,
+  /** The same for a bush into which it saw someone go. */
+  probeSeen: 0.85,
+  /** Shooters do it from at least this far. */
+  probeFrom: 4,
+};
+
 /** While it retreats or hides it keeps moving from place to place. */
 export const ESCAPE = {
   /** Seconds it may stop in a bush, if no enemy is nearby. */

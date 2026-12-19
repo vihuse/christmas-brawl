@@ -230,10 +230,15 @@ describe('Bot', () => {
   });
   it('does not know about an enemy hidden in a bush', () => {
     const hide = ['XXXXXXXXX', 'X.......X', 'X..2BB..X', 'X.......X', 'X.......X', 'X.......X', 'X1......X', 'XXXXXXXXX'];
-    const { world, run, enemy } = setup('archer', hide);
-    enemy.x += 2;
-    world.step(new Map());
-    expect(run(0.6).some((i) => i.attack || i.skill)).toBe(false);
+    // It does the same whether someone is in there or not.
+    const play = (there: boolean) => {
+      const { world, run, enemy } = setup('archer', hide);
+      if (there) enemy.x += 2;
+      else world.units.pop();
+      world.step(new Map());
+      return run(0.6);
+    };
+    expect(play(true)).toEqual(play(false));
   });
   it('walks around a rock corner without shaking', () => {
     const corner = ['XXXXXXXXX', 'X.....2.X', 'X.......X', 'X.###...X', 'X.###...X', 'X.......X', 'X1......X', 'XXXXXXXXX'];
