@@ -45,11 +45,12 @@ export const BOXES = {
 export const METEORS = {
   /** When the first one appears, after the start. */
   first: 60,
-  /** They get worse from `from` to `to`, in seconds after the start. Before it they are as in `start`, after it as in `end`. */
+  /** They come more often from `from` to `to`, in seconds after the start. Before it `between` is as in `start`, after it as in `end`. */
   grow: { from: 60, to: 120 },
   /** From one circle to the next: somewhere between these two. Longer than `warning`, because there is never more than one. */
   between: { start: [8, 12], end: [3, 4] },
-  damage: { start: 60, end: 120 },
+  /** Always the same. */
+  damage: 60,
   /** How long the circle on the floor shows before it hits. */
   warning: 1.5,
   /** Size of the circle. */
