@@ -379,7 +379,7 @@ describe('Room: leaving and coming back', () => {
     expect(a.room.busy).toBe(false);
     rig.go(a, b);
     expect([a.start!.match, b.start!.match]).toEqual([2, 2]);
-    expect(rig.log[0]).toMatch(/^match: 1 v 1, \d s, Archer person team 1 place 1, Archer person team 2 place 2$/);
+    expect(rig.log[0]).toMatch(/^match: 1 v 1, \d s, archer person team 1 place 1, archer person team 2 place 2$/);
   });
 
   it('passes the host on when the host leaves, at once or after 10 s without a line', () => {

@@ -287,6 +287,7 @@ either: [docs/roadmap.md](docs/roadmap.md).
 
 ### UI text
 - Players see "Special", never skill or super. Code names can stay.
+- Players see the Tank as "Gregor" and the Archer as "HikkenDJ" (`name` in `champions.ts`). Code, docs and logs say `tank` and `archer`.
 - A champion shows a name, numbers and one "Special" line, all written from the data by
   `src/ui/championCard.ts`. No descriptions or flavour text. A new status kind needs its words there.
 

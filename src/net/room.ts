@@ -36,6 +36,7 @@ import {
 
 const round = (v: number, digits = 3) => Math.round(v * 10 ** digits) / 10 ** digits;
 const CHAMPION_KEYS = Object.keys(CHAMPIONS) as ChampionKey[];
+const keyOf = (def: UnitDef) => CHAMPION_KEYS.find((k) => CHAMPIONS[k] === def)!;
 
 /** Steps after the end of a match before the room is free again, so the last hit is seen. */
 const END_STEPS = 60;
@@ -529,7 +530,7 @@ export class Room {
       t: 'start',
       match: this.matchId,
       tick: this.tick,
-      slots: this.defs.map((def, id) => ({ team: teams[id], champion: CHAMPION_KEYS.find((k) => CHAMPIONS[k] === def)! })),
+      slots: this.defs.map((def, id) => ({ team: teams[id], champion: keyOf(def) })),
       you: player.unit!.id,
       gone: this.match!.world.all.filter((u) => !u.alive).map((u) => [u.id, round(u.deadTime)]),
       arena: this.match!.world.arena.saved(),
@@ -568,7 +569,7 @@ export class Room {
     const { teams } = this;
     const units = this.defs.map((def, id) => {
       const place = world.places.get(teams[id]);
-      return `${def.name} ${people.has(id) ? 'person' : 'bot'} team ${teams[id]} place ${place ?? '?'}`;
+      return `${keyOf(def)} ${people.has(id) ? 'person' : 'bot'} team ${teams[id]} place ${place ?? '?'}`;
     });
     return `match: ${matchName(sizes(teams))}, ${Math.round(this.tick * STEP)} s, ${units.join(', ')}`;
   }

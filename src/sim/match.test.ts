@@ -14,6 +14,7 @@ import { IDLE, type Intent } from './unit';
 import { STEP, World } from './world';
 
 const map = parseMap(arena01);
+const { archer, tank } = CHAMPIONS;
 /** Every setup that a host can pick, full. */
 const SETUPS = TEAM_SIZES.flatMap((teamSize) => placesFor(teamSize).map((places) => ({ teams: fullTeams({ places, teamSize }) })));
 const DUEL = { teams: [1, 1] };
@@ -42,7 +43,7 @@ describe('Match', () => {
   it('gives bots what was picked for them, and others of the team something else', () => {
     for (let seed = 1; seed < 8; seed++) {
       const { world } = new Match(map, { teams: [2, 2], bots: [['random'], ['random', 'tank']] }, [{ team: 1, champion: 'tank' }], seed);
-      expect(world.units.map((u) => u.def.name)).toEqual(['Tank', 'Archer', 'Archer', 'Tank']);
+      expect(world.units.map((u) => u.def)).toEqual([tank, archer, archer, tank]);
     }
   });
   it('makes a random pick of a person any champion, the same for the same seed', () => {
@@ -53,7 +54,7 @@ describe('Match', () => {
   });
   it('gives a team two different champions', () => {
     const { world } = new Match(map, { teams: [2, 2] }, [{ team: 1, champion: 'archer' }], 5);
-    expect(world.units.map((u) => u.def.name).slice(0, 2)).toEqual(['Archer', 'Tank']);
+    expect(world.units.map((u) => u.def).slice(0, 2)).toEqual([archer, tank]);
     expect(world.units[2].def).not.toBe(world.units[3].def);
   });
   it('takes people in any team', () => {

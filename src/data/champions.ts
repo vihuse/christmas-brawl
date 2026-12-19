@@ -54,7 +54,7 @@ const HEAVY_ARROW_RANGE = 15;
 
 export const CHAMPIONS = {
   archer: {
-    name: 'Archer',
+    name: 'HikkenDJ',
     asset: CHARACTERS.archer,
     hp: 160,
     speed: 5,
@@ -94,7 +94,7 @@ export const CHAMPIONS = {
     },
   },
   tank: {
-    name: 'Tank',
+    name: 'Gregor',
     asset: CHARACTERS.tank,
     hp: 290,
     speed: 5.3,
