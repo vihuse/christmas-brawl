@@ -5,9 +5,11 @@ import { CHAMPIONS, type ChampionKey } from '../data/champions';
 import { arena01 } from '../data/maps/arena01';
 import { ALL_EXTRAS, fullTeams, matchName, placesFor, TEAM_SIZES } from '../data/modes';
 import { Bot } from './bot';
+import { canHit } from './botEscape';
 import { FixedClock } from './clock';
 import { parseMap } from './map';
 import { Match, type Person } from './match';
+import { canSee } from './targeting';
 import { IDLE, type Intent } from './unit';
 import { STEP, World } from './world';
 
@@ -21,6 +23,9 @@ const FFA = { teams: [1, 1, 1, 1] };
 const LONGEST = 600;
 /** How often one bot may change its plan in 10 seconds. */
 const MOST_PLAN_CHANGES = 6;
+/** How long a bot may stand in the open or where a visible enemy can hit it, and stay within 1 unit there, in seconds. */
+const LONGEST_STAND = 1;
+const LONGEST_ON_SPOT = 4;
 
 /** Everything that matters about a match, to compare two of them. */
 const snapshot = ({ world }: Match) =>
@@ -85,6 +90,31 @@ describe('Match', () => {
             if (b.unit.alive) b.changes = [...b.changes.filter((t) => t > time - 10), time];
             expect(b.changes.length, `${matchName(mode.teams)}, seed ${seed}, ${time.toFixed(1)} s`).toBeLessThanOrEqual(MOST_PLAN_CHANGES);
           }
+        }
+      }
+    }
+  }, 60000);
+
+  it('has bots that never stand around', () => {
+    for (const mode of SETUPS) {
+      for (let seed = 1; seed <= 6; seed++) {
+        const match = new Match(map, { ...mode, ...ALL_EXTRAS }, [], seed);
+        const { world } = match;
+        const bots = world.all.map(({ x, z }) => ({ stood: 0, here: 0, x, z }));
+        for (let time = 0; !world.over && time < 90; time += STEP) {
+          match.step(new Map(), (id, { move }) => {
+            const unit = world.all[id];
+            const b = bots[id];
+            const helpless = !unit.alive || unit.casting || unit.status.has('stun');
+            const hittable = () => world.units.some((e) => e.team !== unit.team && e.alive && canSee(unit.team, e, world.units) && canHit(e, unit, world));
+            const counts = !helpless && (!unit.bush || hittable());
+            b.stood = counts && Math.hypot(move.x, move.z) < 0.1 ? b.stood + STEP : 0;
+            if (counts && Math.hypot(unit.x - b.x, unit.z - b.z) < 1) b.here += STEP;
+            else Object.assign(b, { here: 0, x: unit.x, z: unit.z });
+            const where = `${matchName(mode.teams)}, seed ${seed}, unit ${id}, ${time.toFixed(1)} s`;
+            expect(b.stood, where).toBeLessThanOrEqual(LONGEST_STAND);
+            expect(b.here, where).toBeLessThanOrEqual(LONGEST_ON_SPOT);
+          });
         }
       }
     }

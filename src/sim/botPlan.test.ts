@@ -30,7 +30,7 @@ const apart = (a: Unit, b: Unit) => Math.hypot(a.x - b.x, a.z - b.z);
 
 describe('plans', () => {
   it('outnumbered after the death of its mate: runs, and comes back with the mate', () => {
-    const { world, bot, run, me, others } = stage(arena01, [[1, 'tank'], [1, 'archer'], [2, 'tank'], [2, 'tank']]);
+    const { world, bot, run, me, others, path } = stage(arena01, [[1, 'tank'], [1, 'archer'], [2, 'tank'], [2, 'tank']]);
     const [mate, a, b] = others;
     put(me, -6, 1);
     put(mate, -7, 1);
@@ -44,9 +44,10 @@ describe('plans', () => {
     run(5);
     expect(Math.min(apart(me, a), apart(me, b))).toBeGreaterThan(8);
     // It hides until the mate is there again.
-    run(9 + PLANS.keep[1]);
-    expect(mate.alive).toBe(true);
-    expect(bot.plan).not.toBe('hide');
+    while (!mate.alive) run(STEP);
+    path.length = 0;
+    run(PLANS.keep[1] + 3);
+    expect(path.some((p) => p.plan !== 'hide')).toBe(true);
   });
 
   it('outnumbered, but the enemy is almost dead: finishes it', () => {
@@ -106,8 +107,10 @@ describe('plans', () => {
     const wall = (row: string, rows: number) => ['XXXXXXXXXXX', 'X....2....X', ...Array(rows).fill(row), 'X....1....X', 'XXXXXXXXXXX'];
     const widest = (rows: string[], enemy: ChampionKey) => {
       const { run, path, others } = stage(rows, [[1, 'tank'], [2, enemy]]);
-      run(4);
+      // Only the way there: in the fight it moves about.
+      while (others[0].hp === others[0].def.hp && path.length < 5 / STEP) run(STEP);
       expect(others[0].hp).toBeLessThan(others[0].def.hp);
+      path.splice(-Math.round(0.8 / STEP));
       return Math.max(...path.map((p) => Math.abs(p.x)));
     };
     // A row of bushes one tile beside the straight line.

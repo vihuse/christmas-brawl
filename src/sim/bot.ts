@@ -1,9 +1,10 @@
 // A computer player. It sees what a person in its place would see and returns an
 // Intent, like the touch controls do. It has no other way to act on the World.
 import { BOXES } from '../data/arena';
-import { AMBUSH, BOT, CAUTIOUS, CHARACTERS, FLANK, OLD_CHARACTERS, PLANS, type Character } from '../data/bots';
+import { AMBUSH, BOT, CAUTIOUS, CHARACTERS, ESCAPE, FLANK, OLD_CHARACTERS, PLANS, type Character } from '../data/bots';
 import { aimReach } from '../data/types';
 import type { Crate } from './arena';
+import { canHit, Escape } from './botEscape';
 import { Planner, type Plan } from './botPlan';
 import { segmentHitsBox, type Vec2 } from './collision';
 import { meleeHits } from './combat';
@@ -67,7 +68,7 @@ export class Bot {
   private hurtLeft = 0;
   private attackWait = 0;
   private readonly steering = new Steering();
-  /** A melee unit that is close enough stands still until the enemy gets away again. */
+  /** A melee unit that is close enough stays around the enemy until that one gets away again. */
   private close = false;
   private strafe = 1;
   private strafeLeft = 0;
@@ -80,23 +81,22 @@ export class Bot {
   /** An ambusher: the bush it waits in, and for how much longer. */
   private hideout: Vec2 | null = null;
   private waitLeft = 0;
+  private stopLeft = 0;
   private readonly lowHp: number;
   private readonly planner: Planner | null;
-  /** Where it runs to while it retreats or hides. */
-  private refuge: Vec2 | null = null;
-  private refugeFor = 0;
+  private readonly escape: Escape;
   /** A melee bot's way past cover to a shooter. Empty: straight on. */
   private flankWay: { points: Vec2[]; to: Vec2; left: number } | null = null;
-  /** A loyal one: whether it walks to its mate, how long that one has stood still, and how long it leads itself. */
+  /** A loyal one: whether it walks to its mate, and how long that one has stood still. */
   private following = false;
   private mateAt: Vec2 = { x: 0, z: 0 };
   private mateStill = 0;
-  private leadLeft = 0;
 
   constructor(readonly unitId: number, seed: number, readonly character = pickCharacter(seededRandom(seed + 1))) {
     this.random = seededRandom(seed);
     this.lowHp = character === 'cautious' ? CAUTIOUS.lowHp : BOT.lowHp;
     this.planner = PLANS.on ? new Planner(this.character, this.lowHp, seededRandom(seed + 2)) : null;
+    this.escape = new Escape(seededRandom(seed + 3));
   }
 
   /** What it wants right now. */
@@ -109,6 +109,7 @@ export class Bot {
     const me = world.units.find((u) => u.id === this.unitId);
     if (!me?.alive) {
       this.planner?.reset();
+      this.escape.reset();
       return IDLE;
     }
     this.hurtLeft = me.hp < this.lastHp ? BOT.hurtTime : Math.max(0, this.hurtLeft - STEP);
@@ -118,12 +119,12 @@ export class Bot {
     const helped = this.plan === 'help' && this.planner!.mate?.alive ? this.planner!.mate : null;
     const enemy = this.look(me, helped ?? me, world);
     const plan = this.planner?.step(me, enemy?.unit ?? null, world.units);
-    const intent = plan === 'retreat' || plan === 'hide' ? this.leave(me, enemy, plan, world) : this.engage(me, enemy, helped, world);
+    const intent = plan === 'retreat' || plan === 'hide' ? this.leave(me, enemy, world) : this.engage(me, enemy, helped, world);
     return me.casting ? intent : this.stayOutOfCircles(me, intent, world);
   }
 
   private engage(me: Unit, enemy: Target | null, helped: Unit | null, world: BotView): Intent {
-    this.refuge = null;
+    this.escape.reset();
     const lurking = helped ? null : this.lurk(me, enemy, world);
     if (lurking) return lurking;
     // One that stays with its mate does not run after an enemy at the other end of the map.
@@ -138,63 +139,40 @@ export class Bot {
     return { ...IDLE, move: this.steering.move(me, this.steering.towards(me, to, world), world) };
   }
 
-  /** Runs to a place away from the enemies and waits there. Still shoots at whoever is close behind. */
-  private leave(me: Unit, enemy: Target | null, plan: Plan, world: BotView): Intent {
+  /** Keeps away from the enemies, always on the move. Still shoots at whoever is close behind. */
+  private leave(me: Unit, enemy: Target | null, world: BotView): Intent {
     this.hideout = null;
-    this.refugeFor += STEP;
     const threats = world.units.filter((u) => u.team !== me.team && u.alive && canSee(me.team, u, world.units));
+    const stop = this.escape.step(me, threats, world);
+    const { spot } = this.escape;
+    const nearest = nearestTo(me, threats);
+    let move = spot ? this.steering.towards(me, spot, world) : nearest && (this.away(me, nearest, world) ?? this.around(me, nearest, PLANS.nearby, world));
+    if (stop) move = null;
+    else if (move && threats.some((u) => u.def.basic.kind !== 'melee' && canHit(u, me, world))) move = this.weave(me, move, world);
     const unseen = me.bush !== undefined && me.revealed <= 0;
-    const there = this.refuge !== null && apart(this.refuge, me) < ARRIVED;
-    const found = there && !unseen && threats.some((u) => apart(u, me) < PLANS.shootBack);
-    const blocked = this.refuge !== null && threats.some((u) => apart(u, this.refuge!) < apart(me, this.refuge!));
-    if (!this.refuge || ((found || blocked) && this.refugeFor > 1.5)) {
-      this.refuge = this.pickRefuge(me, threats, plan, world);
-      this.refugeFor = 0;
-    }
-    const arrived = this.refuge !== null && apart(this.refuge, me) < ARRIVED;
-    const move = arrived ? null : this.refuge ? this.steering.towards(me, this.refuge, world) : enemy ? this.away(me, enemy.at, world) : null;
-    if (enemy && apart(enemy.at, me) <= (unseen ? PLANS.shootFromHiding : PLANS.shootBack)) return this.fight(me, enemy, world, move);
+    if (enemy && apart(enemy.at, me) <= (unseen ? PLANS.shootFromHiding : PLANS.shootBack)) return this.fight(me, enemy, world, move ?? undefined);
     return { ...IDLE, move: this.steering.move(me, move, world) };
   }
 
-  /** The best of the bushes, the heals if it is hurt, and its mates if it is alone: near to it, and far from every enemy. */
-  private pickRefuge(me: Unit, threats: readonly Unit[], plan: Plan, world: BotView): Vec2 | null {
-    const { drops } = world.arena;
-    const places: Vec2[] = world.map.bushes.flatMap((b) => b.tiles);
-    if (plan === 'retreat') for (const d of drops) if (d.kind === 'heal') places.push(d);
-    if (plan === 'hide') for (const m of this.planner!.mates) if (m.alive) places.push({ x: m.x, z: m.z });
-    let best: Vec2 | null = null;
-    let most = -Infinity;
-    for (const at of places) {
-      const way = apart(at, me);
-      // Never past an enemy.
-      if (threats.some((u) => apart(u, at) < way)) continue;
-      const safe = Math.min(14, ...threats.map((u) => apart(u, at)));
-      const worth = safe - way * 0.6 + ('kind' in at ? 6 : 0);
-      if (worth <= most) continue;
-      most = worth;
-      best = { x: at.x, z: at.z };
-    }
-    return best;
+  /** Runs in a zigzag, which is harder to hit. */
+  private weave(me: Unit, dir: Vec2, world: BotView): Vec2 {
+    this.changeSides();
+    const side = turned(dir, ESCAPE.weave * this.strafe);
+    return this.isFree(me, side, world) ? side : dir;
   }
 
-  /** A loyal one stays near its mate. Null: near enough, or it has none. */
+  /** A loyal one stays near its mate. Null: near enough, or there is none to follow. */
   private follow(me: Unit, world: BotView): Intent | null {
     if (this.character !== 'loyal' || !this.planner) return null;
     const mate = nearestTo(me, this.planner.mates.filter((m) => m.alive));
     if (!mate) return null;
     this.mateStill = apart(mate, this.mateAt) < 0.5 ? this.mateStill + STEP : 0;
     if (!this.mateStill) this.mateAt = { x: mate.x, z: mate.z };
-    this.leadLeft -= STEP;
     const distance = apart(mate, me);
-    // Two that follow each other would stand there for ever: after a while one of them goes ahead.
-    if (distance < PLANS.stayWithin && this.mateStill > 2 + (me.id % 4) / 2) {
-      this.leadLeft = 6;
-      this.mateStill = 0;
-    }
     this.following = distance > (this.following ? PLANS.stayAt : PLANS.stayWithin);
-    if (this.leadLeft > 0 || me.hp < me.def.hp * this.lowHp) return null;
-    return this.following ? this.walk(me, mate, world) : IDLE;
+    // One that stands still is not waited for: it goes ahead.
+    if (!this.following || this.mateStill > 1 || me.hp < me.def.hp * this.lowHp) return null;
+    return this.walk(me, mate, world);
   }
 
   /** A way past rocks and bushes to a shooter, if it is not much longer. Null: straight in. */
@@ -236,7 +214,13 @@ export class Bot {
     this.inDanger = inside ? this.inDanger + STEP : 0;
     if (inside) return this.inDanger < BOT.reaction ? intent : { ...intent, move: this.steering.move(me, this.away(me, inside, world), world) };
     const ahead = { x: me.x + intent.move.x * CLEAR_OF, z: me.z + intent.move.z * CLEAR_OF };
-    return areas.some((a) => apart(a, ahead) < a.radius + CLEAR_OF) ? { ...intent, move: { x: 0, z: 0 } } : intent;
+    if (!areas.some((a) => apart(a, ahead) < a.radius + CLEAR_OF)) return intent;
+    if (!this.planner) return { ...intent, move: { x: 0, z: 0 } };
+    // Around it, on the side that it was going to anyway.
+    const out = direction(areas.find((a) => apart(a, ahead) < a.radius + CLEAR_OF)!, me);
+    const side = out.x * intent.move.z - out.z * intent.move.x < 0 ? -80 : 80;
+    const around = [side, -side].map((a) => turned(out, a)).find((d) => this.isFree(me, d, world));
+    return { ...intent, move: around ?? { x: 0, z: 0 } };
   }
 
   /** The direction away from a place, past what is in the way. Null in a dead end. */
@@ -271,6 +255,12 @@ export class Bot {
     }
     if ((this.waitLeft -= STEP) <= 0) this.hideout = null;
     this.goal = null;
+    if (!this.planner || (this.stopLeft -= STEP) > 0) return IDLE;
+    // Goes to the next tile of the bush, and stops there only while nobody is around.
+    this.stopLeft = enemy ? 0 : between(AMBUSH.stop, this.random);
+    const here = this.hideout;
+    const next = here && bushAt(world.map, here)?.tiles.filter((t) => t !== here && apart(t, here) < 3);
+    if (next?.length) this.hideout = next[Math.floor(this.random() * next.length)];
     return IDLE;
   }
 
@@ -402,22 +392,35 @@ export class Bot {
     if (!canShoot) return approach;
     if (basic.kind === 'melee') {
       this.close = distance < basic.range * (this.close ? 0.9 : 0.7);
-      return this.close ? null : approach;
+      if (!this.close) return approach;
+      if (!this.planner) return null;
+      const side = this.around(me, at, basic.range * 0.6, world);
+      const to = direction(me, at);
+      // In a narrow place it can only step back and come again.
+      return side && side.x * to.x + side.z * to.z < 0.5 ? side : (this.away(me, at, world) ?? side);
     }
-    this.strafeLeft -= STEP;
-    if (this.strafeLeft <= 0) {
-      this.strafeLeft = between(BOT.strafeTime, this.random);
-      this.strafe = this.random() < 0.5 ? -1 : 1;
-      this.dodge = 0;
-    }
-    const wanted = basic.range * (me.hp < me.def.hp * this.lowHp ? BOT.shootFromWhenLow : BOT.shootFrom);
-    // 0 degrees is towards the enemy, 90 sideways, 180 away.
-    const angle = Math.max(25, Math.min(155, 90 - (distance - wanted) * 30));
+    return this.around(me, at, basic.range * (me.hp < me.def.hp * this.lowHp ? BOT.shootFromWhenLow : BOT.shootFrom), world) ?? approach;
+  }
+
+  /** Goes sideways around a place, about this far from it. Null if there is no room. */
+  private around(me: Unit, at: Vec2, wanted: number, world: BotView): Vec2 | null {
+    this.changeSides();
+    // 0 degrees is towards the place, 90 sideways, 180 away.
+    const angle = Math.max(25, Math.min(155, 90 - (apart(me, at) - wanted) * 30));
     const dir = turned(direction(me, at), angle * this.strafe);
     const dodge = [this.dodge, ...TURNS].find((t) => this.isFree(me, turned(dir, t), world));
-    if (dodge === undefined) return approach;
+    if (dodge === undefined) return null;
     this.dodge = dodge;
     return turned(dir, dodge);
+  }
+
+  /** Goes the other way around now and then. Call once per step that it moves sideways. */
+  private changeSides(): void {
+    this.strafeLeft -= STEP;
+    if (this.strafeLeft > 0) return;
+    this.strafeLeft = between(BOT.strafeTime, this.random);
+    this.strafe = this.random() < 0.5 ? -1 : 1;
+    this.dodge = 0;
   }
 
   /** Nobody in sight: fetches something, or walks from bush to bush, because that is where enemies hide. */
@@ -429,7 +432,10 @@ export class Bot {
       if ('crate' in errand) {
         const { basic } = me.def;
         // A swing reaches the near side of a box, a little closer than its middle.
-        if (this.reaches(me, errand.crate, basic.range * 0.85, world)) return this.attackCrate(me, errand.crate);
+        if (this.reaches(me, errand.crate, basic.range * 0.85, world)) {
+          const hit = this.attackCrate(me, errand.crate);
+          return this.planner ? { ...hit, move: this.steering.move(me, this.around(me, errand.crate, basic.range * 0.6, world), world) } : hit;
+        }
       }
       const to = 'drop' in errand ? errand.drop : errand.crate;
       return { ...IDLE, move: this.steering.move(me, this.steering.towards(me, to, world), world) };

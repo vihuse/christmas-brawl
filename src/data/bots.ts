@@ -35,6 +35,14 @@ export const PLANS = {
   stayAt: 3.5,
 };
 
+/** While it retreats or hides it keeps moving from place to place. */
+export const ESCAPE = {
+  /** Seconds it may stop in a bush, if no enemy is nearby. */
+  stop: [0.4, 1.2],
+  /** It runs in a zigzag while a shooter can hit it: this many degrees to each side. */
+  weave: 30,
+};
+
 /** Melee bots look for a way past rocks and bushes to a shooter. */
 export const FLANK = {
   /** At most this much longer than the straight way. */
@@ -65,6 +73,8 @@ export const AMBUSH = {
   distance: 6,
   /** Seconds in one bush before it goes to the next. */
   wait: [4, 10],
+  /** It moves about in its bush and stops for this long in between, if it sees nobody. */
+  stop: [0.5, 1.5],
 } as const;
 
 /** How good the bots are. Change these to make them easier or harder. */
