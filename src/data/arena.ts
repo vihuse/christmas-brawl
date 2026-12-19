@@ -27,9 +27,9 @@ export const BOXES = {
   /** HP at once, as a share of full HP. */
   heal: { share: 0.3 },
   /** Runs this much faster, for this long. */
-  speed: { share: 0.3, time: 6 },
+  speed: { share: 0.3, time: 10 },
   /** Attacks and the special do this much more damage, for this long. */
-  damage: { share: 0.25, time: 6 },
+  damage: { share: 0.25, time: 10 },
   /** Hurts everyone near, also who shot it, and sets off every box it touches. */
   explosion: {
     /** Between the last hit on it and the explosion. The circle on the floor shows it. */
