@@ -1,15 +1,61 @@
 /** What a bot is like. Each bot of a match gets one by chance. */
-export type Character = 'normal' | 'cautious' | 'ambusher';
+export type Character = 'aggressive' | 'cautious' | 'ambusher' | 'loyal';
 
-/** How often each one comes, compared to the others: 2 is twice as often as 1, and 0 is never. */
-export const CHARACTERS: Record<Character, number> = { normal: 2, cautious: 1, ambusher: 1 };
+/** How often each one comes, compared to the others: 2 is twice as often as 1, and 0 is never. A loyal one stays with its mate. */
+export const CHARACTERS: Record<Character, number> = { aggressive: 3, cautious: 1, ambusher: 1, loyal: 1 };
+
+/** A bot picks a plan (fight, retreat, hide, help a mate) and keeps it for a while. */
+export const PLANS = {
+  /** false: the bots of 2026-12-19, before they had plans, with their own characters. To compare. */
+  on: true,
+  /** Seconds it keeps a plan. Only a dead mate, its own HP getting low or an enemy that is almost dead changes it earlier. */
+  keep: [3, 5],
+  /** An enemy with this share of its HP or less is worth finishing, whatever the plan was. */
+  almostDead: 0.2,
+  /** Who counts for being outnumbered, and how close an almost dead enemy must be. */
+  nearby: 12,
+  /** Runs at most this long from an enemy that stays nearby, then fights on. Otherwise it waits until it has healed. */
+  retreatTime: 7,
+  /** Comes back with this share of its HP. */
+  healedAt: 0.8,
+  /** Does not run from the same fight again for this long. It may once the enemy it ran from is dead. */
+  fightAgain: 20,
+  /** No enemy in sight for this long is no fight. */
+  calm: 3,
+  /** Waits in hiding for a dead mate at most this long. */
+  hideTime: 12,
+  /** Shoots back at an enemy this close while it runs. Unseen in a bush, only at one that nearly steps on it. */
+  shootBack: 7,
+  shootFromHiding: 4,
+  /** Helps mates within this distance, if no enemy is closer to itself than ownFight. */
+  helpDistance: 25,
+  ownFight: 7,
+  /** A loyal one walks to its mate from this far, up to this close. */
+  stayWithin: 6,
+  stayAt: 3.5,
+};
+
+/** Melee bots look for a way past rocks and bushes to a shooter. */
+export const FLANK = {
+  /** At most this much longer than the straight way. */
+  longer: 1.35,
+  /** Takes it only if the enemy sees this share less of it. */
+  hidden: 0.35,
+  /** Closer than this it goes straight in. */
+  straightIn: 5,
+  /** Seconds between looking for a way. */
+  every: 3,
+};
+
+/** The characters when PLANS.on is false. */
+export const OLD_CHARACTERS: Record<Character, number> = { aggressive: 2, cautious: 1, ambusher: 1, loyal: 0 };
 
 /** Backs off early and comes back when it has healed. */
 export const CAUTIOUS = {
-  /** Backs off below this share of its HP, and comes back above this one. */
+  /** Backs off below this share of its HP. Without plans it comes back above this one. */
   lowHp: 0.5,
   healedAt: 0.85,
-  /** Runs from a visible enemy for at most this long, then fights on. */
+  /** Only without plans: runs from a visible enemy for at most this long, then fights on. */
   retreatTime: 3,
 };
 

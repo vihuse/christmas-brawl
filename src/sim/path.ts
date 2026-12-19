@@ -69,6 +69,53 @@ export class PathFinder {
     return best;
   }
 
+  /**
+   * A way on which the other one sees it less, as tile centres. Null if there is none, or only a much longer one.
+   * @param hidden whether a place is out of sight
+   * @param longer how much longer than the shortest way it may be, such as 1.3
+   * @param less how much less of it must be in sight, as a share of the shortest way
+   */
+  covered(from: Vec2, to: Vec2, hidden: (p: Vec2) => boolean, longer: number, less: number): Vec2[] | null {
+    const seen = this.blocked.map((b, i) => !b && !hidden(this.centre(i)));
+    const short = this.cheapest(from, to, () => 1);
+    const way = this.cheapest(from, to, (i) => (seen[i] ? 3 : 1));
+    if (!short || !way || way.length > short.length * longer) return null;
+    const exposed = (tiles: readonly number[]) => tiles.filter((i) => seen[i]).length;
+    if (exposed(way) > exposed(short) * (1 - less)) return null;
+    return way.map((i) => this.centre(i));
+  }
+
+  /** The tiles of the cheapest way, without the first. */
+  private cheapest(from: Vec2, to: Vec2, cost: (tile: number) => number): number[] | null {
+    const start = this.index(from);
+    const goal = this.index(to);
+    const total = new Float64Array(this.cols * this.rows).fill(Infinity);
+    const before = new Int32Array(total.length).fill(-1);
+    total[start] = 0;
+    const open = [start];
+    while (open.length) {
+      let best = 0;
+      for (let k = 1; k < open.length; k++) if (total[open[k]] < total[open[best]]) best = k;
+      const i = open[best];
+      open[best] = open[open.length - 1];
+      open.pop();
+      if (i === goal) break;
+      for (const [dc, dr] of SIDES) {
+        const next = i + dc + dr * this.cols;
+        if (this.blocked[next]) continue;
+        const sum = total[i] + cost(next);
+        if (sum >= total[next]) continue;
+        if (total[next] === Infinity) open.push(next);
+        total[next] = sum;
+        before[next] = i;
+      }
+    }
+    if (total[goal] === Infinity) return null;
+    const way: number[] = [];
+    for (let i = goal; i !== start; i = before[i]) way.unshift(i);
+    return way;
+  }
+
   private index(p: Vec2): number {
     const c = Math.floor((p.x + this.map.halfWidth) / TILE);
     const r = Math.floor((p.z + this.map.halfDepth) / TILE);

@@ -17,6 +17,11 @@ const SETUPS = TEAM_SIZES.flatMap((teamSize) => placesFor(teamSize).map((places)
 const DUEL = { teams: [1, 1] };
 const FFA = { teams: [1, 1, 1, 1] };
 
+/** No match should last longer than this, in seconds. */
+const LONGEST = 600;
+/** How often one bot may change its plan in 10 seconds. */
+const MOST_PLAN_CHANGES = 6;
+
 /** Everything that matters about a match, to compare two of them. */
 const snapshot = ({ world }: Match) =>
   JSON.stringify([world.units.map((u) => [u.id, u.x, u.z, u.hp, u.facing, u.superCharge]), world.projectiles]);
@@ -58,13 +63,32 @@ describe('Match', () => {
         for (let seed = 1; seed <= 15; seed++) {
           const match = new Match(map, { ...mode, ...extras }, [], seed);
           let steps = 0;
-          while (!match.world.over && steps++ < 240 / STEP) match.step(new Map());
+          while (!match.world.over && steps++ < LONGEST / STEP) match.step(new Map());
           expect(match.world.over, `${matchName(mode.teams)}, seed ${seed}, ${Object.keys(extras)}`).toBe(true);
           for (const u of match.world.units) expect(Math.abs(u.x) < map.halfWidth && Math.abs(u.z) < map.halfDepth).toBe(true);
         }
       }
     }
-  });
+  }, 60000);
+
+  it('has bots that stay with their plans', () => {
+    for (const mode of SETUPS) {
+      for (let seed = 1; seed <= 6; seed++) {
+        const match = new Match(map, { ...mode, ...ALL_EXTRAS }, [], seed);
+        const bots = match.world.units.map((unit) => ({ unit, plan: 'fight', since: 0, changes: [] as number[] }));
+        for (let time = 0; !match.world.over && time < 120; time += STEP) {
+          match.step(new Map());
+          for (const b of bots) {
+            const plan = b.unit.alive ? match.planOf(b.unit.id) : 'fight';
+            if (plan === b.plan) continue;
+            b.plan = plan;
+            if (b.unit.alive) b.changes = [...b.changes.filter((t) => t > time - 10), time];
+            expect(b.changes.length, `${matchName(mode.teams)}, seed ${seed}, ${time.toFixed(1)} s`).toBeLessThanOrEqual(MOST_PLAN_CHANGES);
+          }
+        }
+      }
+    }
+  }, 60000);
 
   it('is the same at any frame rate', () => {
     /** Plays 20 seconds of scripted input with the given frame times. */
@@ -128,7 +152,7 @@ function zigzagMeter() {
 
 describe('Bot', () => {
   /** A bot of team 1 against a Tank of team 2 that stands still. */
-  const setup = (champion: ChampionKey, rows: string[], character: Character = 'normal') => {
+  const setup = (champion: ChampionKey, rows: string[], character: Character = 'aggressive') => {
     const world = new World(parseMap(rows.join('\n')), [
       { team: 1, def: CHAMPIONS[champion] },
       { team: 2, def: CHAMPIONS.tank },
@@ -193,8 +217,8 @@ describe('Bot', () => {
     }
   });
   it('does not shake in whole matches either', () => {
-    for (let seed = 1; seed <= 10; seed++) {
-      const match = new Match(map, { ...FFA, ...ALL_EXTRAS }, [], seed);
+    for (let seed = 1; seed <= 20; seed++) {
+      const match = new Match(map, { teams: seed % 2 ? FFA.teams : [3, 3], ...ALL_EXTRAS }, [], seed);
       const meters = match.world.units.map(zigzagMeter);
       for (let i = 0; i < 60 / STEP && !match.world.over; i++) {
         match.step(new Map(), (id, intent) => meters[id].add(intent));
@@ -240,7 +264,8 @@ describe('Bot', () => {
     run(1);
     expect(me.z - enemy.z).toBeGreaterThan(5);
     me.hp = 1;
-    run(CAUTIOUS.retreatTime + 3);
+    // Runs, heals and comes back.
+    run(40);
     expect(enemy.hp).toBeLessThan(enemy.def.hp);
   });
   it('goes for boxes and takes what they drop when nobody is in sight', () => {

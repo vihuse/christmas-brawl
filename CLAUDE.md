@@ -22,7 +22,7 @@
   ghost rooms; good on the PC, its tests on phone and iPad and of ghost matches are still to come. **M7.6**: avatars,
   hidden picks, random, respawn mark; good on the PC. **M7.7 built**: the respawn circle saves the team, faces of team
   mates at the edge. **Now: the user tests all of it on iPhone, iPad and several devices**, from https://main--capable-cocada.netlify.app/.
-- **M8.1 built**: boxes, a meteor now and then, characters for bots, lobby switches. See [docs/m8-plan.md](docs/m8-plan.md). **The user
+- **M8.1 built**, and changed after the user's first test: boxes, meteors, bots with plans. See [docs/m8-plan.md](docs/m8-plan.md). **The user
   tests it and tunes `src/data/arena.ts` by playing**: never tune it from bot matches. Meteors are an experiment that may go.
 - **Next:** M8.2 to
   M10 in [docs/roadmap.md](docs/roadmap.md). Target: about 2 minutes per match with real players, tuned by the user from real
@@ -244,7 +244,10 @@ either: [docs/roadmap.md](docs/roadmap.md).
 - `src/sim/bot.ts` returns an Intent per step from what its team can see. No other access.
 - They play champions, not skeletons. Shot skills: when a target is in range and in the
   clear. Self skills: after taking damage, and melee bots also to close in within 8 units. Skill level is data in `src/data/bots.ts`.
-- Each bot of a match is normal, cautious or an ambusher, by chance (`CHARACTERS` in `src/data/bots.ts`). All of them leave circles on
+- Aggressive is the base: the user prefers it to a bot that hesitates. `src/sim/botPlan.ts` picks a plan (fight, retreat, hide, help) and keeps
+  it 3 to 5 s. Only a dead mate, low HP or an almost dead enemy changes it earlier, each once. A test limits the changes.
+- `PLANS.on = false` in `src/data/bots.ts` gives exactly the bots from before the plans, to compare. `npm run balance` always uses those.
+- Each bot of a match is aggressive (half), cautious, an ambusher or loyal (stays with its mate), by chance (`CHARACTERS`). All of them leave circles on
   the floor, fetch boxes and drops when no enemy is in sight, and shooters use explosive boxes.
 - Two bots can wait for each other for ever. After a change to bots, sweep hundreds of matches in all setups.
 - `src/sim/steering.ts` keeps movement calm: send every bot direction through `Steering.move`.

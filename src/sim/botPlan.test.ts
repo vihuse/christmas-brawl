@@ -1,0 +1,121 @@
+import { describe, expect, it } from 'vitest';
+import { FLANK, PLANS, type Character } from '../data/bots';
+import { CHAMPIONS, type ChampionKey } from '../data/champions';
+import { arena01 } from '../data/maps/arena01';
+import { Bot } from './bot';
+import { parseMap } from './map';
+import type { Unit } from './unit';
+import { STEP, World } from './world';
+
+type Who = [team: number, champion: ChampionKey];
+
+/** Unit 0 is a bot. The others do nothing. */
+function stage(rows: string[] | string, who: Who[], character: Character = 'aggressive') {
+  const map = parseMap(typeof rows === 'string' ? rows : rows.join('\n'));
+  const world = new World(map, who.map(([team, champion]) => ({ team, def: CHAMPIONS[champion] })));
+  const bot = new Bot(0, 3, character);
+  const path: { x: number; z: number; plan: string }[] = [];
+  const run = (seconds: number, each = () => {}) => {
+    for (let i = 0; i < seconds / STEP; i++) {
+      world.step(new Map([[0, bot.think(world)]]));
+      path.push({ x: me.x, z: me.z, plan: bot.plan });
+      each();
+    }
+  };
+  const [me, ...others] = world.all as Unit[];
+  return { world, bot, run, me, others, path };
+}
+const put = (u: Unit, x: number, z: number) => Object.assign(u, { x, z });
+const apart = (a: Unit, b: Unit) => Math.hypot(a.x - b.x, a.z - b.z);
+
+describe('plans', () => {
+  it('outnumbered after the death of its mate: runs, and comes back with the mate', () => {
+    const { world, bot, run, me, others } = stage(arena01, [[1, 'tank'], [1, 'archer'], [2, 'tank'], [2, 'tank']]);
+    const [mate, a, b] = others;
+    put(me, -6, 1);
+    put(mate, -7, 1);
+    put(a, 1, 1);
+    put(b, 2, 3);
+    run(0.5);
+    expect(bot.plan).toBe('fight');
+    world.damage(mate, 1e9);
+    run(0.2);
+    expect(bot.plan).toBe('hide');
+    run(5);
+    expect(Math.min(apart(me, a), apart(me, b))).toBeGreaterThan(8);
+    // It hides until the mate is there again.
+    run(9 + PLANS.keep[1]);
+    expect(mate.alive).toBe(true);
+    expect(bot.plan).not.toBe('hide');
+  });
+
+  it('outnumbered, but the enemy is almost dead: finishes it', () => {
+    const { world, run, me, others } = stage(arena01, [[1, 'tank'], [1, 'archer'], [2, 'tank'], [2, 'tank']]);
+    const [mate, a, b] = others;
+    put(me, -6, 1);
+    put(mate, -7, 1);
+    put(a, -2, 1);
+    put(b, 1, 3);
+    a.hp = a.def.hp * (PLANS.almostDead - 0.1);
+    run(0.1);
+    world.damage(mate, 1e9);
+    run(3);
+    expect(a.alive).toBe(false);
+  });
+
+  it('low on HP: a Tank leaves, heals and comes back, and then stays', () => {
+    const { bot, run, me, others, path } = stage(arena01, [[1, 'tank'], [2, 'tank']]);
+    const [enemy] = others;
+    // It never dies, so it stays the same fight.
+    const keepAlive = () => void (enemy.hp = enemy.def.hp);
+    put(me, -4, 1);
+    put(enemy, -1, 1);
+    run(0.5, keepAlive);
+    me.hp = me.def.hp * 0.2;
+    run(0.1, keepAlive);
+    expect(bot.plan).toBe('retreat');
+    run(4, keepAlive);
+    expect(apart(me, enemy)).toBeGreaterThan(8);
+    path.length = 0;
+    while (bot.plan === 'retreat' && path.length < 40 / STEP) run(STEP, keepAlive);
+    expect(me.hp / me.def.hp).toBeGreaterThanOrEqual(PLANS.healedAt);
+    while (apart(me, enemy) > 4 && path.length < 60 / STEP) run(STEP, keepAlive);
+    expect(apart(me, enemy)).toBeLessThanOrEqual(4);
+    me.hp = me.def.hp * 0.2;
+    run(1, keepAlive);
+    expect(bot.plan).toBe('fight');
+  });
+
+  it('a loyal one stays with its mate', () => {
+    const { run, me, others } = stage(arena01, [[1, 'tank'], [1, 'archer'], [2, 'tank']], 'loyal');
+    const [mate, enemy] = others;
+    put(enemy, 20, -17);
+    put(me, -14, 17);
+    put(mate, -14, 12);
+    let far = 0;
+    let t = 0;
+    // The mate walks along the bottom of the map, slower than the bot.
+    run(6, () => {
+      put(mate, -14 + 3 * (t += STEP), 12);
+      far = Math.max(far, apart(me, mate));
+    });
+    expect(far).toBeLessThan(PLANS.stayWithin + 3);
+  });
+
+  it('a melee bot takes a way behind rocks to a shooter, but only one that is not much longer', () => {
+    const wall = (row: string, rows: number) => ['XXXXXXXXXXX', 'X....2....X', ...Array(rows).fill(row), 'X....1....X', 'XXXXXXXXXXX'];
+    const widest = (rows: string[], enemy: ChampionKey) => {
+      const { run, path, others } = stage(rows, [[1, 'tank'], [2, enemy]]);
+      run(4);
+      expect(others[0].hp).toBeLessThan(others[0].def.hp);
+      return Math.max(...path.map((p) => Math.abs(p.x)));
+    };
+    // A row of bushes one tile beside the straight line.
+    const bushes = wall('X.....B...X', 7);
+    expect(FLANK.longer).toBeGreaterThan(1.25);
+    expect(widest(bushes, 'archer')).toBeGreaterThan(1);
+    expect(widest(bushes, 'tank')).toBeLessThan(0.5);
+    // The same cover at the far side of the map is too far away.
+    expect(widest(wall('X........BX', 7), 'archer')).toBeLessThan(0.5);
+  });
+});

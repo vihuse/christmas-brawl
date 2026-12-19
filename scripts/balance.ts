@@ -7,7 +7,7 @@
 // Statuses count from 0, so a shield of 70% for 3 s is
 //   npm run balance tank.skill.effect.statuses.0.amount=0.7+tank.skill.effect.statuses.0.time=3
 // Every row starts from champions.ts, which is not touched.
-import { CHARACTERS } from '../src/data/bots';
+import { OLD_CHARACTERS, PLANS } from '../src/data/bots';
 import { CHAMPIONS } from '../src/data/champions';
 import { arena01 } from '../src/data/maps/arena01';
 import { parseMap } from '../src/sim/map';
@@ -21,7 +21,9 @@ const TARGET = { wins: [40, 55], seconds: [15, 25] };
 
 const map = parseMap(arena01);
 // Only plain bots, without boxes or meteors, so that the numbers are about the champions.
-Object.assign(CHARACTERS, { normal: 1, cautious: 0, ambusher: 0 });
+// They have no plans either, so old numbers can still be compared.
+PLANS.on = false;
+Object.assign(OLD_CHARACTERS, { aggressive: 1, cautious: 0, ambusher: 0 });
 
 function play(duels: number) {
   let wins = 0;

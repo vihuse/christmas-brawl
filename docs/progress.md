@@ -2,6 +2,13 @@
 
 One entry per milestone, newest first. How things work now is in `CLAUDE.md`.
 
+## M8.1 after the first test (2026-12-19)
+- Boxes and barrels show how broken they are, buffs are icons that empty beside the HP bar. Boxes are always there, bushes always
+  hide. Barrels wait 0.25 s, the respawn circle 1 s. Meteors from 60 s, every 8 to 12 s.
+- Bots have plans: they leave a fight once when low, hide while outnumbered, help mates, and Tanks go past cover to a shooter.
+  One value goes back to the old ones, checked on 100 matches that came out identical.
+- 4,400 bot matches all ended, the longest after 5:49 (3 v 3). Against the old bots the new ones win half of the duels and 54% in teams.
+
 ## M8.1: boxes and meteors (2026-12-19)
 - Rocks and bushes can break, on every page at once. Their shadows are shapes of their own now, so nothing is painted again
   during a match.

@@ -3,6 +3,7 @@ import { CHAMPIONS, type ChampionKey } from '../data/champions';
 import type { TeamList } from '../data/modes';
 import { CHAMPION_KEYS, type ChampionPick } from '../data/picks';
 import { Bot } from './bot';
+import type { Plan } from './botPlan';
 import type { ArenaMap } from './map';
 import { seededRandom } from './random';
 import type { Intent, Team } from './unit';
@@ -53,6 +54,11 @@ export class Match {
     slots.forEach((s, id) => {
       if (!s.person) this.bots.set(id, new Bot(id, Math.floor(random() * 2 ** 31)));
     });
+  }
+
+  /** What a bot is up to, for tests and debugging. */
+  planOf(unitId: number): Plan {
+    return this.bots.get(unitId)?.plan ?? 'fight';
   }
 
   /** Lets a bot play the unit of a person who is away, or gives it back to them. */
