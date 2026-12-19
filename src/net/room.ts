@@ -523,7 +523,6 @@ export class Room {
 
   /** Shows a player the match, from its start or in the middle of it. */
   private enter(player: Player): void {
-    const { units } = this.match!.world;
     const { teams } = this;
     Object.assign(player, { playing: true, inputs: new InputQueue(), events: [] });
     this.send(player, {
@@ -532,8 +531,7 @@ export class Room {
       tick: this.tick,
       slots: this.defs.map((def, id) => ({ team: teams[id], champion: CHAMPION_KEYS.find((k) => CHAMPIONS[k] === def)! })),
       you: player.unit!.id,
-      gone: this.defs.map((_, id) => id).filter((id) => !units.some((u) => u.id === id && u.alive)),
-      deadFor: round(player.unit!.deadTime),
+      gone: this.match!.world.all.filter((u) => !u.alive).map((u) => [u.id, round(u.deadTime)]),
     });
   }
 

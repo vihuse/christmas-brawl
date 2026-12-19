@@ -4,17 +4,23 @@
 get in its way. The current milestones are in `CLAUDE.md`.
 
 ## Next milestones
-- **Online players list** (after M7.4). The name from the home screen; a small presence room on the server shows who
-  is online, busy if in a match, and lets a player invite them into their room inside the game, besides links and codes.
-  Watch the free plan: the presence room should sleep between changes, as the rooms do.
-- **M8: Showdown loop**, for free-for-all and teams. A shrinking zone and breakable power-up boxes, starting
-  with one kind: more HP and damage that stack. A bigger map for 6 to 8 players. Later more kinds
-  of box: heal, traps, debuffs. The zone replaces the rule that bushes stop hiding after 90 s.
-- **M9: new champions in one batch**, with tests and the balance sim. Which ones comes from the user's own ideas,
-  see below; the table of champions is only a first list. Ask first.
-- **M10: map editor in the menu** that writes the ASCII format, plus new maps and kinds of obstacle. The lobby
-  already has a place for the choice of map.
+**Target: about 2 minutes per match with real players.** There will be no shrinking zone.
+- **M8.1: boxes and meteors.** The plan and the open decisions are in [m8-plan.md](m8-plan.md).
+- **M8.2: rare effects that hit everyone**: all tiny, all giant, lightning.
+- **M9: new champions**, in two batches, see below.
+- **M10: boss and a bigger map.** Then the **map editor** in the menu, which writes the ASCII format (the lobby already has a
+  place for the choice of map), and the **online players list**: the name from the home screen, busy if in a match, and
+  an invitation into the room inside the game. Watch the free plan: the presence room should sleep between changes, as
+  the rooms do.
 - **Later:** match stats per player and champion, and a simple ranking.
+
+### Undecided
+Damage that grows during a match, longer respawns, a collapsing arena, a longer mode with a score, a river, a dodge.
+
+### Shared systems
+Build each once, for everything that needs it:
+- **Areas on the floor:** meteors, traps, healing, explosions.
+- **Extra units:** minions, clones, the boss. Today every unit is a place in a team, so this is new.
 
 ## Direction: its own game (decided 2026-12-18)
 - It should stop feeling like a Brawl Stars clone. New modes and champions come from the user's own ideas.
@@ -40,14 +46,9 @@ get in its way. The current milestones are in `CLAUDE.md`.
 ## Match rules
 - **Respawn in team modes.** Built in M7.4: after 10 s beside a living team mate, and the last team
   standing still wins. Maybe later another mode: first to N kills, or most kills when the time is up.
-- **Shrinking zone in elimination modes.** Needed before real multiplayer, or players hide
-  in bushes forever and matches never end. It deals damage over time and pushes everyone
-  to the centre in about 60 to 90 s.
-- **Power-up boxes.** Breakable boxes on the map that drop power-ups (more max HP, more
-  damage, maybe speed), so players leave the bushes and take risks. Fits with rocks that break.
+- **Boxes and meteors** bring players out of the bushes and end matches. See [m8-plan.md](m8-plan.md).
 - **Free-for-all is winner-takes-all.** Later, against teaming up in it: a "truce breaker".
-  Enemies who stay close for about 6 s without hurting each other get revealed, or the
-  zone puts pressure on them.
+  Enemies who stay close for about 6 s without hurting each other get revealed.
 
 ## Bots
 Personalities by role. Today they all rush straight in, which makes matches short and predictable.
@@ -60,16 +61,33 @@ some should wait in bushes.
 - Support: stays near a team mate.
 
 ## Champions
-| Champion | Skill |
+Archer and Tank exist. **Show a lineup of the looks from the game camera, and get an OK, before building any champion.**
+
+**First batch (M9):**
+| Champion | Look | What it does |
+| --- | --- | --- |
+| Necromancer | Purple Skeleton Mage | Summons up to 3 skeletons |
+| Healer | Orange hair, white and green, open spellbook | A circle that heals team mates and hurts enemies |
+| Shadow | Hooded, all black | Throws daggers from range; the special makes clones |
+| Barbarian | Bear hat, two axes | Frenzy that is stronger at low HP |
+
+**Second batch**, specials not decided:
+| Champion | Look |
 | --- | --- |
-| Archer | Heavy arrow that stuns |
-| Tank | Shield |
-| Support | Root |
-| Healer | Heal |
-| Phantom | Summons minions |
-| Mage | Sleep |
-| Knight | Frenzy aura |
-| Rogue | Traps and poison |
+| Paladin | Blonde, golden armour, blue cape, two swords |
+| Sorceress | Dark purple hair, red clothes, staff |
+| Brawler | Bald, beard, fists |
+
+**Later ideas:** poison traps, werewolf, hook, reflect, root, walls, teleport.
+
+### Looks
+![The champions from near, with today's Tank](img/champion-looks.png)
+![The same from above](img/champion-looks-from-above.png)
+
+- These are mock-ups from an older version of the KayKit packs. Compare the models, parts and colours with
+  [assets.md](assets.md) first.
+- The women use the long-haired head of the Rogue on the body of another character. That mixes two textures, and
+  `mergeCharacter` needs one per character: the head or the body has to be moved onto a shared picture first.
 
 ### Unused assets for future champions
 All in `assets_raw`, checked against [assets.md](assets.md). Names are files of KayKit Adventurers unless said otherwise.

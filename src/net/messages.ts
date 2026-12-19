@@ -11,7 +11,7 @@ import type { SimEvent } from '../sim/world';
 import type { LobbyPlan } from './lobby';
 
 /** Goes up when an old page could not play with a new server. The page then has to reload. */
-export const PROTOCOL = 5;
+export const PROTOCOL = 6;
 
 /** The server sends a snapshot after every this many sim steps: 15 per second. */
 export const SNAPSHOT_EVERY = 2;
@@ -98,10 +98,8 @@ export interface StartMessage {
   slots: { team: Team; champion: ChampionKey }[];
   /** Unit id of the one who gets this message. */
   you: number;
-  /** Ids of units that are dead now. */
-  gone: number[];
-  /** Seconds since the death of the one who gets this, 0 if alive. */
-  deadFor: number;
+  /** The units that are dead now, and for how many seconds. */
+  gone: [unit: number, seconds: number][];
 }
 
 /**

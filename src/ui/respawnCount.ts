@@ -1,6 +1,6 @@
 import './respawnCount.css';
 
-/** The big number while the player is dead: seconds until they are back. */
+/** The line at the top while the player is dead: seconds until they are back. */
 export class RespawnCount {
   private readonly el = document.createElement('div');
   private readonly number = document.createElement('b');
@@ -9,9 +9,7 @@ export class RespawnCount {
   constructor(parent: HTMLElement) {
     this.el.className = 'respawn-count';
     this.el.hidden = true;
-    const hint = document.createElement('small');
-    hint.textContent = 'if a team mate stays alive';
-    this.el.append('Back in', this.number, hint);
+    this.el.append('Respawn in ', this.number);
     parent.append(this.el);
   }
 

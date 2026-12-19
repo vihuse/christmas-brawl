@@ -196,6 +196,33 @@ describe('respawn online', () => {
     }
   });
 
+  it('does not end the match for a team that only has a mark left, for friend or enemy', () => {
+    for (const [first, last] of [[0, 1], [1, 0], [2, 3]]) {
+      const rig = playOnline({ plan: PAIRS, lag: { lag: 100, jitter: 40 } }, () => ({}));
+      rig.run(0.5);
+      const { world } = rig.real;
+      const team = world.all[first].team;
+      for (const u of world.all) if (u.team !== team) Object.defineProperty(u, 'hp', { get: () => 100, set: () => {} });
+      const kill = (id: number) => {
+        world.all[id].status.clear();
+        world.damage(world.all[id], 1e9);
+      };
+      kill(first);
+      rig.run(RESPAWN.delay - 1);
+      kill(last);
+      rig.run(2);
+      expect(rig.match.world.resultFor(team)).toBe('playing');
+      expect(rig.match.world.all[first].alive).toBe(true);
+      expect(rig.match.world.units.map((u) => u.id)).toContain(first);
+      // Everyone counts down to the same moment, also for who has no body any more.
+      rig.run(3);
+      expect(Math.abs(rig.match.world.all[last].deadTime - world.all[last].deadTime)).toBeLessThan(0.5);
+      kill(first);
+      rig.run(0.5);
+      expect(rig.match.world.resultFor(team)).toBe('lost');
+    }
+  });
+
   it('brings the others back, once each', () => {
     const { rig } = rigged([1, 2]);
     rig.run(3);
@@ -215,8 +242,8 @@ describe('messages from a client', () => {
       'nonsense',
       '{"t":"plan","plan":{"places":5,"teamSize":2,"bots":[]}}',
       '{"t":"plan","plan":{"places":4,"teamSize":1,"bots":[0,99]}}',
-      '{"t":"hello","v":5,"key":"short","name":"Ana","champion":"tank"}',
-      '{"t":"hello","v":5,"key":"0123456789abcdef","name":"<b>loud</b>","champion":"tank"}',
+      '{"t":"hello","v":6,"key":"short","name":"Ana","champion":"tank"}',
+      '{"t":"hello","v":6,"key":"0123456789abcdef","name":"<b>loud</b>","champion":"tank"}',
       '{"t":"pick","champion":"__proto__"}',
       '{"t":"botPick","team":2,"nth":-1,"champion":"tank"}',
       '{"t":"botPick","team":2,"nth":0,"champion":"elf"}',

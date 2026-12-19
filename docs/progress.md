@@ -2,6 +2,18 @@
 
 One entry per milestone, newest first. How things work now is in `CLAUDE.md`.
 
+## M7.7: the circle saves the team, team mates at the edge (2026-12-19)
+The user's test of M7.6 on the PC went well. iPhone, iPad and several devices at once are still to come.
+
+- **Respawn circle:** once it shows, that unit comes back whatever happens, and its team is not out before. If the last mate
+  falls meanwhile, the one who comes back can save the team.
+- **Countdown:** one line at the top, "Respawn in 5". The hint about team mates is gone, and other messages wait meanwhile.
+- **Team mates off the screen:** a small face at the edge, in their direction, with their HP. The dead are grey with their
+  countdown, until their circle is in sight. The faces move aside for sticks, buttons and texts (`edgeSpot.ts`).
+- Who comes back into a match gets how long everyone has been dead, so `PROTOCOL` is 6.
+
+Tried in the browser at phone size in a match of 3 v 3 against bots. Online only by tests.
+
 ## M7.6: avatars, hidden picks, random, respawn mark (2026-12-18)
 From the user's test of M7.5 on the PC. Phone, iPad and the ghost match tests of M7.5 are still to come.
 

@@ -72,13 +72,47 @@ describe('respawn', () => {
     expect(Math.hypot(a.x - mark!.at.x, a.z - mark!.at.z)).toBeLessThan(0.1);
   });
 
-  it('brings nobody back to a mark when the whole team falls', () => {
+  it('brings a marked player back even if the last mate falls, and the team plays on', () => {
+    const { world, run, kill, all } = pairs();
+    const [me, mate] = all;
+    kill(me);
+    const mark = run(RESPAWN.delay - 1).find((e) => e.type === 'respawnSoon')!;
+    kill(mate);
+    run(0.8);
+    expect([me.alive, mate.alive]).toEqual([false, false]);
+    expect([world.resultFor(1), world.resultFor(2)]).toEqual(['playing', 'playing']);
+    run(0.3);
+    expect(me.alive).toBe(true);
+    expect(Math.hypot(me.x - mark.at.x, me.z - mark.at.z)).toBeLessThan(0.1);
+    // The mate then comes back beside the one who was saved.
+    expect(run(RESPAWN.delay).filter((e) => e.type === 'respawn')).toEqual([{ type: 'respawn', unit: mate.id }]);
+    expect(world.resultFor(1)).toBe('playing');
+  });
+
+  it('puts the team out if the one who came back falls before the mate is marked', () => {
     const { world, run, kill, all } = pairs();
     kill(all[0]);
     run(RESPAWN.delay - 1);
     kill(all[1]);
-    expect(run(15).some((e) => e.type === 'respawn')).toBe(false);
-    expect(world.resultFor(1)).toBe('lost');
+    run(2);
+    all[0].status.clear();
+    kill(all[0]);
+    run(0.1);
+    expect([world.resultFor(1), world.resultFor(2)]).toEqual(['lost', 'won']);
+    expect(run(2 * RESPAWN.delay).some((e) => e.type === 'respawn')).toBe(false);
+  });
+
+  it('decides nothing while both teams only have a mark', () => {
+    const { world, run, kill, all } = pairs();
+    kill(all[0]);
+    kill(all[2]);
+    run(RESPAWN.delay - 1);
+    kill(all[1]);
+    kill(all[3]);
+    run(0.5);
+    expect(world.over).toBe(false);
+    run(1);
+    expect([all[0].alive, all[2].alive]).toEqual([true, true]);
   });
 
   it('puts a team out when all of it is dead at the same time, and nobody comes back', () => {

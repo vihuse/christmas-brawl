@@ -19,9 +19,12 @@
   test with a friend, PC against PC, was smooth. **M7.3 done**: one lobby for 2 to 8 players instead of
   fixed modes, rejoining, reconnecting, last matches. **M7.4 done**: home screen, ready check, team
   respawn, spawn shield. **M7.5**: live champions on the home screen, whole teams, no
-  ghost rooms; good on the PC, its tests on phone and iPad and of ghost matches are still to come. **M7.6 built**: avatars,
-  hidden picks, random, respawn mark. **Now: the user tests both**, from https://main--capable-cocada.netlify.app/.
-- **Next: the online players list, then M8 to M10** in [docs/roadmap.md](docs/roadmap.md), after the user's OK.
+  ghost rooms; good on the PC, its tests on phone and iPad and of ghost matches are still to come. **M7.6**: avatars,
+  hidden picks, random, respawn mark; good on the PC. **M7.7 built**: the respawn circle saves the team, faces of team
+  mates at the edge. **Now: the user tests all of it on iPhone, iPad and several devices**, from https://main--capable-cocada.netlify.app/.
+- **Next: M8.1, boxes and meteors**, after the user's OK on [docs/m8-plan.md](docs/m8-plan.md) and its decisions. Then M8.2 to
+  M10 in [docs/roadmap.md](docs/roadmap.md). Target: about 2 minutes per match with real players, tuned by the user from real
+  matches. Bot matches only find crashes and endless matches.
 - **Direction:** not a Brawl Stars clone. New modes and champions come from the user's own ideas: ask before adding any.
   Later, lobby switches (giant heads, ice floor). Unused assets for champions are listed in the roadmap.
 - The public site is behind `main`: `release` still has the Archer at 140 HP.
@@ -115,7 +118,7 @@ either: [docs/roadmap.md](docs/roadmap.md).
 - `canSee` in `src/sim/targeting.ts` is the only visibility rule: a bush hides a unit from
   other teams unless one of them is within 2.5 units or it attacked or took damage in the last second (`Unit.reveal`).
   Drawing, auto-aim and bots all use it. A team shares what it sees. After 90 s
-  (`BUSHES_HIDE_FOR` in `rules.ts`) bushes hide nobody, until a shrinking zone replaces this.
+  (`BUSHES_HIDE_FOR` in `rules.ts`) bushes hide nobody. There will be no shrinking zone.
 - The floor is light sand. Player bolts and aim shapes are blue, enemy bolts red;
   pale colours disappear on the sand.
 
@@ -154,6 +157,8 @@ either: [docs/roadmap.md](docs/roadmap.md).
 - On touch the player stays at or above the centre of the screen and away from the side edges
   (`CAMERA.touch`), because thumbs cover the lower corners.
 - After a death the camera stays 0.8 s at the body, then moves to a living mate in 0.3 s (`changeTime`), and back as fast.
+- Team mates off the screen show as faces at its edge (`src/ui/mateFaces.ts`), the dead with their countdown. New things on the
+  screen during a match belong in its `BLOCKS`, so that faces keep clear of them.
 - All camera, shake and quality values are in `src/render/config.ts`.
 - While aiming, the camera shifts so the whole range plus one tile is on screen (0.25 s in and
   out). The maths is in `src/render/framing.ts`. Every range in `champions.ts` must fit on a
@@ -204,9 +209,10 @@ either: [docs/roadmap.md](docs/roadmap.md).
 - Teams are numbers. `teamColors.ts` gives colours as the viewer sees them: own team blue,
   each other team its own warm colour. Enemy shots are red.
 - The last team standing wins. In teams the dead come back after `RESPAWN.delay` (10 s) beside a living mate
-  (`World.bringBack`), so a team is out when all are dead at once. `world.units` loses a unit when its body is
+  (`World.bringBack`), so a team is out when all are dead at once and none has a circle yet. `world.all` has everyone. `world.units` loses a unit when its body is
   gone and gets the same object back. Views stay hidden meanwhile. Values in `rules.ts`.
 - `RESPAWN.telegraph` (2 s) before it the place is chosen and fixed, and a `respawnSoon` event tells everyone, enemies too.
+  From then on the unit comes back whatever happens, and its team is not out.
   `src/render/spawnMarks.ts` draws the circle.
 - `spawnShield` is a status of 3 s at the start and after a respawn: no damage, no harmful status. `Unit.step` ends it when an
   attack or the special starts. `Match` gives it, not `World`, so most tests are without it.
@@ -321,9 +327,8 @@ Stats and skills are data (hp, speed, radius, model, tint, scale, basic, skill)
    Basic: short melee arc, 3 ammo like the Archer. Special "Shield" (Bulwark in some code): immune to damage for 1.5 s,
    not to statuses, charged by 3 basic hits. Anims: 1H melee / block loop.
 
-First ideas (ask the user before building any, keep the systems ready): Support (root), Healer
-(heal), Phantom (summons skeleton minions), Mage (sleep), Knight (frenzy aura),
-Rogue (map traps + poison). Animation slots already reserved: spellcast_shoot,
+Next ones, after the roadmap: Necromancer, Healer, Shadow, Barbarian. Show the user a lineup from the game
+camera before building any. Animation slots already reserved: spellcast_shoot,
 spellcast_charge, 2h_spin, dualwield_stab, throw.
 
 ## Status effect system (src/sim/status.ts)
@@ -367,8 +372,10 @@ ui/ (HTML/CSS overlay) · assets/ · data/ · debug/
 - M7.3 lobby for 2 to 8, rejoining, reconnecting, last matches — DONE
 - M7.4 home screen, ready check, team respawn, spawn shield — DONE
 - M7.5 live champions, whole teams, stale matches and rooms — BUILT, tested on the PC only
-- M7.6 avatars, hidden picks, random, respawn mark — BUILT, waiting for the user's test
-- M8 Showdown loop, M9 new champions, M10 map editor: see docs/roadmap.md
+- M7.6 avatars, hidden picks, random, respawn mark — BUILT, tested on the PC only
+- M7.7 respawn circle saves the team, team mates at the edge — BUILT, waiting for the user's test
+- M8.1 boxes and meteors — PLANNED, waiting for the user's decisions
+- M8.2 rare effects, M9 new champions, M10 boss and bigger map: see docs/roadmap.md
 ## Working rules
 - Keep it simple and readable. No new libraries without asking.
 - After each milestone: build, tests, no console errors, then commit and push `main`

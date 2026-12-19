@@ -9,7 +9,7 @@ import { Controls } from './input/controls';
 import { onGameKey } from './input/gameKeys';
 import type { ScreenPoint } from './render/camera';
 import { rangeProblems } from './render/framing';
-import { MatchView, type ShownUnit } from './render/matchView';
+import { MatchView, type ShownMate, type ShownUnit } from './render/matchView';
 import { OnlineClient } from './net/client';
 import type { Connection } from './net/connection';
 import { ActivityWatch, IDLE_LIMIT } from './net/idle';
@@ -25,6 +25,7 @@ import { deviceKey } from './ui/deviceKey';
 import { lastMatches, matchesText, saveMatch } from './ui/lastMatches';
 import { DamageNumbers } from './ui/damageNumbers';
 import { Hud } from './ui/hud';
+import { MateFaces } from './ui/mateFaces';
 import { MatchReport, type FrameWindow } from './ui/matchReport';
 import { copyText } from './ui/perf';
 import { RespawnCount } from './ui/respawnCount';
@@ -53,6 +54,7 @@ const NOBODY_PLAYED = 'The match ended, because nobody played for a minute.';
 /** Time to see the last unit fall before the result covers it. */
 const RESULT_DELAY = 1.3;
 const NO_UNITS: readonly ShownUnit[] = [];
+const NO_MATES: readonly ShownMate[] = [];
 const PLACES = ['1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th'];
 
 /**
@@ -140,6 +142,7 @@ export class Game {
   private readonly numbers: DamageNumbers;
   private readonly skillIcon: SkillIcon;
   private readonly respawnCount: RespawnCount;
+  private readonly mateFaces: MateFaces;
   private readonly screens: Screens;
   private phase: Phase = 'menu';
   /** The last setup of this player without friends: where a new room starts from, and the game if the server is away. */
@@ -220,6 +223,7 @@ export class Game {
     this.numbers = new DamageNumbers(overlay);
     this.skillIcon = new SkillIcon(overlay);
     this.respawnCount = new RespawnCount(overlay);
+    this.mateFaces = new MateFaces(overlay);
     this.screens = new Screens(overlay);
     onGameKey((e) => {
       if (e.repeat || this.phase === 'menu') return;
@@ -675,8 +679,9 @@ export class Game {
     this.skillIcon.update(this.phase === 'playing' && play.me.alive ? play.me : null);
     this.countDown();
     const { me, world } = play;
-    const dead = this.phase === 'playing' && !me.alive && world.resultFor(me.team) === 'playing';
-    this.respawnCount.update(dead ? RESPAWN.delay - me.deadTime : null);
+    const fighting = this.phase === 'playing' && world.resultFor(me.team) === 'playing';
+    this.respawnCount.update(fighting && !me.alive ? RESPAWN.delay - me.deadTime : null);
+    this.mateFaces.update(fighting ? this.view.mates : NO_MATES, this.camera, frameTime);
     this.updateStatus();
   }
 
@@ -771,9 +776,11 @@ export class Game {
     else if (this.phase === 'playing') {
       const { world, me } = this.play;
       const friends = this.room && !this.play.online ? (this.online?.room?.players ?? []).filter((p) => p.id !== this.online!.room!.you) : [];
-      if (friends.length) html = `${friends.map((p) => p.name).join(', ')} joined your room.`;
+      // The respawn countdown is there then.
+      if (!me.alive) html = '';
+      else if (friends.length) html = `${friends.map((p) => p.name).join(', ')} joined your room.`;
       else if (!world.bushesHide) html = 'Bushes no longer hide anyone!';
-      else if (!this.controls.isTouch && me.alive) html = KEYS;
+      else if (!this.controls.isTouch) html = KEYS;
     }
     if (html === this.status) return;
     this.status = html;

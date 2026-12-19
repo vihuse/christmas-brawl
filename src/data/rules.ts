@@ -1,4 +1,4 @@
-/** Seconds until bushes stop hiding anyone, so that nobody can drag a match out. A shrinking zone will replace it. */
+/** Seconds until bushes stop hiding anyone, so that nobody can drag a match out. See docs/m8-plan.md for what may replace it. */
 export const BUSHES_HIDE_FOR = 90;
 
 /** Healing outside combat. Kept low, so that a healer stays worth having. */
@@ -14,12 +14,15 @@ export const REGEN = {
 
 /**
  * Who dies comes back beside a living team mate. So a team is only out when all of its members are
- * dead at the same time, and in a free-for-all, with teams of one, nobody comes back.
+ * dead at the same time and none of them has a mark on the ground yet, and in a free-for-all, with teams of one, nobody comes back.
  */
 export const RESPAWN = {
   /** Seconds from the death. Longer than a body stays (`CORPSE_TIME`). */
   delay: 10,
-  /** The place is chosen and marked on the ground for everyone this many seconds before. It does not move any more. */
+  /**
+   * The place is chosen and marked on the ground for everyone this many seconds before. It does not move any more,
+   * and from then on the unit comes back even if its last team mate dies.
+   */
   telegraph: 2,
   /** From the team mate, in world units. */
   distance: 2.2,

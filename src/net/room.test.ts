@@ -661,8 +661,8 @@ describe('Room: who is dead in a team', () => {
     a.say({ t: 'leave' });
     expect(a.room.canReturn).toBe(true);
     a.say({ t: 'return' });
-    expect(a.start!.gone).toEqual([0]);
-    expect(a.start!.deadFor).toBeGreaterThan(3.5);
+    expect(a.start!.gone).toEqual([[0, expect.any(Number)]]);
+    expect(a.start!.gone[0][1]).toBeGreaterThan(3.5);
     rig.play(7, a, b);
     expect(a.snapshot!.me).not.toBeNull();
   });

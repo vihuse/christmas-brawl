@@ -80,6 +80,8 @@ export class OnlineMatch implements Play {
   readonly id: number;
   /** All units by id. `world.units` loses the dead ones. */
   private readonly units: readonly Unit[];
+  /** Those of others. */
+  private readonly others: readonly Unit[];
   private readonly shots: OnlineShots;
   /** The step my unit is in: early enough for its inputs to reach the server in time. */
   private readonly commands = new Timeline(0.8, EARLY);
@@ -133,8 +135,9 @@ export class OnlineMatch implements Play {
     private readonly hooks: PlayHooks,
   ) {
     const base = new World(map, start.slots.map(({ team, champion }) => ({ team, def: CHAMPIONS[champion] })));
-    this.units = base.units;
-    this.me = base.units[start.you];
+    this.units = base.all;
+    this.me = base.all[start.you];
+    this.others = base.all.filter((u) => u !== this.me);
     this.slots = start.slots.map((s) => s.team);
     this.id = start.match;
     this.placed = start.tick === 0;
@@ -143,6 +146,7 @@ export class OnlineMatch implements Play {
       map,
       solids: base.solids,
       units: base.units,
+      all: base.all,
       places: base.places,
       resultFor: (team) => base.resultFor(team),
       locate: (unit) => this.locate(unit),
@@ -152,9 +156,8 @@ export class OnlineMatch implements Play {
       },
     };
     // Someone who comes back into the match: without those who are out already.
-    for (const id of start.gone) this.units[id].hp = 0;
-    this.me.deadTime = start.deadFor;
-    this.world.units = base.units.filter((u) => !start.gone.includes(u.id));
+    for (const [id, deadTime] of start.gone) Object.assign(this.units[id], { hp: 0, deadTime });
+    this.world.units = base.units.filter((u) => u.alive);
     // By now the server is a few steps in. Inputs for those would come too late.
     this.commands.begin(now, start.tick + ping / STEP + 2);
     this.playback.begin(now, start.tick - VIEW_DELAY);
@@ -335,8 +338,7 @@ export class OnlineMatch implements Play {
     world.bushesHide = view * STEP < BUSHES_HIDE_FOR;
     if (!latest) return;
     for (const [team, place] of latest.snapshot.places) world.places.set(team, place);
-    for (const unit of world.units) {
-      if (unit === this.me) continue;
+    for (const unit of this.others) {
       if (!unit.alive) {
         unit.deadTime += STEP;
         continue;

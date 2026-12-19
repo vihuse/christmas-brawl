@@ -25,6 +25,15 @@ export interface ShownUnit {
   own: boolean;
 }
 
+/** A team mate of the player, alive or waiting for the respawn. */
+export interface ShownMate {
+  unit: Unit;
+  /** Where it is, where it fell, or where its circle is. */
+  at: Vec2;
+  /** Its circle is there. */
+  marked: boolean;
+}
+
 /** Damage that the player can see. */
 export interface ShownHit {
   /** Where the unit was, on the ground. */
@@ -51,6 +60,8 @@ export class MatchView {
   private readonly bars: ShownUnit[] = [];
   /** The units on screen that get an HP bar. The same array every frame. */
   readonly shown: ShownUnit[] = [];
+  /** The player's team mates. The same array and entries every frame. */
+  readonly mates: ShownMate[] = [];
   /** Damage numbers to show for this frame's events. The same array every frame. */
   readonly hits: ShownHit[] = [];
   /** Seconds that the picture should stand still from now on, for a heavy hit. */
@@ -99,6 +110,8 @@ export class MatchView {
     this.marks.clear();
     this.hold.clear();
     for (const unit of world.units) this.add(unit);
+    this.mates.length = 0;
+    for (const unit of world.all) if (unit.team === me.team && unit !== me) this.mates.push({ unit, at: unit, marked: false });
     // Who comes back into a match may still wait for their respawn.
     this.mine = this.units.find((v) => v.unit === me) ?? this.add(me);
     this.followed = this.mine;
@@ -145,6 +158,13 @@ export class MatchView {
       if (unit.alive) this.shown.push(this.bars[i]);
     }
     this.projectiles.update(alpha);
+    for (const mate of this.mates) {
+      const { unit } = mate;
+      const view = this.units.find((v) => v.unit === unit);
+      const mark = unit.alive ? null : this.marks.at(unit.id);
+      mate.marked = mark !== null;
+      mate.at = mark ?? view?.pose ?? unit;
+    }
 
     // A body stays in view for a moment before the camera moves on to a team mate.
     this.atBody = this.followed.unit.alive ? 0 : this.atBody + dt;

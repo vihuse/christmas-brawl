@@ -54,7 +54,7 @@ export type SimEvent =
   | { type: 'status'; unit: number; kind: StatusKind };
 
 /** What is needed to draw a match and to aim in it. Offline the World itself, online a copy of the server's. */
-export type WorldView = Pick<World, 'map' | 'solids' | 'units' | 'projectiles' | 'places' | 'resultFor' | 'bushesHide'> & {
+export type WorldView = Pick<World, 'map' | 'solids' | 'units' | 'all' | 'projectiles' | 'places' | 'resultFor' | 'bushesHide'> & {
   locate?: Locate;
 };
 
@@ -65,9 +65,11 @@ export class World implements SkillApi {
   readonly paths: PathFinder;
   /** Without the dead, once their body is gone. */
   units: Unit[];
+  /** Everyone by id, the dead too. */
+  readonly all: readonly Unit[];
   /** The dead without a body. They may come back. */
   private readonly fallen: Unit[] = [];
-  /** Where those who are about to come back will stand, by unit id. */
+  /** Where those who are about to come back will stand, by unit id. Nothing stops them any more, so their team is not out. */
   private readonly spots = new Map<number, Vec2 & { facing: number }>();
   /** Final place of each team that is out or has won. Several firsts are a draw. */
   readonly places = new Map<Team, number>();
@@ -90,6 +92,7 @@ export class World implements SkillApi {
       const facing = away > 0 ? { x: -spawn.x / away, z: -spawn.z / away } : { x: 0, z: 1 };
       return new Unit(id, def, team, spawn, facing);
     });
+    this.all = [...this.units];
   }
 
   /** Bushes hide units only for the first part of a match. */
@@ -176,7 +179,7 @@ export class World implements SkillApi {
   }
 
   private rankTeams(): void {
-    const alive = new Set(this.units.filter((u) => u.alive).map((u) => u.team));
+    const alive = new Set(this.all.filter((u) => u.alive || this.spots.has(u.id)).map((u) => u.team));
     for (const { team } of this.units) {
       // Teams that fall in the same step share a place.
       if (!alive.has(team) && !this.places.has(team)) this.places.set(team, alive.size + 1);
@@ -184,24 +187,19 @@ export class World implements SkillApi {
     if (alive.size === 1) for (const team of alive) this.places.set(team, 1);
   }
 
-  /** The dead whose time has come return, if their team still lives. Their place is fixed and known a moment before. */
+  /**
+   * The dead whose time has come return. They need a living mate only for their place, which is fixed
+   * and known a moment before. From then on they come back whatever happens.
+   */
   private bringBack(dt: number): void {
     for (let i = this.fallen.length - 1; i >= 0; i--) {
       const unit = this.fallen[i];
       unit.deadTime += dt;
       if (unit.deadTime < RESPAWN.delay - RESPAWN.telegraph) continue;
-      let mate: Unit | null = null;
-      let best = Infinity;
-      for (const u of this.units) {
-        // The one nearest to where it fell.
-        const distance = Math.hypot(u.x - unit.x, u.z - unit.z);
-        if (u.team !== unit.team || !u.alive || distance >= best) continue;
-        best = distance;
-        mate = u;
-      }
-      if (!mate) continue;
       let spot = this.spots.get(unit.id);
       if (!spot) {
+        const mate = this.nearestMate(unit);
+        if (!mate) continue;
         const { x, z } = this.spotBeside(mate, unit.def.radius);
         this.spots.set(unit.id, (spot = { x, z, facing: mate.facing }));
         this.events.push({ type: 'respawnSoon', unit: unit.id, team: unit.team, at: { x, z } });
@@ -218,6 +216,19 @@ export class World implements SkillApi {
       this.units.push(unit);
       this.events.push({ type: 'respawn', unit: unit.id });
     }
+  }
+
+  /** The living team mate nearest to where a unit fell. */
+  private nearestMate(unit: Unit): Unit | null {
+    let mate: Unit | null = null;
+    let best = Infinity;
+    for (const u of this.units) {
+      const distance = Math.hypot(u.x - unit.x, u.z - unit.z);
+      if (u.team !== unit.team || !u.alive || distance >= best) continue;
+      best = distance;
+      mate = u;
+    }
+    return mate;
   }
 
   /** A free place next to a unit, behind it if possible. Never on the other side of a wall. */

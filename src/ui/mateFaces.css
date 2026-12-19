@@ -1,0 +1,45 @@
+/* Covers the part of the screen that no notch takes. The font size is the size of a face. */
+.mate-faces {
+  position: absolute;
+  inset: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  font-size: clamp(40px, 12vh, 60px);
+}
+/* From the corner of the screen, as the spots are: the parent may start beside a notch. */
+.mate {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 1em;
+  height: 1em;
+}
+.mate[hidden] { display: none; }
+.mate i {
+  position: absolute;
+  inset: 0 0.06em 0.12em;
+  border: 2px solid #2f7dff;
+  border-radius: 50%;
+  background: #6f64a8 center / cover;
+}
+.mate b {
+  position: absolute;
+  inset: 0 0 0.12em;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  font-size: 0.62em;
+  text-shadow: 0 0 4px #000, 0 1px 0 #000;
+}
+.mate .hp {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 5px;
+  background: #1b1f1ecc;
+  border: 2px solid #1b1f1e;
+  border-radius: 4px;
+  overflow: hidden;
+}
+.mate .hp > div { height: 100%; transform-origin: left; background: #2f7dff; }
+.mate.dead i { border-color: #8a8a8a; filter: grayscale(1) brightness(0.55); }
+.mate.dead .hp { display: none; }
