@@ -5,14 +5,28 @@ get in its way. The current milestones are in `CLAUDE.md`.
 
 ## Next milestones
 **Target: about 2 minutes per match with real players.** A shrinking zone may take the place of the meteors, if they do not work out.
-- **M8.1: boxes and meteors.** Built, the user tests it. See [m8-plan.md](m8-plan.md).
+- **M8.1: boxes and meteors, bots with plans.** Built, the user tests it. See [m8-plan.md](m8-plan.md).
 - **M8.2: rare effects that hit everyone**: all tiny, all giant, lightning.
 - **M9: new champions**, in two batches, see below.
-- **M10: boss and a bigger map.** Then the **map editor** in the menu, which writes the ASCII format (the lobby already has a
+- **After the first champions: a lane mode**, see below.
+- **M10: boss and a bigger map**, the big one of the two sizes below. Then the **map editor** in the menu, which writes the ASCII format (the lobby already has a
   place for the choice of map), and the **online players list**: the name from the home screen, busy if in a match, and
   an invitation into the room inside the game. Watch the free plan: the presence room should sleep between changes, as
   the rooms do.
 - **Later:** match stats per player and champion, and a simple ranking.
+
+### Two map sizes
+Fixed sizes, not one per number of players:
+- **small**, today's: 1 v 1, 2 v 2 and a free-for-all of 4;
+- **big**: 3 v 3, four teams of 2 and free-for-alls of 6 to 8.
+
+Not said yet: free-for-alls of 3 and 5, and three teams of 2.
+
+### Lane mode
+One lane, like ARAM: two teams, a tower each, and respawns. Who destroys the tower wins. Maybe minions later.
+
+### No match over 10 minutes
+In every mode. How it ends then is not decided; maybe a zone that only comes late.
 
 ### Undecided
 Damage that grows during a match, longer respawns, a collapsing arena, a longer mode with a score, a river, a dodge.
