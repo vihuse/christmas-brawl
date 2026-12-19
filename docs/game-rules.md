@@ -1,0 +1,141 @@
+# Rules of the game
+
+Read this before you change the map, boxes, controls, combat, respawns, statuses, skills or champions.
+The rules that always count are in `CLAUDE.md`. Change this file when you change how something here works.
+
+## The match
+- Arena with Forest pack cover (blocks movement and projectiles) and 4–6 bush
+  patches. Bushes: a unit inside is hidden from enemies (semi-transparent to the
+  player) unless an enemy is within 2.5 units.
+- Camera: top-down ~55° tilt, framed for landscape phones (16:9 to 20:9), smooth
+  follow, slight look-ahead toward the aim.
+- Controls, touch first: floating move stick (left), attack and skill sticks (right)
+  with tap to auto-aim and drag to aim. For development: WASD/arrows, mouse aim,
+  left click = attack, right click or E = skill, R = restart.
+- Match: 2 to 8 players, free-for-all or teams of 2 or 3. The host adds and removes bots and teams.
+- Flow: home (name, champion), Play or "Join with code", the lobby, Ready, match, result, then Ready again or back.
+
+## World and events
+- `src/sim` is the game: `World.step(intents)` advances it by `STEP` (1/30 s, always) and returns events.
+  It never imports three.js, the DOM, rendering or input; `world.test.ts` checks this.
+- `src/sim/arena.ts` holds what stands on the map now: rocks and bushes left, boxes, drops, circles on the floor. It changes
+  only through an `ArenaEvent` (`World.change`), and everyone gets every one of them. `OnlineMatch` applies them at once and plays
+  their effects later. `saved()` gives the events for someone who comes back into a match. Never change the parsed map:
+  all matches share it. `solids` is always the same array.
+- A circle on the floor is an `Area`, set by `World.mark`: what it looks like, size, time, damage, whether it breaks cover.
+  Use it for everything that announces itself on the floor.
+- `src/sim/match.ts` sets up one match: people in their teams, bots in the rest. Same seed and
+  Intents, same match. No `Math.random` in the sim; use `random.ts`.
+- `FixedClock` turns frames into steps. `render/pose.ts` draws the way between the last two
+  steps, so views use `UnitView.pose`, not `unit.x`.
+
+## Map and arena
+- Maps are ASCII grids in `src/data/maps/`, one character per tile:
+  `X` wall, `#` rock, `B` bush, `o` place for a box, `.` floor, `1` to `9` spawn of that team, one tile per member.
+  `src/sim/map.ts` parses them and reports the row of any mistake. The border must be all `X`.
+- A tile is 2 x 2 units. `arena01` is 23 x 20 tiles, 6 bush patches, mirror symmetry on both axes, with
+  3 spawns for each of teams 1 to 4 in the corners and one for teams 5 to 8 at the sides.
+- WALL: regular dark purple blocks, indestructible. ROCK: grey boulders. Only meteors and barrels break
+  rocks and bushes (`World.breakCover`). Both block movement, projectiles and swings.
+- Boxes and barrels have no HP: they break after a number of hits (`hits` of each kind in `BOXES`, both 3), the same for every champion, special and
+  buff. Meteors and explosions break them at once. They look whole, cracked, and about to break before the last hit (`crateState`).
+- BOX: players read "box", the code says `Crate` (`src/sim/crates.ts`), because a `Box` is a shape in `collision.ts`. All values of
+  boxes, drops, explosions, meteors and the bush rule are in `src/data/arena.ts`.
+- `World.solids` merges walls and rocks into few boxes; crates stay apart in it.
+- Meteors always do 60 damage; only the time between them gets shorter. They are a switch in the plan (`EXTRAS` in `modes.ts`), for the host, on by default. Boxes are always there.
+- `canSee` in `src/sim/targeting.ts` is the only visibility rule: a bush hides a unit from
+  other teams unless one of them is within 2.5 units or it attacked or took damage in the last second (`Unit.reveal`).
+  Drawing, auto-aim and bots all use it. A team shares what it sees.
+  Bushes hide for the whole match. Hiding and healing in a bush is a valid strategy.
+
+## Controls
+- Touch: floating move stick on the left half; attack stick near the corner takes any touch on
+  the right half except on the skill stick, a smaller button up and to its left with a clear gap. Tap = auto-aim at the nearest visible enemy, drag and
+  release = fire, back to the centre = cancel. Rules are in `src/input/stick.ts`.
+- Mouse: left click attacks; hold E or the right button to see the skill's aim, release to use it.
+- An uncharged special does nothing: no aim, no capture. Its touch area then belongs to the attack
+  stick (`pickStick`), and E or the right button is ignored (`src/input/skillPress.ts`).
+- A tap that reaches no enemy goes for the nearest box in reach (`boxInReach`), never an explosive one that would hurt the player.
+- Mouse only: a melee click swings at a visible enemy within range + 1 and 45 degrees of it
+  (`meleeAssist` in `targeting.ts`). Not on touch, not for ranged attacks.
+- Each skill has an `aim` shape (line, cone, circle, self) in its data, drawn by
+  `src/render/aimIndicator.ts`. Basic attacks derive theirs.
+- An attack keeps the direction it started with, and one asked for up to 0.25 s too early still happens.
+- The mouse aims on a plane at weapon height, so shots go to what is under the cursor.
+- R restarts, Esc goes to the menu.
+- `src/ui/skillIcon.ts` shows the super charge on computers and phones. On touch it lies
+  exactly under the skill stick: both use the `--special` sizes set in `touch.css`.
+- URL options: `?mode=duel|teams2v2|teams3v3|duos|ffa|ffa6|ffa8` and `?champion=tank` skip the menu, `?touch` (sticks on a computer), `?assets`, `?room=ABCD` (join a room), `?server=ws://localhost:8787` (rooms on `npm run dev:server`), `?net=local` and `?lag=`, `&jitter=`, `&stall=` (online in the page).
+
+## Combat
+- Stats are data in `src/data/champions.ts`; its top comment explains each one. The user
+  tunes balance by hand: do not change those values unasked.
+- `npm run balance` plays 200 Archer against Tank bot duels; `npm run balance tank.hp=290`
+  also tries that one change, `a=1+b=2` tries two at once. Plain bots, no boxes or meteors. Target: Archer wins 40 to 55%, typical duel 15 to 25 s.
+- Balance on 2026-12-16: Archer 160 HP, 22 per bolt, 1.1 s reload; Tank 290 HP, 30 per swing,
+  0.8 s reload, range 3.0, special immune for 1.5 s without any speed. 1000 duels: Archer wins 25%,
+  typical duel 15 s. The user keeps this and will tune with real players. `champions.ts` has the truth if this line is old.
+- Healing: after 4 s without attacking and without taking damage, 8% of max HP per second
+  (`src/data/rules.ts`). Using a basic attack or the special resets it, hit or miss; dealing
+  damage does not.
+- What kind of match it is is data in `src/data/modes.ts`: places and team size. `matchName` names it.
+- Teams are numbers. `teamColors.ts` gives colours as the viewer sees them: own team blue,
+  each other team its own warm colour. Enemy shots are red.
+- The last team standing wins. In teams the dead come back after `RESPAWN.delay` (10 s) beside a living mate
+  (`World.bringBack`), so a team is out when all are dead at once and none has a circle yet. `world.all` has everyone. `world.units` loses a unit when its body is
+  gone and gets the same object back. Views stay hidden meanwhile. Values in `rules.ts`.
+- `RESPAWN.telegraph` (1 s) before it the place is chosen and fixed, and a `respawnSoon` event tells everyone, enemies too.
+  From then on the unit comes back whatever happens, and its team is not out.
+  `src/render/spawnMarks.ts` draws the circle.
+- `spawnShield` is a status of 3 s at the start and after a respawn: no damage, no harmful status. `Unit.step` ends it when an
+  attack or the special starts. `Match` gives it, not `World`, so most tests are without it.
+  `World.places` has the order.
+- Every damage gives a `hit` event with the amount after shields, 0 if all was blocked, also if the unit had less left; a
+  `death` follows the last one.
+- A heavy hit stops the picture for `HIT_STOP` in `game.ts`. The sim only gets no time, so
+  taps are kept and its rules do not know about it.
+- Projectiles sweep their whole path each step, so they cannot skip through walls.
+
+## Statuses and skills
+Generic, unit-tested: stun, root (can't move, can attack), sleep (broken by
+damage), poison (DoT), shield (damage reduction), frenzy (attack + move speed), haste (move speed),
+slow, heal. Each status has a visual hook.
+
+- `src/sim/status.ts` holds the statuses of one unit. Values are data (`StatusEffect`); the
+  same kind twice keeps the longer time and the higher amount. Poison and heal tick every 0.5 s.
+- `strength` is more damage on attacks and the special, not on explosions.
+- `haste` speeds up running only, `frenzy` running and attacks.
+- Give `applyStatus` a source for anything that deals damage over time. The source
+  is `by` in the `death` event.
+- Super charge, no cooldowns: `Unit.superCharge` goes from 0 to 1 per hit.
+  `skill.chargeHits` is a full charge. Every enemy a basic attack hits counts as one, shield
+  or not; damage over time ticks do not count. Every enemy the skill itself hits counts as
+  `skill.specialHitCharge` (Archer 0.5, Tank 0). Using the skill empties it, death resets it,
+  and damage taken does not charge it.
+- A skill is data: charge, windup, aim shape and an effect. `src/sim/skills.ts` has one function per
+  effect kind (`shot`, `self`). Add a kind there for new sorts of skill.
+- Being stunned cancels a skill that has not gone off yet and gives the charge back.
+- `Shot.heavy` turns on the glow, the trail and the screen shake.
+
+## Champions
+Stats and skills are data (hp, speed, radius, model, tint, scale, basic, skill)
++ one skill function each. Implemented now:
+1. ARCHER: hooded Rogue, 2H crossbow.
+   Basic: fast bolt, medium range, 3 ammo recharging one by one (pips UI).
+   Special "Stun Arrow" (Heavy Arrow in some code): big slow glowing bolt, pierces, high damage,
+   STUN 1.2 s, charged by 4 basic hits. Anims: 2H ranged shoot / aim → shoot.
+2. TANK: Knight, scale 1.25, shield (left hand) + 1H sword, high HP, faster than the Archer.
+   Basic: short melee arc, 3 ammo like the Archer. Special "Shield" (Bulwark in some code): immune to damage for 1.5 s,
+   not to statuses, charged by 3 basic hits. Anims: 1H melee / block loop.
+
+Next ones, after the roadmap: Necromancer, Healer, Shadow, Barbarian. Show the user a lineup from the game
+camera before building any. Animation slots already reserved: spellcast_shoot,
+spellcast_charge, 2h_spin, dualwield_stab, throw.
+
+## Names and text
+- Players see "Special", never skill or super. Code names can stay.
+- Players see the Tank as "Gregor" and the Archer as "HikkenDJ" (`name` in `champions.ts`). Code, docs and logs say `tank` and `archer`.
+- Names over the units: `Match.names` (`src/sim/names.ts`), by unit id, for the whole match. Those of bots come from `src/data/botNames.ts`, which
+  the user edits. Online the server picks them and sends them in `start`. `Hud` draws them behind all HP bars, only for units in `shown`, so never for someone hidden.
+- A champion shows a name, numbers and one "Special" line, all written from the data by
+  `src/ui/championCard.ts`. No descriptions or flavour text. A new status kind needs its words there.

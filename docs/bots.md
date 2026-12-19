@@ -1,0 +1,33 @@
+# Bots
+
+Read this before you change anything in `src/sim/bot*.ts`, `steering.ts`, `path.ts` or `src/data/bots.ts`.
+The rules that always count are in `CLAUDE.md`. Change this file when you change how something here works.
+
+## In short
+They play the champions, skills included, through the same Intents as a person.
+Search the bushes → chase a visible enemy → attack in range → keep more distance
+under 30% HP (archer). They respect bushes, cover and statuses.
+
+## How they work
+- `src/sim/bot.ts` returns an Intent per step from what its team can see. No other access.
+- They play champions, not skeletons. Shot skills: when a target is in range and in the
+  clear. Self skills: after taking damage, and melee bots also to close in within 8 units. Skill level is data in `src/data/bots.ts`.
+- Aggressive is the base: the user prefers it to a bot that hesitates. `src/sim/botPlan.ts` picks a plan (fight, retreat, hide, help, regroup) and keeps
+  it 3 to 5 s. Only a dead mate, low HP, an almost dead enemy, the first enemy that comes near or losing its mates changes it earlier, each once.
+  A test limits the changes.
+- They play as a team (`TEAM`, `ALONE_ODDS`), warriors above all: enemies that are alive and could be near soon count in part, from what
+  everyone knows (who is dead) and where their team last saw each. Alone they mostly hide, go to a mate or wait for one.
+- In trouble (retreat, hide) `src/sim/botEscape.ts` picks by chance: bush, cover, open, bait, fight, heal, mate. Odds (`ODDS`, `CHARACTER_ODDS`) and
+  the differences between bots (`NATURE`) are in `src/data/bots.ts`. `ESCAPE.braver` makes them fight on more in long matches: without it
+  some 3 v 3 never end.
+- Bots never stand around: they go from spot to spot, move around what they hit, and step back if stuck (`giveWay`). Only a short stop in a
+  bush with no enemy near. A test limits how long one stands in the open or where a visible enemy can hit it.
+- With nobody in sight: boxes and drops, then `hunt`: the place where it last saw someone, then near bushes not looked into lately, often with an attack into
+  them first (`HUNT`). With good HP the last place comes before boxes. They know only what their team sees.
+- `PLANS.on = false` in `src/data/bots.ts` gives exactly the bots from before the plans, to compare. `npm run balance` always uses those.
+- Each bot of a match is aggressive (half), cautious, an ambusher or loyal (stays with its mate), by chance (`CHARACTERS`). All of them leave circles on
+  the floor, fetch boxes and drops when no enemy is in sight, and shooters use explosive boxes.
+- Two bots can wait for each other for ever. After a change to bots, sweep hundreds of matches in all setups.
+- `src/sim/steering.ts` keeps movement calm: send every bot direction through `Steering.move`.
+  Tests limit how often it may swing left and right.
+- `src/sim/path.ts` finds the way around rocks. A test checks that bot matches always end.

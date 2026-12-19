@@ -1,0 +1,102 @@
+# Camera, look, menus and performance
+
+Read this before you change `src/render`, `src/ui`, models, animations, effects, or anything about speed on a phone.
+The rules that always count are in `CLAUDE.md`. Change this file when you change how something here works.
+
+## Visual style
+- Toon shading (MeshToonMaterial or a cel shader) + inverted-hull outlines.
+- Per-champion tint by swapping/tinting the KayKit gradient atlas.
+- Readability: team ring under each unit, HP bar, damage numbers, hit flash,
+  light screen shake on heavy hits.
+- Pooled sprite-particle VFX: bolt trails, impacts, death puff, stun stars,
+  fresnel shield bubble; hooks for root vines, Zzz, poison clouds, frenzy aura.
+- One directional light with soft shadows, warm ambient light. Target 60 fps;
+  pool projectiles and particles, share materials.
+
+## Camera
+- On touch the player stays at or above the centre of the screen and away from the side edges
+  (`CAMERA.touch`), because thumbs cover the lower corners.
+- After a death the camera stays 0.8 s at the body, then moves to a living mate in 0.3 s (`changeTime`), and back as fast.
+- All camera, shake and quality values are in `src/render/config.ts`.
+- While aiming, the camera shifts so the whole range plus one tile is on screen (0.25 s in and
+  out). The maths is in `src/render/framing.ts`. Every range in `champions.ts` must fit on a
+  20:9 phone: the console warns and a test fails if not. The limit is about 15 units.
+- After an aimed skill shot the shift holds until the shot is gone, 1 s at most (`aimHold.ts`).
+
+## Screen during a match
+- Team mates off the screen show as faces at its edge (`src/ui/mateFaces.ts`). The dead show with their countdown below the settings button, always there. New things on the
+  screen during a match belong in its `BLOCKS`, so that faces keep clear of them.
+- `src/ui/settings.ts` is the one button in the corner, on every device: top left in a match, top right in the menus. Its menu has Continue,
+  Restart (only against bots), Fullscreen, Debug numbers and Quit. Against bots the match waits while it is open, online it goes on.
+- `src/ui/perf.ts` is the fps line of every build, beside that button. Hidden unless debug numbers are on; it measures anyway. A tap opens all numbers, the quality button and "Copy stats". They close in menus
+  and at the start of each match. Keep it clear of the sticks.
+- The result screen shows the numbers of the whole match (`src/ui/matchReport.ts`) with one Copy
+  button: what playtesters send. The last 10 are kept on the device (`src/ui/lastMatches.ts`),
+  under "Last matches" in the menu.
+- The match waits while the turn-your-phone or the fullscreen prompt shows.
+
+## Menus and phones
+- The champions in the menus are live models (`src/render/championStage.ts`). The game's renderer draws them into the
+  empty `data-champion` elements of the screen, on the canvas behind it. So menus have no background of their
+  own, and nothing around such a window may have one. The arena is not drawn meanwhile.
+- The name is changed at home only. In the lobby a tap on the own face, or as host on that of a bot, opens the champion
+  grid. Faces are pictures that `ChampionStage.takeFaces` takes once, as `--face-tank` and so on in the styles.
+- `src/ui/mobileShell.ts` asks for fullscreen on a phone held sideways, and the match waits.
+  `public/manifest.webmanifest` does the same for "Add to Home screen" (needs https).
+- iPhone Safari has no fullscreen for pages: the prompt there says Share, then Add to Home Screen,
+  and offers "Play here". iPad Safari has it. The build needs iOS 16.4 or newer. A shared link
+  opens in Safari, not in the Home Screen app: there, type the code. Text fields need
+  `user-select: text`, because the page turns selection off.
+- Every build has a name (`__BUILD__`, set in `vite.config.ts`), shown in the menu. The page
+  reloads itself in the menus when `version.json` names a newer one (`src/ui/updater.ts`).
+
+## Look
+- BUSH: walkable, green, waist-high. Fades about 2 tiles around the player's unit and
+  squashes once on entering; no other movement, because sway hid projectiles.
+  `src/render/bushes.ts` draws them in two passes (depth, then colour) while faded, so
+  overlaps do not add up. Units in them stay opaque, with a soft pale edge (`unitMaterial.ts`).
+  An enemy that comes out of hiding appears where it is and fades in over 0.2 s by dropping
+  pixels (`DITHER` in `toon.ts`), never with transparency.
+- The floor is light sand. Player bolts and aim shapes are blue, enemy bolts red;
+  pale colours disappear on the sand.
+- Only units, boxes and the meteor cast live shadows. `src/render/ground.ts` paints those of the walls on the ground once.
+  Rocks and bushes have flat shapes of their own (`coverShadows.ts`), because they can break.
+- `src/assets/mergeCharacter.ts` makes one mesh of a character and its weapons. They must
+  share one texture.
+- `src/render/toon.ts` has the cartoon look of units and rocks: light in steps and outlines. An
+  outline is a bigger copy drawn inside out, on `OUTLINE_LAYER`, which the quality setting
+  switches. `dressUnit` in `unitMaterial.ts` puts it on a character, also in the menus.
+- Effects are pooled particles in `src/render/vfx.ts`, drawn in two draw calls. They fade by
+  shrinking. Soft glows use a generated disc, because the Kenney glow looks dirty on sand.
+
+## Performance
+- Quality is low or high (`QUALITY` in `config.ts`): pixel ratio, shadow map size and outlines,
+  which can all change without new shaders. Auto is high; a phone goes to low after 3 s of
+  play below 50 fps, until the page reloads (`src/render/quality.ts`).
+- Nothing that runs every frame or sim step should create objects without need: reuse them, as
+  `SmoothPose`, `ParticlePool` and `PathFinder` do. `src/sim/collision.ts` matters most.
+- Walls, rocks and bushes are instanced. Walls, bushes and ground are Lambert. About 17 to 22
+  draw calls and 90k to 110k triangles in a free-for-all of 4 on high, up to 29 and 152k with 8.
+- All shaders compile while loading. Do not toggle a material's `transparent` during play:
+  it compiles a new shader and stutters.
+- Do not dispose unit materials between matches: that drops the shader and stutters too.
+- Frame time is capped at 0.1 s, so below 10 fps the game slows down instead of skipping.
+- The Browser pane draws about 1 frame per second while it is covered, so its frame rate means
+  nothing. Compare draw calls, triangles and JS time there; real fps comes from the phone.
+- Phone result after M6: 90 fps on high with the cartoon look, the screen's maximum.
+
+## Animation
+- Attacks have a windup, then land. Units face the aim while attacking or standing,
+  and their running direction otherwise.
+- `src/render/animator.ts` splits clips into upper and lower body, so units attack
+  while running. Attack clips turn the hips, so that turn is moved to the spine.
+- Crossbows are mounted turned 90 degrees (`rotY` in the manifest); without it the 2H
+  clips aim sideways.
+- Crossbow users idle with `Melee_2H_Idle` and run with `Running_HoldingRifle`; in
+  `Idle_A` the crossbow goes through the floor.
+- 1H melee is `Melee_1H_Attack_Slice_Diagonal`, because a sideways swing matches the hit arc.
+- Archer skill: `Ranged_2H_Aiming` plays once and holds, then `Ranged_2H_Shoot` from
+  0.3 s. `Ranged_2H_Shooting` is rapid fire, not a single shot.
+- Tank skill: `Melee_Blocking`, which loops seamlessly.
+- The loader fails at startup if a clip or bone in the manifest is missing.
+- `docs/assets.md` is generated. Edit `docs/assets-notes.md`, then run `npm run inspect-assets`.

@@ -1,0 +1,62 @@
+# Online play and the server
+
+Read this before you change `src/net`, `server/`, the lobby, the ready check, messages or `scripts/fake-player.ts`.
+The rules that always count are in `CLAUDE.md`. Change this file when you change how something here works.
+
+## Where it runs
+- Rooms on Cloudflare (free, no card), one Durable Object per room, at `wss://christmas-brawl.christmas-brawl.workers.dev`
+  (the user keeps that subdomain). The plan and the reasons are in [m7-plan.md](m7-plan.md).
+- The first real test with a friend, PC against PC, was smooth.
+
+## Client and room
+- `src/net` is online play. The same rule as `src/sim`: no three.js, DOM or input, because the
+  Room also runs on the server. A test checks it.
+  - `room.ts` runs a match on the server and sends each player 15 snapshots per second with only
+    what their team may see. `messages.ts` checks everything a client sends.
+  - `onlineMatch.ts` is the client: it predicts the own unit with the same `Unit.step` and
+    corrects it from snapshots; others are drawn 100 ms late. Only the server decides hits,
+    damage, charge and death.
+  - `?net=local` runs the Room inside the page; `?lag=100&jitter=40&stall=2` makes the line bad.
+  - `lobby.ts` has the rules for who plays where: places (2 to 8), team size (1, 2, 3), people and bots. The server's
+    room and the game against bots share it. In a free-for-all a place may be empty; it is left out of the match, and
+    from the third on it disappears. Teams of 2 and 3 are always full and equal: bots fill them, and the host
+    adds and removes whole teams, never one with people and never the second last.
+  - `LobbyPlan.bots` has the pick of every bot, per team. A pick (`src/data/picks.ts`) is a champion or 'random', which
+    `Match` resolves from its seed. `tell()` sends each player the picks of their own team; those of people in other
+    teams are null until `start`. Keep it so in every new message: nobody may pick against them.
+  - A player is the secret key of their device (`src/ui/deviceKey.ts`, one per open tab). The same key gets
+    the same place back: 60 s in the room, the whole match in a match. A bot plays the unit of who leaves
+    or is silent for 3 s. Never send a key to other players.
+  - The host passes on at once when they leave, after 10 s on a lost line, and it does not go back. Guests
+    (fake players) are host only while no person is there. The host only sets up teams and bots.
+  - Ready check: `COUNTDOWN` (3 s) after everyone who is there is ready, and nobody still plays, the match starts.
+    `tell()` in `room.ts` starts and stops the countdown, `upkeep()` ends it. Lost lines do not count.
+  - A room exists after someone made it, and until 10 minutes after the last sign of life of a person. Open lines of
+    sleeping phones and fake players do not keep it. Who comes back to their own expired room gets a new one. `PROTOCOL` in
+    `messages.ts` goes up when old pages cannot play with a new server; they are told to reload.
+    Deploy the server and push the page together then.
+  - A match ends when everyone there has a result, or after 60 s in which no person did anything (`idle.ts`, also
+    against bots). Pages send inputs without pause, so only moving, attacking or aiming elsewhere counts.
+  - Play always makes a room. Someone alone in it plays offline, at once: only matches with friends use the server.
+  - An enemy shot that comes at the own unit is drawn in the time of that unit (`onlineShots.ts`), so
+    what you dodge on the screen does not hurt later.
+  - `socket.ts` is the WebSocket of the client. It notices a line that died in silence. The page
+    retries: at once, then after 1, 2, 4, 8, then 10 s, and goes to the menu after 30 s. Hidden pages do not retry.
+  - `npm run fake-player CODE` (`scripts/fake-player.ts`) joins a room over the real server from
+    this PC and plays with the game's `Bot` on the client's copy of the world (`BotView`). It takes the free places and a champion its team lacks. Options:
+    `count=1..7`, `champion=tank`, `name=`, `server=ws://localhost:8787`. Stopping its task leaves
+    the node process running on Windows: end it by its process id.
+  - `game.ts` plays a `Play` (`src/play.ts`): `OfflinePlay` or `OnlineMatch`. Draw from
+    `play.world`, a `WorldView`, never from a `World` directly.
+
+## Server
+- `server/` is the Cloudflare Worker (`wrangler.jsonc` at the top): only a thin adapter around
+  `src/net`. `/room/ABCD` goes to the Durable Object `GameRoom` named ABCD. Between matches it
+  runs no timer, so it may hibernate: the room is in storage as JSON (`Room.save`), each WebSocket keeps
+  the id of its player, and one alarm wakes it for what `Room.due` says. Keep it so: a timer or menu
+  pings would keep it awake and use the free time. Steps have absolute times; with a plain 33 ms timer
+  the others stutter. It logs one line per match, without names.
+  `npm run dev:server` leaves `workerd.exe` running on Windows when stopped: end those processes. `npm run dev:server` runs it here, `npm run check:server` type-checks it,
+  `npm run deploy:server` publishes it. Never commit an account id or token.
+- Clients send 2 inputs per message, 15 per second, because the free plan counts messages from
+  players (`INPUTS_PER_MESSAGE` in `messages.ts`). Keep it that way.
