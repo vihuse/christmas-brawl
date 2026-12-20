@@ -126,11 +126,12 @@ export class Controls {
     };
   }
 
-  /** A tap aims at the nearest visible enemy, or straight ahead if there is none. An attack that reaches no enemy goes for a box. */
+  /** A tap aims at the nearest visible enemy, or straight ahead if there is none, or at the unit itself if its special says so. An attack that reaches no enemy goes for a box. */
   private resolve(release: Release, world: WorldView, player: Unit, slot: 'attack' | 'skill', shape?: AimShape): Pick<Intent, 'aim' | 'reach'> {
     if (release.kind === 'aimed') {
       return { aim: toDirection(release.value), reach: Math.hypot(release.value.x, release.value.y) };
     }
+    if (shape?.kind === 'circle' && shape.tapOnSelf) return { aim: null, reach: 0 };
     const target = autoAim(player, world.units, world.solids, world.locate);
     const reach = shape ? aimReach(shape) : 0;
     if (slot === 'attack' && (!target || target.distance > reach + 1)) {

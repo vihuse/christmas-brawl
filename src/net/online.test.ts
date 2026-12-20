@@ -175,6 +175,28 @@ describe('online match', () => {
     expect(Math.abs(shown - landed)).toBeLessThanOrEqual(1);
   });
 
+  it('puts a healing circle where the player aimed it, and takes it away again', () => {
+    let cast = false;
+    const rig = playOnline({ champion: 'healer', lag: { lag: 100, jitter: 40 } }, (_, match) => {
+      const skill = cast && match.me.skillReady;
+      return { aim: { x: 0.6, z: 0.8 }, reach: 0.5, skill };
+    });
+    rig.run(0.5);
+    const unit = rig.real.world.units.find((u) => u.id === rig.match.me.id)!;
+    unit.superCharge = 1;
+    const { x, z } = unit;
+    rig.run(0.3);
+    cast = true;
+    rig.run(1);
+    const [area] = rig.match.world.arena.areas;
+    const { castRange } = CHAMPIONS.healer.skill.aim;
+    expect(area.field).toEqual({ team: unit.team, heal: CHAMPIONS.healer.skill.effect.heal, damage: CHAMPIONS.healer.skill.effect.damage });
+    expect(area.x).toBeCloseTo(x + 0.6 * castRange * 0.5, 1);
+    expect(area.z).toBeCloseTo(z + 0.8 * castRange * 0.5, 1);
+    rig.run(CHAMPIONS.healer.skill.effect.time);
+    expect(rig.match.world.arena.areas.filter((a) => a.field)).toEqual([]);
+  });
+
   it('shows each attack of the player once, as soon as it is made', () => {
     const rig = playOnline({ champion: 'tank', lag: { lag: 100, jitter: 40 } }, busy);
     rig.run(0.5);

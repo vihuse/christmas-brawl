@@ -75,7 +75,7 @@ some should wait in bushes.
 - Support: stays near a team mate.
 
 ## Champions
-Archer and Tank exist. **Show a lineup of the looks from the game camera, and get an OK, before building any champion.**
+Archer, Tank, Barbarian and Healer exist. **Show a lineup of the looks from the game camera, and get an OK, before building any champion.**
 
 **First batch (M9):**
 | Champion | Look | What it does |

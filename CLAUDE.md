@@ -27,8 +27,9 @@ Before you work on one of these, read its file. Change it too when you change ho
   devices**; ghost matches are still to be tested.
 - **M8.1 built**, changed after the user's tests: boxes, meteors, bots with plans. **The user tests it and tunes
   `src/data/arena.ts` by playing**: never tune it from bot matches. Meteors are an experiment that may go.
-- **M9 (four champions) is planned, not built.** Wait for the user's OK and decisions.
-- **Next:** M8.2 (rare effects), M9, M10 (boss, bigger map). Target: about 2 minutes per match with real players, tuned by the
+- **M9.1 built**: Barbarian and Healer. **The user tests them and tunes their values.** M9.2 (Necromancer and Shadow) is planned, not built: wait for
+  the user's OK, and the decision about the Shadow.
+- **Next:** M9.2, M8.2 (rare effects), M10 (boss, bigger map). Target: about 2 minutes per match with real players, tuned by the
   user from real matches. Bot matches only find crashes and endless matches.
 - The public site is behind `main`: `release` still has the Archer at 140 HP.
 
@@ -74,7 +75,7 @@ Vite + TypeScript + three.js.
 - `FixedClock` turns frames into steps. Frame time is capped at 0.1 s, so below 10 fps the game slows down instead of skipping.
 - What stands on the map changes only through an `ArenaEvent` (`World.change`). Never change the parsed map: all matches share
   it. `solids` is always the same array.
-- Use an `Area` (`World.mark`) for everything that announces itself on the floor.
+- Use an `Area` (`World.mark`) for everything that announces itself on the floor. One with a `field` lasts, and heals its team and hurts others.
 - Values to tune are data in `src/data`, those of camera, shake and quality in `src/render/config.ts`.
 - Nothing that runs every frame or sim step should create objects without need: reuse them. `src/sim/collision.ts` matters most.
 
@@ -105,7 +106,8 @@ Vite + TypeScript + three.js.
 ### Combat and champions
 - Stats are data in `src/data/champions.ts`; its top comment explains each one. The user tunes balance by hand: do not change
   those values unasked. Every range must fit on a 20:9 phone, about 15 units; a test fails if not.
-- The Archer is ranged and stuns, the Tank is melee and has a shield. Specials charge by hits; there are no cooldowns.
+- The Archer is ranged and stuns, the Tank is melee and has a shield, the Barbarian is melee and has a frenzy, the Healer is ranged and puts a
+  circle that heals her team. Circles of one team do not add up, or matches of Healers would never end. Specials charge by hits; there are no cooldowns.
 - Using a special empties its charge, and so does death. An uncharged one does nothing, also not to the controls.
 - Healing: after 4 s without attacking and without taking damage, 8% of max HP per second. Dealing damage does not reset it.
 - The last team standing wins. In teams the dead come back after 10 s beside a living mate. A team is out
@@ -136,7 +138,8 @@ Vite + TypeScript + three.js.
 - Text fields need `user-select: text`, because the page turns selection off.
 
 ### Text that players see
-- "Special", never skill or super. The Tank is "Gregor" and the Archer "HikkenDJ". Code, docs and logs keep `tank`, `archer` and their own names.
+- "Special", never skill or super. The Tank is "Gregor", the Archer "HikkenDJ", the Barbarian "L4k3met0" and the Healer "Judini". Code, docs
+  and logs keep `tank`, `archer`, `barbarian`, `healer` and their own names.
 - A champion shows a name, numbers and one "Special" line, all written from the data by `src/ui/championCard.ts`. No descriptions
   or flavour text. A new status kind needs its words there.
 - The user edits the names of bots in `src/data/botNames.ts`.
@@ -148,7 +151,8 @@ Vite + TypeScript + three.js.
   matches: both stutter.
 - Walls, rocks and bushes are instanced. Only units, boxes and the meteor cast live shadows.
 - Quality is low or high and may only change what needs no new shaders. A phone goes to low by itself below 50 fps.
-- A character and its weapons must share one texture (`mergeCharacter.ts`). Share materials; pool projectiles and particles.
+- A healing circle of the own team is green with a plus, one of an enemy red with a cross.
+- A character and its weapons must share one texture (`mergeCharacter.ts`, and `repaint.ts` for new colours). Share materials; pool projectiles and particles.
 - Target 60 fps on a phone. The Browser pane draws about 1 frame per second while it is covered, so its frame rate means nothing: compare
   draw calls, triangles and JS time there.
 

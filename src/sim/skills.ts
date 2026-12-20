@@ -1,6 +1,7 @@
 // What each kind of skill does when it goes off. One function per kind; the
 // numbers come from the champion's data.
 import type { Shot, SkillEffect, StatusEffect } from '../data/types';
+import type { Area } from './arena';
 import type { Vec2 } from './collision';
 import type { Unit } from './unit';
 
@@ -8,11 +9,18 @@ import type { Unit } from './unit';
 export interface SkillApi {
   fire(from: Unit, shot: Shot, dir: Vec2): void;
   applyStatus(target: Unit, status: StatusEffect): void;
+  mark(area: Omit<Area, 'id'>): void;
 }
 
 const EFFECTS: { [K in SkillEffect['kind']]: (effect: Extract<SkillEffect, { kind: K }>, unit: Unit, api: SkillApi) => void } = {
   shot: (effect, unit, api) => api.fire(unit, effect.shot, unit.skillDir),
   self: (effect, unit, api) => effect.statuses.forEach((s) => api.applyStatus(unit, s)),
+  area: ({ time, heal, damage }, unit, api) => {
+    const { aim } = unit.def.skill!;
+    if (aim.kind !== 'circle') throw new Error(`The special of "${unit.def.name}" needs the aim 'circle'`);
+    const field = { team: unit.team, heal, damage: damage * unit.status.power };
+    api.mark({ kind: 'heal', ...unit.skillAt, radius: aim.radius, left: time, damage: 0, breaksCover: false, by: unit.id, field });
+  },
 };
 
 export function castSkill(unit: Unit, api: SkillApi): void {

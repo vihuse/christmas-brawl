@@ -165,6 +165,75 @@ describe('skills', () => {
   });
 });
 
+describe('healing circle', () => {
+  const { heal, damage, time } = CHAMPIONS.healer.skill.effect;
+  const { castRange, radius } = CHAMPIONS.healer.skill.aim;
+  /** A Healer and an Archer of team 1 side by side, and a Tank of team 2 far above them. All are hurt. */
+  const scene = () => {
+    const rows = ['XXXXXXXXX', 'X...2...X', ...Array(8).fill('X.......X'), 'X...11..X', 'XXXXXXXXX'];
+    const world = new World(parseMap(rows.join('\n')), [
+      { team: 1, def: CHAMPIONS.healer },
+      { team: 1, def: CHAMPIONS.archer },
+      { team: 2, def: CHAMPIONS.tank },
+    ]);
+    const [healer, mate, enemy] = world.units;
+    for (const u of world.units) u.hp = 50;
+    const run = (seconds: number, intent: Partial<Intent> = {}) => {
+      const events: SimEvent[] = [];
+      for (let i = 0; i < Math.round(seconds / DT); i++) {
+        // Healing outside combat would come on top.
+        for (const u of world.units) u.calmFor = 0;
+        events.push(...world.step(new Map([[healer.id, { ...IDLE, ...intent }]])));
+      }
+      return events;
+    };
+    const cast = (intent: Partial<Intent> = {}) => {
+      healer.superCharge = 1;
+      run(DT, { skill: true, ...intent });
+      run(CHAMPIONS.healer.skill.windup + DT);
+    };
+    return { world, healer, mate, enemy, run, cast };
+  };
+
+  it('heals the Healer and her mates, hurts enemies, and is gone after its time', () => {
+    const { world, healer, mate, enemy, run, cast } = scene();
+    Object.assign(enemy, { x: healer.x, z: healer.z - radius + 0.5, hp: 200 });
+    cast();
+    expect(world.arena.areas).toHaveLength(1);
+    const events = run(time + 0.1);
+    expect(healer.hp).toBeCloseTo(50 + heal * time);
+    expect(mate.hp).toBeCloseTo(50 + heal * time);
+    expect(enemy.hp).toBeCloseTo(200 - damage * time);
+    expect(world.arena.areas).toHaveLength(0);
+    expect(events.filter((e) => e.type === 'landed')).toHaveLength(1);
+    run(1);
+    expect(healer.hp).toBeCloseTo(50 + heal * time);
+  });
+  it('goes to the spot it was aimed at, also if she runs on', () => {
+    const { world, healer, cast } = scene();
+    const { x, z } = healer;
+    cast({ aim: UP, reach: 0.5, move: { x: -1, z: 0 } });
+    expect(healer.x).toBeLessThan(x);
+    expect(world.arena.areas[0].x).toBeCloseTo(x);
+    expect(world.arena.areas[0].z).toBeCloseTo(z - castRange / 2);
+  });
+  it('gives her the kill, and does not charge her special', () => {
+    const { healer, enemy, run, cast } = scene();
+    Object.assign(enemy, { x: healer.x, z: healer.z - 1.5, hp: 5 });
+    cast();
+    expect(run(1)).toContainEqual({ type: 'death', unit: enemy.id, by: healer.id });
+    expect(healer.superCharge).toBe(0);
+  });
+  it('does not heal more if several lie over each other', () => {
+    const { mate, run, cast } = scene();
+    cast();
+    cast();
+    const { hp } = mate;
+    run(2);
+    expect(mate.hp).toBeCloseTo(hp + heal * 2);
+  });
+});
+
 describe('super charge', () => {
   it('fills after 4 hits of the Archer and 3 of the Tank', () => {
     for (const [champion, hits] of [['archer', 4], ['tank', 3]] as const) {

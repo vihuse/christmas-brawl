@@ -29,17 +29,20 @@ function statusTexts(statuses: readonly StatusEffect[]): string[] {
   return shared ? [...texts, `${open[0].time} s`] : texts;
 }
 
-function specialText({ icon, effect, chargeHits }: SkillDef): string {
-  const parts =
-    effect.kind === 'shot'
-      ? [
-          `${effect.shot.pierce ? 'piercing ' : ''}${icon}`,
-          `${effect.shot.damage} dmg`,
-          ...statusTexts(effect.shot.onHit ? [effect.shot.onHit] : []),
-        ]
-      : statusTexts(effect.statuses);
-  return [...parts, `${chargeHits} hits to charge`].join(', ');
+function effectTexts({ icon, effect }: SkillDef): string[] {
+  switch (effect.kind) {
+    case 'shot': {
+      const { pierce, damage, onHit } = effect.shot;
+      return [`${pierce ? 'piercing ' : ''}${icon}`, `${damage} dmg`, ...statusTexts(onHit ? [onHit] : [])];
+    }
+    case 'self':
+      return statusTexts(effect.statuses);
+    case 'area':
+      return [`circle for ${effect.time} s`, `heals ${effect.heal} HP/s`, `enemies take ${effect.damage} dmg/s`];
+  }
 }
+
+const specialText = (skill: SkillDef) => [...effectTexts(skill), `${skill.chargeHits} hits to charge`].join(', ');
 
 function attackRate({ kind, ammo, cooldown }: BasicAttack): string {
   return ammo ? `${ammo.max} ${kind === 'melee' ? 'swings' : 'shots'}, ${decimal(ammo.rechargeTime)} s reload` : `1 hit / ${decimal(cooldown)} s`;

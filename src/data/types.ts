@@ -5,7 +5,13 @@ export type AimShape =
   | { kind: 'line'; length: number; width: number }
   | { kind: 'cone'; range: number; arc: number }
   /** A spot on the ground up to `castRange` away. */
-  | { kind: 'circle'; castRange: number; radius: number }
+  | {
+      kind: 'circle';
+      castRange: number;
+      radius: number;
+      /** A tap puts it around the unit itself. Without this, on the nearest enemy. */
+      tapOnSelf?: boolean;
+    }
   /** Around the unit itself; the aim direction does not matter. */
   | { kind: 'self'; radius: number };
 
@@ -62,6 +68,8 @@ export interface Shot {
   onHit?: StatusEffect;
   /** Draws it big and glowing, and shakes the screen on a hit. */
   heavy?: boolean;
+  /** A ball of light instead of a bolt. */
+  light?: boolean;
 }
 
 interface AttackBase {
@@ -89,11 +97,15 @@ export interface MeleeAttack extends AttackBase {
 export type BasicAttack = ProjectileAttack | MeleeAttack;
 
 /** What a skill does when it goes off. src/sim/skills.ts has one function per kind. */
-export type SkillEffect = { kind: 'shot'; shot: Shot } | { kind: 'self'; statuses: readonly StatusEffect[] };
+export type SkillEffect =
+  | { kind: 'shot'; shot: Shot }
+  | { kind: 'self'; statuses: readonly StatusEffect[] }
+  /** A circle on the floor that lasts. Needs the aim 'circle', which has its size. HP per second: team mates and the unit itself get `heal`, enemies lose `damage`. */
+  | { kind: 'area'; time: number; heal: number; damage: number };
 
 export interface SkillDef {
   name: string;
-  icon: 'arrow' | 'shield' | 'fury';
+  icon: 'arrow' | 'shield' | 'fury' | 'heal';
   /** Enemies to hit with basic attacks to charge it fully. Using it empties the charge. */
   chargeHits: number;
   /** How many basic hits each enemy hit by the skill itself counts as. 0 for none. */

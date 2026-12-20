@@ -54,6 +54,7 @@ export interface SavedUnit {
   gait: number;
   attackDir: Vec2;
   skillDir: Vec2;
+  skillAt: Vec2;
   superCharge: number;
   calmFor: number;
   deadTime: number;
@@ -78,6 +79,8 @@ export class Unit {
   attackDir: Vec2;
   /** The same for the skill. */
   skillDir: Vec2;
+  /** The spot it was aimed at. Fixed as well, so that running on does not move it. */
+  skillAt: Vec2;
   readonly attack: AttackState;
   readonly status = new StatusSet(() => this.hp / this.def.hp);
   /** 0 to 1. Hits fill it; the skill needs all of it. */
@@ -109,13 +112,14 @@ export class Unit {
     this.hp = def.hp;
     this.facing = Math.atan2(facing.x, facing.z);
     this.attackDir = this.skillDir = facing;
+    this.skillAt = { x: spawn.x, z: spawn.z };
     this.attack = new AttackState(def.basic);
   }
 
   save(): SavedUnit {
-    const { x, z, hp, facing, gait, attackDir, skillDir, superCharge, calmFor, deadTime, revealed, buffered, castLeft, focus } = this;
+    const { x, z, hp, facing, gait, attackDir, skillDir, skillAt, superCharge, calmFor, deadTime, revealed, buffered, castLeft, focus } = this;
     return {
-      x, z, hp, facing, gait, attackDir, skillDir, superCharge, calmFor, deadTime, revealed, castLeft,
+      x, z, hp, facing, gait, attackDir, skillDir, skillAt, superCharge, calmFor, deadTime, revealed, castLeft,
       buffered: buffered && { ...buffered },
       focus: focus && { ...focus },
       attack: this.attack.save(),
@@ -213,7 +217,7 @@ export class Unit {
     this.calmFor += dt;
     if (this.regenerating) this.hp = Math.min(this.def.hp, this.hp + this.def.hp * REGEN.rate * dt);
     if (canAct) {
-      this.stepSkill(intent.skill, aim, dt, actions);
+      this.stepSkill(intent.skill, aim, intent.reach, dt, actions);
       this.stepAttack(intent.attack, aim, dt, actions);
     }
     if (actions.attackStarted || actions.skillStarted) {
@@ -228,13 +232,15 @@ export class Unit {
     return actions;
   }
 
-  private stepSkill(wanted: boolean, aim: Vec2, dt: number, actions: UnitActions): void {
+  private stepSkill(wanted: boolean, aim: Vec2, reach: number, dt: number, actions: UnitActions): void {
     const { skill } = this.def;
     if (!skill) return;
     if (wanted && this.skillReady) {
       this.superCharge = 0;
       this.castLeft = skill.windup;
       this.skillDir = aim;
+      const far = skill.aim.kind === 'circle' ? skill.aim.castRange * reach : 0;
+      this.skillAt = { x: this.x + aim.x * far, z: this.z + aim.z * far };
       if (skill.aim.kind !== 'self') this.focus = { dir: aim, left: skill.windup + ATTACK_FACING_TIME };
       actions.skillStarted = true;
     } else if (this.castLeft !== null) {

@@ -1,9 +1,9 @@
 // A computer player. It sees what a person in its place would see and returns an
 // Intent, like the touch controls do. It has no other way to act on the World.
 import { BOXES } from '../data/arena';
-import { AMBUSH, BOT, CAUTIOUS, CHARACTERS, ESCAPE, FLANK, HUNT, NATURE, OLD_CHARACTERS, PLANS, TEAM, type Character, type Choice } from '../data/bots';
+import { AMBUSH, BOT, CAUTIOUS, CHARACTERS, ESCAPE, FLANK, HEALING, HUNT, NATURE, OLD_CHARACTERS, PLANS, TEAM, type Character, type Choice } from '../data/bots';
 import { aimReach } from '../data/types';
-import type { Crate } from './arena';
+import type { Area, Crate } from './arena';
 import { canHit, Escape, inSight } from './botEscape';
 import { Planner, type Plan } from './botPlan';
 import { segmentHitsBox, type Vec2 } from './collision';
@@ -30,6 +30,8 @@ const TURNS = [0, 45, -45, 90, -90, 135, -135];
 
 /** It leaves a circle on the floor until it is this far out of it. */
 const CLEAR_OF = 0.6;
+/** Seconds that it goes on around one, after it would have walked into it. */
+const SKIRT_TIME = 0.5;
 
 const apart = (a: Vec2, b: Vec2) => Math.hypot(a.x - b.x, a.z - b.z);
 const nearestTo = <T extends Vec2>(p: Vec2, list: readonly T[]): T | null =>
@@ -73,6 +75,10 @@ export class Bot {
   private hurtLeft = 0;
   private attackWait = 0;
   private readonly steering = new Steering();
+  /** For circles on the floor, which come on top of what it does. One for both would turn to and fro between the two. */
+  private readonly toCircle = new Steering();
+  /** The circle it goes around, on which side, and until when at least. */
+  private skirt = { area: 0, side: 0, until: 0 };
   /** A melee unit that is close enough stays around the enemy until that one gets away again. */
   private close = false;
   private strafe = 1;
@@ -142,7 +148,60 @@ export class Bot {
     const enemy = this.look(me, helped ?? me, world);
     const plan = this.planner?.step(me, enemy?.unit ?? null, world.units);
     const intent = plan === 'retreat' || plan === 'hide' ? this.leave(me, enemy, plan, world) : this.engage(me, enemy, helped, world);
-    return me.casting ? intent : this.stayOutOfCircles(me, this.giveWay(me, intent, world), world);
+    if (me.casting) return intent;
+    const circle = this.healingCircle(me, world);
+    if (circle) return { ...intent, attack: false, skill: true, ...circle };
+    const heals = this.goHeal(me, intent, world);
+    return this.stayOutOfCircles(me, heals ?? this.giveWay(me, intent, world), heals !== null, world);
+  }
+
+  /** Where its own circle that heals is worth it: on a team mate or itself, moved a little towards the enemy, so that it hurts them too. */
+  private healingCircle(me: Unit, world: BotView): Pick<Intent, 'aim' | 'reach'> | null {
+    const { skill } = me.def;
+    if (!skill || skill.effect.kind !== 'area' || skill.aim.kind !== 'circle' || !me.skillReady || me.status.has('spawnShield')) return null;
+    const { castRange, radius } = skill.aim;
+    const most = skill.effect.heal * skill.effect.time;
+    const friends = world.units.filter((u) => u.alive && u.team === me.team);
+    const enemies = world.units.filter((u) => u.alive && u.team !== me.team && canSee(me.team, u, world.units));
+    let best: Vec2 | null = null;
+    const { from, to, times } = HEALING.tires;
+    let worth = HEALING.worth * (1 + (times - 1) * Math.max(0, Math.min(1, (this.clock - from) / (to - from))));
+    for (const friend of friends) {
+      const enemy = nearestTo(friend, enemies);
+      const lean = enemy ? Math.min(radius * 0.6, apart(enemy, friend) / 2) : 0;
+      const way = enemy ? direction(friend, enemy) : { x: 0, z: 0 };
+      const at = { x: friend.x + way.x * lean, z: friend.z + way.z * lean };
+      if (apart(at, me) > castRange) continue;
+      const isIn = (u: Unit) => apart(u, at) <= radius * 0.8;
+      let sum = enemies.filter(isIn).length * HEALING.enemy;
+      for (const u of friends.filter(isIn)) sum += Math.min(1, (u.def.hp - u.hp) / most) + (u.hp < u.def.hp * this.lowHp ? HEALING.low : 0);
+      if (sum < worth) continue;
+      worth = sum;
+      best = at;
+    }
+    if (!best) return null;
+    const distance = apart(best, me);
+    return { aim: distance > 0.1 ? direction(me, best) : null, reach: Math.min(1, distance / castRange) };
+  }
+
+  /** Hurt, it goes into a circle that heals its team, and moves around in there while it lasts. It still attacks. */
+  private goHeal(me: Unit, intent: Intent, world: BotView): Intent | null {
+    if (me.hp >= me.def.hp * HEALING.goBelow) return null;
+    const circle = world.arena.areas.find((a) => {
+      const way = apart(a, me) - a.radius;
+      return a.field?.team === me.team && way <= HEALING.goWithin && a.left > 0.5 + Math.max(0, way) / me.def.speed;
+    });
+    if (!circle) return null;
+    const move = apart(me, circle) < circle.radius * 0.7 ? this.around(me, circle, circle.radius * 0.4, world) : this.toCircle.towards(me, circle, world);
+    return { ...intent, move: this.toCircle.move(me, move ?? direction(me, circle), world) };
+  }
+
+  /** Whether a circle is nothing to stay out of: it heals, or it is worth it to follow an enemy into it. */
+  private ignores(me: Unit, { field, x, z, radius }: Area): boolean {
+    if (!field) return false;
+    if (field.team === me.team) return true;
+    const { target } = this;
+    return me.def.basic.kind === 'melee' && target !== null && me.hp > me.def.hp * HEALING.bravedAbove && Math.hypot(target.at.x - x, target.at.z - z) < radius + me.def.basic.range;
   }
 
   /** Two that want to pass each other between rocks would push for ever. One that gets nowhere steps back for a moment. */
@@ -257,20 +316,29 @@ export class Bot {
     else if (share < CAUTIOUS.lowHp) this.retreat ??= CAUTIOUS.retreatTime;
   }
 
-  /** Runs out of a circle on the floor, and does not walk into one. */
-  private stayOutOfCircles(me: Unit, intent: Intent, world: BotView): Intent {
-    const { areas } = world.arena;
+  /** Runs out of a circle on the floor, and does not walk into one. @param heals it is on its way to a circle of its team, or in it */
+  private stayOutOfCircles(me: Unit, intent: Intent, heals: boolean, world: BotView): Intent {
+    // One that heals itself stays for that, also if an enemy's circle is over its own.
+    const areas = world.arena.areas.filter((a) => !(a.field && heals) && !this.ignores(me, a));
     const inside = areas.find((a) => apart(a, me) < a.radius + CLEAR_OF);
     this.inDanger = inside ? this.inDanger + STEP : 0;
-    if (inside) return this.inDanger < BOT.reaction ? intent : { ...intent, move: this.steering.move(me, this.away(me, inside, world), world) };
+    if (inside) return this.inDanger < BOT.reaction ? intent : { ...intent, move: this.toCircle.move(me, this.away(me, inside, world), world) };
     const ahead = { x: me.x + intent.move.x * CLEAR_OF, z: me.z + intent.move.z * CLEAR_OF };
-    if (!areas.some((a) => apart(a, ahead) < a.radius + CLEAR_OF)) return intent;
+    const met = areas.find((a) => apart(a, ahead) < a.radius + CLEAR_OF);
+    // It goes on around it for a moment, or it would turn to and fro at its edge.
+    const before = this.clock < this.skirt.until ? areas.find((a) => a.id === this.skirt.area) : undefined;
+    const circle = met ?? before;
+    if (!circle) return intent;
     if (!this.planner) return { ...intent, move: { x: 0, z: 0 } };
     // Around it, on the side that it was going to anyway.
-    const out = direction(areas.find((a) => apart(a, ahead) < a.radius + CLEAR_OF)!, me);
-    const side = out.x * intent.move.z - out.z * intent.move.x < 0 ? -80 : 80;
+    const out = direction(circle, me);
+    const wanted = out.x * intent.move.z - out.z * intent.move.x < 0 ? -80 : 80;
+    const side = before === circle ? this.skirt.side : wanted;
+    if (met) this.skirt = { area: circle.id, side, until: this.clock + SKIRT_TIME };
     const around = [side, -side].map((a) => turned(out, a)).find((d) => this.isFree(me, d, world));
-    return { ...intent, move: around ?? { x: 0, z: 0 } };
+    if (around) return { ...intent, move: this.toCircle.move(me, around, world) };
+    // One that lasts is too long to wait for.
+    return circle.field ? intent : { ...intent, move: { x: 0, z: 0 } };
   }
 
   /** The direction away from a place, past what is in the way. Null in a dead end. */
@@ -415,7 +483,7 @@ export class Bot {
         // A frenzy is to go in, not to run away or to stand a hit.
         const fury = effect.statuses.some((s) => s.kind === 'frenzy');
         intent.skill = fury ? closes && canShoot && run === undefined : closes || this.hurtLeft > 0;
-      } else if (canShoot && distance <= aimReach(skill.aim) * BOT.skillRange) {
+      } else if (effect.kind === 'shot' && canShoot && distance <= aimReach(skill.aim) * BOT.skillRange) {
         return { ...IDLE, skill: true, aim: this.aimAt(me, target, distance, effect.shot.speed, skill.windup) };
       }
     }

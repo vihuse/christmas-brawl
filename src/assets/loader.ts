@@ -16,6 +16,7 @@ import {
   type WeaponKey,
 } from './manifest';
 import { mergeCharacter } from './mergeCharacter';
+import { inPicture, onSkeleton, paintTogether } from './repaint';
 
 const gltfLoader = new GLTFLoader();
 const textureLoader = new THREE.TextureLoader();
@@ -32,7 +33,8 @@ export interface AssetLibrary {
 }
 
 export async function loadAssets(onProgress?: (done: number, total: number) => void): Promise<AssetLibrary> {
-  const characterUrls = [...Object.values(CHARACTERS), ...Object.values(ENEMIES)].map((c) => c.url);
+  const characters: CharacterAsset[] = [...Object.values(CHARACTERS), ...Object.values(ENEMIES)];
+  const characterUrls = [...new Set(characters.flatMap((c) => (c.borrows ? [c.url, c.borrows.url] : [c.url])))];
   const weaponEntries = Object.entries(WEAPONS) as [WeaponKey, string][];
   const forestEntries = Object.entries(FOREST) as [ForestKey, string][];
   const vfxEntries = Object.entries(VFX) as [VfxKey, string][];
@@ -85,6 +87,8 @@ function validateManifest(lib: AssetLibrary): void {
     for (const att of a.attachments) {
       if (!findBone(scene, att.bone)) missing.push(`bone "${att.bone}" in ${a.url}`);
     }
+    const parts = [[a.url, a.without ?? []], [a.borrows?.url ?? '', a.borrows?.parts ?? []]] as const;
+    for (const [url, names] of parts) for (const n of names) if (!lib.models.get(url)!.scene.getObjectByName(n)) missing.push(`mesh "${n}" in ${url}`);
   }
   if (missing.length) throw new Error(`Asset manifest mismatch: ${missing.join(', ')}`);
 }
@@ -122,11 +126,34 @@ function buildCharacter(lib: AssetLibrary, asset: CharacterAsset): THREE.Object3
     model.rotation.y = att.rotY ?? 0;
     return { model, bone };
   });
+  for (const name of asset.without ?? []) root.getObjectByName(name)!.removeFromParent();
+  if (asset.dyes || asset.borrows) repaint(lib, asset, root, weapons.map((w) => w.model));
   mergeCharacter(root, weapons);
   root.traverse((o) => {
     if ((o as THREE.Mesh).isMesh) o.castShadow = true;
   });
   return root;
+}
+
+/** New colours, and parts of another character, before everything becomes one mesh. */
+function repaint(lib: AssetLibrary, { borrows, dyes }: CharacterAsset, root: THREE.Object3D, weapons: readonly THREE.Object3D[]): void {
+  const body: THREE.SkinnedMesh[] = [];
+  const held: THREE.Mesh[] = [];
+  root.traverse((o) => void ((o as THREE.SkinnedMesh).isSkinnedMesh && body.push(o as THREE.SkinnedMesh)));
+  for (const w of weapons) w.traverse((o) => void ((o as THREE.Mesh).isMesh && held.push(o as THREE.Mesh)));
+  const [first] = body;
+  const others = (borrows?.parts ?? []).map((n) => lib.models.get(borrows!.url)!.scene.getObjectByName(n) as THREE.SkinnedMesh);
+  const mapOf = (m: THREE.Mesh) => (m.material as THREE.MeshStandardMaterial).map!;
+  const paints = [{ map: mapOf(first), dyes }, ...(others.length ? [{ map: mapOf(others[0]), dyes: borrows!.dyes }] : [])];
+  const material = (first.material as THREE.MeshStandardMaterial).clone();
+  material.map = paintTogether(paints);
+  for (const m of [...body, ...held]) m.geometry = inPicture(m.geometry, 0, paints.length);
+  for (const part of others) {
+    const copy = new THREE.SkinnedMesh(inPicture(onSkeleton(part, first.skeleton), 1, paints.length), material);
+    copy.bind(first.skeleton, first.bindMatrix);
+    first.parent!.add(copy);
+  }
+  first.material = material;
 }
 
 export function getClip(lib: AssetLibrary, name: string): THREE.AnimationClip {

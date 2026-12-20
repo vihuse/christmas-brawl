@@ -51,6 +51,11 @@ describe('championCard', () => {
     const { special } = championCard(fighter([{ kind: 'frenzy', time: 4, amount: 0.2, low: { below: 0.5, amount: 0.4 } }]));
     expect(special).toBe('+20% speed and attack speed (+40% below 50% HP) for 4 s, 3 hits to charge');
   });
+  it('describes a circle on the floor', () => {
+    const { healer } = CHAMPIONS;
+    const { special } = championCard({ ...healer, skill: { ...healer.skill, chargeHits: 4, effect: { kind: 'area', time: 5, heal: 18, damage: 14 } } });
+    expect(special).toBe('circle for 5 s, heals 18 HP/s, enemies take 14 dmg/s, 4 hits to charge');
+  });
   it('calls a full shield immune', () => {
     const { special } = championCard(fighter([{ kind: 'shield', time: 1.5, amount: 1 }]));
     expect(special).toBe('immune to damage for 1.5 s, 3 hits to charge');

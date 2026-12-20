@@ -5,6 +5,8 @@ import './skillIcon.css';
 const ICONS: Record<SkillDef['icon'], string> = {
   arrow: '<path d="M13 35 39 9M26 9h13v13M13 35H5M13 35v8M19 29h-8M19 29v8"/>',
   shield: '<path d="M24 6 40 12v12c0 10-7 15-16 18C15 39 8 34 8 24V12z"/>',
+  // A plus in a circle.
+  heal: '<circle cx="24" cy="24" r="18"/><path d="M24 15v18M15 24h18"/>',
   // Two crossed axes.
   fury: '<path d="M12 41 34 12M36 41 14 12M29 9c5-3 10-1 13 4l-9 8zM19 9C14 6 9 8 6 13l9 8z"/>',
 };

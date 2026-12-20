@@ -1,9 +1,11 @@
 import * as THREE from 'three';
 import type { DropKind } from '../data/arena';
 import type { StatusKind } from '../data/types';
+import type { Area } from '../sim/arena';
 import type { Vec2 } from '../sim/collision';
 import type { Unit } from '../sim/unit';
 import { ParticlePool } from './particles';
+import { plusGeometry } from './shapes';
 
 const color = (hex: number) => new THREE.Color(hex);
 /** Glow of a heavy shot: yours or an enemy's. */
@@ -11,6 +13,10 @@ const GLOW = { friend: color(0x1e9bff), enemy: color(0xff3a1c) };
 export type Side = keyof typeof GLOW;
 const CORE = color(0xffffff);
 const SPARK = color(0x2fa8ff);
+/** Around a ball of light. */
+const HALO = { friend: color(0x3d8bff), enemy: color(0xff5a3c) };
+/** What rises from a circle that hurts. */
+const HARM = color(0xe0122c);
 const DUST = color(0xf3ecff);
 const ROCK = color(0x9a9da8);
 const LEAF = color(0x58b22c);
@@ -67,13 +73,6 @@ function starGeometry(): THREE.BufferGeometry {
     shape[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r);
   }
   return new THREE.ShapeGeometry(shape);
-}
-
-/** A plus sign, 1 unit wide. */
-function plusGeometry(): THREE.BufferGeometry {
-  const [a, b] = [0.17, 0.5];
-  const corners = [[-a, -b], [a, -b], [a, -a], [b, -a], [b, a], [a, a], [a, b], [-a, b], [-a, a], [-b, a], [-b, -a], [-a, -a]];
-  return new THREE.ShapeGeometry(new THREE.Shape(corners.map(([x, y]) => new THREE.Vector2(x, y))));
 }
 
 /** A lightning bolt, 1 unit high. */
@@ -167,6 +166,21 @@ export class Vfx {
     const pulse = 1 + Math.sin(this.time * 30) * 0.08;
     this.glow.add({ x, y, z, size: 3.4 * pulse, color: GLOW[side] });
     this.glow.add({ x, y, z, size: 1.7 * pulse, color: CORE });
+  }
+
+  /** The light around a ball of light. */
+  halo(x: number, y: number, z: number, side: Side): void {
+    this.glow.add({ x, y, z, size: 1.7 + 0.15 * Math.sin(this.time * 35), color: HALO[side] });
+  }
+
+  /** What rises from a circle that heals: pluses for a friend, red smoke for an enemy. A little each frame. */
+  field({ x, z, radius }: Area, friend: boolean): void {
+    if (!this.puffNow) return;
+    const a = Math.random() * Math.PI * 2;
+    const r = Math.sqrt(Math.random()) * radius * 0.9;
+    const at = { x: x + Math.cos(a) * r, z: z + Math.sin(a) * r };
+    if (friend) this.pluses.add({ ...at, y: 0.3, vy: 1.5, size: 0.6, color: HEAL, life: 0.9 });
+    else this.glow.add({ ...at, y: 0.4, vy: 1.8, size: 1.3, color: HARM, life: 0.7 });
   }
 
   impact(at: Vec2, y: number, heavy: boolean): void {
@@ -347,8 +361,11 @@ export class Vfx {
     this.glow.add({ x: at.x + Math.cos(a) * 0.9 * scale, y: 0.4, z: at.z + Math.sin(a) * 0.9 * scale, vy: 3.2, size: 1.5, color: FIRE, life: 0.5 });
   }
 
-  /** What a unit's statuses look like this frame. The shield bubble is in UnitView. */
-  status(unit: Unit, at: Vec2): void {
+  /**
+   * What a unit's statuses look like this frame. The shield bubble is in UnitView.
+   * @param healed it stands in a circle that heals it
+   */
+  status(unit: Unit, at: Vec2, healed: boolean): void {
     const height = 2.5 * unit.def.scale;
     if (unit.status.has('stun')) {
       for (let i = 0; i < 3; i++) {
@@ -369,7 +386,7 @@ export class Vfx {
       this.glow.add({ x: at.x, y: size * 0.3, z: at.z, size, color: FURY });
       if (low) this.flame(at, unit.def.scale);
     }
-    if (unit.regenerating && this.plusNow) {
+    if ((unit.regenerating || healed) && this.plusNow) {
       const side = () => (Math.random() - 0.5) * 1.3;
       this.pluses.add({ x: at.x + side(), y: 0.9, z: at.z + side(), vy: 1.7, size: 0.75, color: HEAL, life: 1.1 });
     }

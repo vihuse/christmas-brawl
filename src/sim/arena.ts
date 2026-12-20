@@ -4,6 +4,7 @@ import type { DropKind } from '../data/arena';
 import type { Box, Vec2 } from './collision';
 import { mergeTiles, TILE, type ArenaMap } from './map';
 import { PathFinder } from './path';
+import type { Team } from './unit';
 
 /** What players call a box. It blocks units and shots. */
 export interface Crate extends Box {
@@ -21,16 +22,25 @@ export interface Drop extends Vec2 {
   kind: DropKind;
 }
 
+/** What a circle on the floor does while it lasts, in HP per second: its team gets `heal`, all others lose `damage`. */
+export interface Field {
+  team: Team;
+  heal: number;
+  damage: number;
+}
+
 /**
- * A circle on the floor where something is about to happen. One system for all of them: what
- * happens is in the data of the area, see `World.land`.
+ * A circle on the floor where something is about to happen, or happens while it is there. One system
+ * for all of them: what happens is in the data of the area, see `World.land` and `World.pulse`.
  */
 export interface Area extends Vec2 {
   id: number;
   /** Only for the looks. */
-  kind: 'blast' | 'meteor';
+  kind: 'blast' | 'meteor' | 'heal';
   radius: number;
-  /** Seconds until it happens. */
+  /** With this nothing happens at the end: it works while it lasts. */
+  field?: Field;
+  /** Seconds until it happens, or until it is gone. */
   left: number;
   damage: number;
   breaksCover: boolean;

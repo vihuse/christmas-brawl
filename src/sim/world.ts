@@ -4,7 +4,7 @@
 import type { Extras } from '../data/modes';
 import { RESPAWN } from '../data/rules';
 import type { Shot, StatusEffect, StatusKind, UnitDef } from '../data/types';
-import { Arena, type Area, type ArenaEvent } from './arena';
+import { Arena, type Area, type ArenaEvent, type Field } from './arena';
 import type { Box, Vec2 } from './collision';
 import { meleeHits } from './combat';
 import { Crates } from './crates';
@@ -14,6 +14,7 @@ import type { PathFinder } from './path';
 import { Projectiles, type OnHit, type Projectile } from './projectiles';
 import { seededRandom } from './random';
 import { castSkill, type SkillApi } from './skills';
+import { TICK } from './status';
 import type { Locate } from './targeting';
 import { CORPSE_TIME, IDLE, Unit, type Intent, type Team } from './unit';
 
@@ -59,6 +60,11 @@ export type UnitEvent =
 export type WorldView = Pick<World, 'map' | 'arena' | 'solids' | 'units' | 'all' | 'projectiles' | 'places' | 'resultFor'> & {
   locate?: Locate;
 };
+
+/** How many times a circle that lasts still works. The first is half a second after it came, so one can run out of it. */
+const ticksLeft = (left: number) => Math.ceil(left / TICK - 1e-6);
+
+const isIn = (p: Vec2, { x, z, radius }: Area) => Math.hypot(p.x - x, p.z - z) <= radius;
 
 /** Whether an event is about the map and not about a unit. */
 export const isArenaEvent = (e: SimEvent): e is ArenaEvent => !('unit' in e);
@@ -209,7 +215,30 @@ export class World implements SkillApi {
 
   private stepAreas(dt: number): void {
     this.arena.tick(dt);
-    for (const area of [...this.arena.areas]) if (area.left <= 1e-6) this.land(area);
+    for (const area of [...this.arena.areas]) {
+      if (area.field && ticksLeft(area.left + dt) > ticksLeft(area.left)) this.pulse(area, area.field);
+      if (area.left <= 1e-6) this.land(area);
+    }
+  }
+
+  /** A circle that lasts: every half second it heals its team and hurts all others in it. */
+  private pulse(area: Area, { team, heal, damage }: Field): void {
+    const from = this.all.find((u) => u.id === area.by);
+    for (const u of this.units) {
+      if (!u.alive || !isIn(u, area)) continue;
+      if (u.team === team && this.healer(u) !== area) continue;
+      if (u.team === team) u.hp = Math.min(u.def.hp, u.hp + heal * TICK);
+      else this.damage(u, damage * TICK, from);
+    }
+  }
+
+  /** The circle that heals a unit: the strongest it stands in. Several do not add up, or a team of Healers could never be beaten. */
+  private healer(unit: Unit): Area | null {
+    let best: Area | null = null;
+    for (const a of this.arena.areas) {
+      if (a.field?.team === unit.team && isIn(unit, a) && a.field.heal > (best?.field?.heal ?? 0)) best = a;
+    }
+    return best;
   }
 
   /** It happens: everyone in the circle gets hurt, on whatever side they are. */
@@ -217,6 +246,7 @@ export class World implements SkillApi {
     const { id, kind, x, z, radius, crate, by } = area;
     const at = { x, z };
     this.change({ type: 'landed', area: id, kind, at, radius });
+    if (area.field) return;
     if (crate !== undefined) this.change({ type: 'crateGone', crate, at });
     if (area.breaksCover) this.breakCover(at, radius);
     const from = this.all.find((u) => u.id === by);

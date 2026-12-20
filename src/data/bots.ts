@@ -37,6 +37,24 @@ export const PLANS = {
   stayAt: 3.5,
 };
 
+/** Circles that heal. */
+export const HEALING = {
+  /**
+   * A Healer uses hers where it is worth at least this much. Each member of her team in it counts as the share of the whole
+   * healing that they need, up to 1, and each enemy in it as `enemy`. One that is low on HP counts `low` more.
+   */
+  worth: 0.8,
+  enemy: 0.4,
+  low: 0.5,
+  /** Long matches make them use it less, or teams of Healers would play for ever: from `from` to `to`, in seconds, `worth` grows this many times. */
+  tires: { from: 120, to: 300, times: 4 },
+  /** With less than this share of its HP a bot goes into a circle of its team up to this far away, and fights on in there. */
+  goBelow: 0.7,
+  goWithin: 5,
+  /** A melee bot with more than this share of its HP follows an enemy into the enemy's circle. Otherwise it stays out. */
+  bravedAbove: 0.4,
+};
+
 /** Nobody in sight: what it looks for. Low on HP it does not, because attacking would stop its healing. */
 export const HUNT = {
   /** With this share of its HP, or with more friends than enemies nearby, it goes after whom it last saw before it fetches a box. */

@@ -16,6 +16,8 @@
 | Who | Basic | Skill |
 |---|---|---|
 | Archer | `Ranged_2H_Shoot` | `Ranged_2H_Aiming` (play once and hold), then `Ranged_2H_Shoot` from 0.3 s |
+| Barbarian | `Melee_Dualwield_Attack_Chop` | none, a red glow |
+| Healer | `Ranged_Magic_Shoot` | `Ranged_Magic_Raise` from 0.3 s |
 | Tank | `Melee_1H_Attack_Slice_Diagonal` | `Melee_Blocking` (loop while the shield is up) |
 | Skeleton warrior | `Melee_1H_Attack_Slice_Diagonal` | none |
 | Skeleton archer | `Ranged_2H_Shoot` | none |
@@ -24,7 +26,6 @@ Slots for future champions (the pack's 1.1 names differ from the older KayKit na
 
 | Slot | Clip |
 |---|---|
-| `spellcast_shoot` | `Ranged_Magic_Shoot` |
 | `spellcast_charge` | `Ranged_Magic_Spellcasting` (loop) |
 | `2h_spin` | `Melee_2H_Attack_Spin` |
 | `dualwield_stab` | `Melee_Dualwield_Attack_Stab` |

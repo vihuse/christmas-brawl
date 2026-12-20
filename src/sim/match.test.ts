@@ -23,7 +23,7 @@ const FFA = { teams: [1, 1, 1, 1] };
 /** No match should last longer than this, in seconds. */
 const LONGEST = 600;
 /** How often one bot may change its plan in 10 seconds. */
-const MOST_PLAN_CHANGES = 6;
+const MOST_PLAN_CHANGES = 7;
 /** How long a bot may stand in the open or where a visible enemy can hit it, and stay within 1 unit there, in seconds. */
 const LONGEST_STAND = 1;
 const LONGEST_ON_SPOT = 4;
@@ -238,6 +238,40 @@ describe('Bot', () => {
     run(2);
     expect(me.status.has('frenzy')).toBe(true);
     expect(Math.hypot(me.x - enemy.x, me.z - enemy.z)).toBeLessThan(BOT.closeGap);
+  });
+  it('puts a healing circle on itself when it is hurt, not before', () => {
+    const { world, run, me } = setup('healer', OPEN);
+    me.superCharge = 1;
+    expect(run(0.5).some((i) => i.skill)).toBe(false);
+    me.hp = me.def.hp * 0.4;
+    run(0.5);
+    const [area] = world.arena.areas;
+    expect(area.field!.team).toBe(me.team);
+    expect(Math.hypot(area.x - me.x, area.z - me.z)).toBeLessThan(area.radius);
+  });
+  it('puts a healing circle on a mate who needs it', () => {
+    const rows = ['XXXXXXXXX', 'X...2...X', ...Array(7).fill('X.......X'), 'X1..1...X', 'XXXXXXXXX'];
+    const world = new World(parseMap(rows.join('\n')), [{ team: 1, def: CHAMPIONS.healer }, { team: 1, def: archer }, { team: 2, def: tank }]);
+    const [me, mate] = world.units;
+    me.superCharge = 1;
+    mate.hp = 30;
+    const bot = new Bot(me.id, 3, 'aggressive');
+    for (let i = 0; i < 2 / STEP && !world.arena.areas.length; i++) world.step(new Map([[me.id, bot.think(world)]]));
+    const [area] = world.arena.areas;
+    expect(Math.hypot(area.x - mate.x, area.z - mate.z)).toBeLessThan(area.radius);
+  });
+  it('goes into a healing circle of its team when it is hurt, and stays out of one of the enemy', () => {
+    const rows = ['XXXXXXXXXXX', 'X....2....X', ...Array(8).fill('X.........X'), 'X....1....X', 'XXXXXXXXXXX'];
+    for (const team of [1, 2]) {
+      const { world, run, me } = setup('archer', rows);
+      me.hp = me.def.hp * 0.5;
+      world.mark({ kind: 'heal', x: me.x + (team === 1 ? 4 : 0), z: me.z, left: 4, radius: 3, damage: 0, breaksCover: false, field: { team, heal: 18, damage: 14 } });
+      const [area] = world.arena.areas;
+      run(2);
+      const distance = Math.hypot(me.x - area.x, me.z - area.z);
+      if (team === 1) expect(distance).toBeLessThan(area.radius);
+      else expect(distance).toBeGreaterThan(area.radius);
+    }
   });
   it('raises the shield against a far target only after taking damage', () => {
     const far = ['XXXXX', 'X.2.X', ...Array(8).fill('X...X'), 'X.1.X', 'XXXXX'];

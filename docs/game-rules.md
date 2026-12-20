@@ -115,7 +115,7 @@ slow, heal. Each status has a visual hook.
   `skill.specialHitCharge` (Archer 0.5, Tank 0). Using the skill empties it, death resets it,
   and damage taken does not charge it.
 - A skill is data: charge, windup, aim shape and an effect. `src/sim/skills.ts` has one function per
-  effect kind (`shot`, `self`). Add a kind there for new sorts of skill.
+  effect kind (`shot`, `self`, `area`). Add a kind there for new sorts of skill.
 - Being stunned cancels a skill that has not gone off yet and gives the charge back.
 - `Shot.heavy` turns on the glow, the trail and the screen shake.
 
@@ -134,10 +134,18 @@ Stats and skills are data (hp, speed, radius, model, tint, scale, basic, skill)
    Basic: both axes sweep outwards, 3 ammo. Special "Frenzy": 4 s of faster running and attacks, 20% more, 40% while below half of the HP.
    Usable whenever it is charged, by 4 basic hits. Only two levels, and damage per hit stays. A red glow, clearly bigger at the second level.
 
+4. HEALER: Mage body, Rogue head, orange hair, white and green, an open book in the left hand.
+   Basic: ball of light, medium range, 3 ammo. Special: a circle on the floor for 5 s, radius 3, up to 7 away, charged by 4 basic hits. It heals
+   her team and herself, and hurts enemies. Aimed like a throw; a tap puts it around herself (`tapOnSelf`). The spot is fixed when she starts.
+   - It is an `Area` with a `field`: `World.pulse` heals and hurts every 0.5 s, and it ends without a blast.
+   - Its damage does not charge the special, but a kill by it is hers. Shields block it like any damage.
+   - Circles of one team do not add up: each unit gets the strongest it stands in. Otherwise two teams of Healers could never beat each other.
+     Those of different enemies do add up.
+
 ## Names and text
 - Players see "Special", never skill or super. Code names can stay.
-- Players see the Tank as "Gregor", the Archer as "HikkenDJ" and the Barbarian as "L4k3met0" (`name` in `champions.ts`). Code, docs and logs say
-  `tank`, `archer` and `barbarian`.
+- Players see the Tank as "Gregor", the Archer as "HikkenDJ", the Barbarian as "L4k3met0" and the Healer as "Judini" (`name` in
+  `champions.ts`). Code, docs and logs say `tank`, `archer`, `barbarian` and `healer`.
 - Names over the units: `Match.names` (`src/sim/names.ts`), by unit id, for the whole match. Those of bots come from `src/data/botNames.ts`, which
   the user edits. Online the server picks them and sends them in `start`. `Hud` draws them behind all HP bars, only for units in `shown`, so never for someone hidden.
 - A champion shows a name, numbers and one "Special" line, all written from the data by

@@ -13,6 +13,8 @@ import { dressUnit, plainLook } from './unitMaterial';
 const RUN_CLIP_SPEED = 5.5;
 /** Longest attack pose, so arms return to running soon after the hit. */
 const ATTACK_POSE_TIME = 0.6;
+/** The part of the Healer's special in which the arms go up. */
+const RAISE = { from: 0.3, speed: 1.5, time: 0.7 };
 /** Stunned units barely breathe. */
 const STUNNED_IDLE_SPEED = 0.25;
 /** Bodies sink into the floor at the end of their time. */
@@ -78,6 +80,8 @@ export class UnitView {
       this.animator.act(COMBAT[asset.basic][0].clip, basic.animFrom, basic.animSpeed * this.unit.status.attackRate, ATTACK_POSE_TIME);
     } else if (event.type === 'skill' && asset.skill === 'aim_shoot_2h') {
       this.animator.act(COMBAT.aim_shoot_2h[0].clip, 0, 1, 1);
+    } else if (event.type === 'skill' && asset.skill === 'spellcast_area') {
+      this.animator.act(COMBAT.spellcast_area[0].clip, RAISE.from, RAISE.speed, RAISE.time);
     } else if (event.type === 'skillLanded' && asset.skill === 'aim_shoot_2h') {
       const [, shoot] = COMBAT.aim_shoot_2h;
       this.animator.act(shoot.clip, shoot.from, 1, ATTACK_POSE_TIME);

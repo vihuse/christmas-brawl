@@ -14,6 +14,11 @@ under 30% HP (archer). They respect bushes, cover and statuses.
   clear. Self skills: after taking damage, and melee bots also to close in within 8 units. Skill level is data in `src/data/bots.ts`.
 - A frenzy is for going in: once charged, they use it when an enemy is within 8 units and in the clear, never to run away. They do not retreat
   while it lasts, because it is strongest when they are hurt.
+- Healing circles (`HEALING`): a Healer puts hers on a mate or herself, moved a little towards the enemy, where it is worth enough: HP that its
+  team needs, more for who is low, and enemies in it. In long matches it has to be worth more, or teams of Healers would play for ever.
+  Hurt bots go into a circle of their team and fight on in there. They go around one of the enemy, only melee bots with enough HP follow
+  an enemy into it.
+- Directions because of circles have a `Steering` of their own (`toCircle`). One for both turned to and fro.
 - Aggressive is the base: the user prefers it to a bot that hesitates. `src/sim/botPlan.ts` picks a plan (fight, retreat, hide, help, regroup) and keeps
   it 3 to 5 s. Only a dead mate, low HP, an almost dead enemy, the first enemy that comes near or losing its mates changes it earlier, each once.
   A test limits the changes.

@@ -3,6 +3,16 @@
 One entry per milestone, newest first. How things work now is in `CLAUDE.md`.
 Everything before M7 is in [progress-old.md](progress-old.md).
 
+## M9.1: Barbarian and Healer (2026-12-20)
+- L4k3met0: two axes, and a frenzy with two levels that follows his HP while it lasts. Judini: balls of light, and a circle that heals her team and
+  hurts enemies, green with a plus for the own team and red with a cross for enemies.
+- Circles of one team do not add up, and bots with a Healer use them less after 2 minutes. Before that 12 of 40 matches of six Healers were
+  not over after 30 minutes. Now the longest of 200 matches with Healers only took 15 minutes, half of those of 3 v 3 about 5.
+- 1,050 bot matches with random champions in all setups ended, the longest after 5:49 (3 v 3). Among bots Gregor wins most and L4k3met0 little
+  in free-for-alls. That says little about people: the user tunes.
+- Bots may change plans 7 times in 10 s in the test, instead of 6: one HikkenDJ in 480 does.
+- `PROTOCOL` is 10: old pages do not know the two.
+
 ## Boxes count hits (2026-12-19)
 - Boxes and barrels have no HP any more. 3 hits break them, the same for every champion, the special and the damage buff. Before, Gregor
   needed 2 and HikkenDJ 3.

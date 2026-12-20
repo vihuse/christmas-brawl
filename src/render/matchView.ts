@@ -162,13 +162,15 @@ export class MatchView {
       const seen = canSee(this.team, unit, world.units);
       view.update(dt, alpha, seen);
       if (!seen) continue;
-      vfx.status(unit, view.pose);
+      const healed = unit.alive && unit.hp < unit.def.hp && world.arena.areas.some((a) => a.field?.team === unit.team && Math.hypot(a.x - unit.x, a.z - unit.z) <= a.radius);
+      vfx.status(unit, view.pose, healed);
       if (unit.alive) this.shown.push(this.bars[i]);
     }
     this.projectiles.update(alpha);
     const { arena } = world;
     this.crates.update(arena.crates, dt);
-    this.areas.update(arena.areas);
+    this.areas.update(arena.areas, this.team);
+    for (const area of arena.areas) if (area.field) vfx.field(area, area.field.team === this.team);
     const falling = this.meteor.update(arena.areas);
     if (falling) vfx.burn(falling);
     for (const c of arena.crates) {
@@ -237,6 +239,8 @@ export class MatchView {
       case 'taken':
         return vfx.taken(e.at, e.kind);
       case 'landed': {
+        // One that heals just runs out.
+        if (e.kind === 'heal') return;
         vfx.blast(e.at, e.radius);
         const { x, z } = this.followed.pose;
         if (Math.hypot(e.at.x - x, e.at.z - z) <= IMPACT_RANGE) this.view.shake();

@@ -34,10 +34,13 @@ import type { UnitDef } from './types';
  *   specialHitCharge  how many basic hits each enemy hit by the special itself counts as:
  *                 0.5 with chargeHits 4 and 3 enemies hit fills 1.5 of 4. 0 turns it off
  *   windup        seconds from the release to the effect
- *   aim           the shape drawn while aiming: line, cone, circle or self
+ *   aim           the shape drawn while aiming: line, cone, circle or self. A circle has castRange (how far
+ *                 away its middle can be) and radius (its size); tapOnSelf: a tap puts it around the unit itself
  *   effect 'shot'    a projectile: damage, range, speed, radius as above, and
  *                    pierce (goes through units), onHit (a status), heavy (glow and shake)
  *   effect 'self'    a list of statuses on the unit itself
+ *   effect 'area'    a circle on the floor, with the size of the aim, for `time` seconds. HP per second: `heal` for
+ *                    team mates and the unit itself, `damage` for enemies. They come every half second, in halves
  *
  * Statuses: time in seconds. amount is a share from 0 to 1 for shield (damage
  * blocked, 1 = immune; stun and other statuses still work), slow (speed lost), haste (move speed gained) and frenzy (move and
@@ -157,6 +160,36 @@ export const CHAMPIONS = {
         // Faster running and attacks, not more damage. Two levels: the second one below half of the HP.
         statuses: [{ kind: 'frenzy', time: 4, amount: 0.2, low: { below: 0.5, amount: 0.4 } }],
       },
+    },
+  },
+  healer: {
+    name: 'Judini',
+    asset: CHARACTERS.healer,
+    hp: 170,
+    speed: 5,
+    radius: 0.5,
+    scale: 1,
+    basic: {
+      kind: 'projectile',
+      damage: 17,
+      range: 9,
+      speed: 15,
+      radius: 0.25,
+      light: true,
+      windup: 0.12,
+      cooldown: 0.35,
+      animFrom: 0.02,
+      animSpeed: 1.5,
+      ammo: { max: 3, rechargeTime: 1.1 },
+    },
+    skill: {
+      name: 'Healing Circle',
+      icon: 'heal',
+      chargeHits: 4,
+      specialHitCharge: 0,
+      windup: 0.2,
+      aim: { kind: 'circle', castRange: 7, radius: 3, tapOnSelf: true },
+      effect: { kind: 'area', time: 5, heal: 18, damage: 14 },
     },
   },
 } satisfies Record<string, UnitDef>;

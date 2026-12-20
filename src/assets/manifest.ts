@@ -6,6 +6,20 @@
 // The server (Cloudflare) has no Vite and no BASE_URL, and uses only the names.
 const BASE = `${import.meta.env?.BASE_URL ?? './'}assets`;
 
+/** Gives some colours of a picture another one. Hues in degrees, the rest from 0 to 1. */
+export interface Dye {
+  /** Which colours: from one hue up to another, past 360 if the first is bigger. */
+  from: number;
+  to: number;
+  /** Only colours stronger than this, and darker than that. */
+  strongerThan: number;
+  darkerThan?: number;
+  hue: number;
+  strength: number;
+  /** New lightness: the old one times the first number plus the second, at most the third. */
+  light: [times: number, plus: number, most: number];
+}
+
 /** Logical animations every unit has. Attacks and skills are set per character. */
 export type AnimKey = 'idle' | 'run' | 'walk' | 'hit' | 'death' | 'spawn';
 
@@ -51,8 +65,9 @@ export const COMBAT = {
   melee_1h: [{ clip: 'Melee_1H_Attack_Slice_Diagonal' }],
   block: [{ clip: 'Melee_Blocking', loop: true }],
   dualwield_chop: [{ clip: 'Melee_Dualwield_Attack_Chop' }],
-  // Future champions:
   spellcast_shoot: [{ clip: 'Ranged_Magic_Shoot' }],
+  spellcast_area: [{ clip: 'Ranged_Magic_Raise' }],
+  // Future champions:
   spellcast_charge: [{ clip: 'Ranged_Magic_Spellcasting', loop: true }],
   '2h_spin': [{ clip: 'Melee_2H_Attack_Spin' }],
   dualwield_stab: [{ clip: 'Melee_Dualwield_Attack_Stab' }],
@@ -83,6 +98,12 @@ export interface WeaponAttachment {
 export interface CharacterAsset {
   url: string;
   attachments: WeaponAttachment[];
+  /** Body parts, by the names of their meshes, that this character does not have. */
+  without?: readonly string[];
+  /** Parts of another character to wear instead. */
+  borrows?: { url: string; parts: readonly string[]; dyes?: readonly Dye[] };
+  /** New colours for the body and what it holds. */
+  dyes?: readonly Dye[];
   /** Per-character clip overrides on top of DEFAULT_ANIMS. */
   anims?: Partial<Record<AnimKey, string>>;
   basic: CombatKey;
@@ -96,6 +117,7 @@ export const WEAPONS = {
   knightShield: `${BASE}/weapons/shield_badge_color.gltf`,
   knightSword: `${BASE}/weapons/sword_1handed.gltf`,
   barbarianAxe: `${BASE}/weapons/axe_1handed.gltf`,
+  spellbook: `${BASE}/weapons/spellbook_open.gltf`,
   skeletonBlade: `${BASE}/weapons/Skeleton_Blade.gltf`,
   skeletonShield: `${BASE}/weapons/Skeleton_Shield_Small_A.gltf`,
   skeletonCrossbow: `${BASE}/weapons/Skeleton_Crossbow.gltf`,
@@ -129,6 +151,26 @@ export const CHARACTERS = {
       { weapon: 'barbarianAxe', bone: BONES.handLeft },
     ],
     basic: 'dualwield_chop',
+  },
+  /** Healer champion: the Mage without a hat, in white and green, with the long hair of the Rogue in orange. */
+  healer: {
+    url: `${BASE}/characters/Mage.glb`,
+    attachments: [{ weapon: 'spellbook', bone: BONES.handLeft }],
+    without: ['Mage_Hat', 'Mage_Head'],
+    borrows: {
+      url: `${BASE}/characters/Rogue.glb`,
+      parts: ['Rogue_Head'],
+      // Brown hair becomes orange. Skin is lighter.
+      dyes: [{ from: 6, to: 30, strongerThan: 0.2, darkerThan: 0.62, hue: 22, strength: 0.92, light: [1.25, 0.08, 0.62] }],
+    },
+    dyes: [
+      // Purple becomes white, red and brown become green.
+      { from: 200, to: 290, strongerThan: 0.12, hue: 42, strength: 0.45, light: [0.35, 0.72, 0.93] },
+      { from: 290, to: 6, strongerThan: 0.35, hue: 145, strength: 0.6, light: [0.95, 0, 1] },
+      { from: 6, to: 30, strongerThan: 0.25, darkerThan: 0.55, hue: 145, strength: 0.55, light: [0.85, 0, 1] },
+    ],
+    basic: 'spellcast_shoot',
+    skill: 'spellcast_area',
   },
 } satisfies Record<string, CharacterAsset>;
 export type CharacterKey = keyof typeof CHARACTERS;
