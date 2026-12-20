@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { arena01 } from '../data/maps/arena01';
+import { CHAMPION_KEYS } from '../data/picks';
 import { parseMap } from '../sim/map';
 import { randomBots, type LobbyPlan } from './lobby';
 import { PROTOCOL, type Goodbye, type RoomMessage, type ServerMessage, type Snapshot, type StartMessage } from './messages';
@@ -209,7 +210,7 @@ describe('Room: what everyone picks', () => {
     for (const p of [a, b]) p.say({ t: 'pick', champion: 'random' });
     expect(a.room.players[0].champion).toBe('random');
     rig.go(a, b);
-    for (const { champion } of a.start!.slots) expect(['archer', 'tank']).toContain(champion);
+    for (const { champion } of a.start!.slots) expect(CHAMPION_KEYS).toContain(champion);
     expect(a.start!.slots).toEqual(b.start!.slots);
     // The next match is a surprise again.
     expect(a.room.players[0].champion).toBe('random');

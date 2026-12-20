@@ -19,6 +19,9 @@ const FIRE = color(0xff6a1a);
 const EMBER = color(0xff1e08);
 const SMOKE = color(0x3d3640);
 const POWER = color(0xff2f6e);
+const FURY = color(0xff2210);
+/** Size of the red light around a frenzied unit: normal, and at its second level. */
+const FURY_SIZE = { normal: 3, low: 5.2 };
 const EDGE = color(0x2b2430);
 const STAR = color(0xffc21a);
 const STAR_EDGE = color(0x6b3200);
@@ -337,6 +340,13 @@ export class Vfx {
     this.glow.add({ x: at.x, y: scale, z: at.z, size: 6 * scale, color: CORE, life: 0.22 });
   }
 
+  /** One small flame that rises from a unit at the second level of its frenzy. */
+  private flame(at: Vec2, scale: number): void {
+    if (!this.puffNow) return;
+    const a = Math.random() * Math.PI * 2;
+    this.glow.add({ x: at.x + Math.cos(a) * 0.9 * scale, y: 0.4, z: at.z + Math.sin(a) * 0.9 * scale, vy: 3.2, size: 1.5, color: FIRE, life: 0.5 });
+  }
+
   /** What a unit's statuses look like this frame. The shield bubble is in UnitView. */
   status(unit: Unit, at: Vec2): void {
     const height = 2.5 * unit.def.scale;
@@ -351,6 +361,13 @@ export class Vfx {
     }
     if (unit.status.has('strength')) {
       this.glow.add({ x: at.x, y: 0.3, z: at.z, size: 3.6 * unit.def.scale * (1 + 0.1 * Math.sin(this.time * 10)), color: POWER });
+    }
+    if (unit.status.has('frenzy')) {
+      const low = unit.status.isLow('frenzy');
+      const size = FURY_SIZE[low ? 'low' : 'normal'] * unit.def.scale * (1 + (low ? 0.12 : 0.06) * Math.sin(this.time * (low ? 20 : 12)));
+      // High enough for its lower edge not to go into the floor.
+      this.glow.add({ x: at.x, y: size * 0.3, z: at.z, size, color: FURY });
+      if (low) this.flame(at, unit.def.scale);
     }
     if (unit.regenerating && this.plusNow) {
       const side = () => (Math.random() - 0.5) * 1.3;

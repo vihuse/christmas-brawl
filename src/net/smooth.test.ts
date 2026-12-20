@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { BOXES } from '../data/arena';
 import type { Intent } from '../sim/unit';
 import type { LagOptions } from './connection';
 import type { LocalServer } from './localServer';
 import { STEP } from '../sim/world';
 import { playOnline } from './testRig';
 
-/** A unit runs 0.17 to 0.18 per step, and more with the speed of a box. A step this much longer looks like a jump. */
-const JUMP = 0.25;
+/** A step this many times as long as the unit runs looks like a jump. */
+const JUMP = 1.45;
+/** The others are drawn at most this many frames late, a second with the pauses of a bad line. */
+const LATE = 90;
 
 const busy = (step: number): Partial<Intent> => {
   const a = Math.floor(step / 20) * 1.7;
@@ -43,14 +44,19 @@ function jumps({ uneven, ...lag }: Partial<LagOptions> & { uneven?: boolean }): 
     for (const u of rig.real.world.units) Object.defineProperty(u, 'hp', { get: () => 100, set: () => {} });
     const enemy = rig.match.world.units.find((u) => u !== rig.match.me)!;
     let last: { x: number; z: number } | null = null;
+    // The picture is late, so what made it fast may already be over on the server.
+    const rates: number[] = [];
     rig.run(20, () => {
+      const { status, def } = rig.real.world.all[enemy.id];
+      rates.push(def.speed * STEP * Math.max(1, status.moveRate));
+      if (rates.length > LATE) rates.shift();
       if (enemy.unseen) return void (last = null);
       const { x, z } = enemy;
       if (last && x === last.x && z === last.z) return;
       const moved = last ? Math.hypot(x - last.x, z - last.z) : 0;
       last = { x, z };
       found.steps++;
-      const fast = rig.real.world.all[enemy.id].status.has('haste') ? 1 + BOXES.speed.share : 1;
+      const fast = Math.max(...rates);
       if (moved > JUMP * fast) found.jumps++;
       found.biggest = Math.max(found.biggest, moved);
     });

@@ -41,8 +41,8 @@ const SLIDE = 0.06;
 const LEAST_SLIDE = 0.02;
 /** Further than this, in world units, it jumps. */
 const FAR_OFF = 3;
-/** Nobody runs this far in a step: the picture skipped some time, after a hiccup. */
-const SKIPPED = 0.3;
+/** Nobody runs this far in a step, not even in a frenzy with the speed of a box: the picture skipped some time, after a hiccup. */
+const SKIPPED = 0.4;
 /** Someone who is out and watches their team says so every this many steps (1 s). */
 const WATCHING = 30;
 /** Own events this many steps apart can still be the same one. */
@@ -364,7 +364,7 @@ export class OnlineMatch implements Play {
       const [, , , , , hp, calm, statuses] = wire;
       unit.hp = hp;
       unit.calmFor = calm ? REGEN.delay : 0;
-      unit.status.load(statuses.map(([kind, left, amount]) => [kind, left, amount, 0]));
+      unit.status.load(statuses.map(([kind, left, amount, low]) => [kind, left, amount, 0, low]));
     }
   }
 

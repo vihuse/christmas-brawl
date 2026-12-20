@@ -105,6 +105,8 @@ slow, heal. Each status has a visual hook.
   same kind twice keeps the longer time and the higher amount. Poison and heal tick every 0.5 s.
 - `strength` is more damage on attacks and the special, not on explosions.
 - `haste` speeds up running only, `frenzy` running and attacks.
+- A status may have a second amount, `low: { below, amount }`, for while its unit has less than that share of its HP. `StatusSet` looks at
+  the HP each time, so it changes live, also in the prediction and for the others online. `isLow` tells the looks.
 - Give `applyStatus` a source for anything that deals damage over time. The source
   is `by` in the `death` event.
 - Super charge, no cooldowns: `Unit.superCharge` goes from 0 to 1 per hit.
@@ -128,13 +130,14 @@ Stats and skills are data (hp, speed, radius, model, tint, scale, basic, skill)
    Basic: short melee arc, 3 ammo like the Archer. Special "Shield" (Bulwark in some code): immune to damage for 1.5 s,
    not to statuses, charged by 3 basic hits. Anims: 1H melee / block loop.
 
-Next ones, after the roadmap: Necromancer, Healer, Shadow, Barbarian. Show the user a lineup from the game
-camera before building any. Animation slots already reserved: spellcast_shoot,
-spellcast_charge, 2h_spin, dualwield_stab, throw.
+3. BARBARIAN: scale 1.12, bear hat, an axe in each hand. Between the two others in HP, the fastest.
+   Basic: both axes sweep outwards, 3 ammo. Special "Frenzy": 4 s of faster running and attacks, 20% more, 40% while below half of the HP.
+   Usable whenever it is charged, by 4 basic hits. Only two levels, and damage per hit stays. A red glow, clearly bigger at the second level.
 
 ## Names and text
 - Players see "Special", never skill or super. Code names can stay.
-- Players see the Tank as "Gregor" and the Archer as "HikkenDJ" (`name` in `champions.ts`). Code, docs and logs say `tank` and `archer`.
+- Players see the Tank as "Gregor", the Archer as "HikkenDJ" and the Barbarian as "L4k3met0" (`name` in `champions.ts`). Code, docs and logs say
+  `tank`, `archer` and `barbarian`.
 - Names over the units: `Match.names` (`src/sim/names.ts`), by unit id, for the whole match. Those of bots come from `src/data/botNames.ts`, which
   the user edits. Online the server picks them and sends them in `start`. `Hud` draws them behind all HP bars, only for units in `shown`, so never for someone hidden.
 - A champion shows a name, numbers and one "Special" line, all written from the data by

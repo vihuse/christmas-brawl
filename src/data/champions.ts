@@ -42,6 +42,8 @@ import type { UnitDef } from './types';
  * Statuses: time in seconds. amount is a share from 0 to 1 for shield (damage
  * blocked, 1 = immune; stun and other statuses still work), slow (speed lost), haste (move speed gained) and frenzy (move and
  * attack speed gained), and HP per second for poison and heal.
+ * low           another amount while the unit has less than `below` of its HP, 0.5 is half. It changes
+ *               live, back and forth with the HP. Without it there is one amount only
  *
  * The champion cards are written from these numbers (src/ui/championCard.ts).
  * After a change, `npm run balance` plays 200 bot duels and shows who wins.
@@ -122,6 +124,38 @@ export const CHAMPIONS = {
         kind: 'self',
         // Immune for a moment. To try instead: time 3, amount 0.7.
         statuses: [{ kind: 'shield', time: 1.5, amount: 1 }],
+      },
+    },
+  },
+  barbarian: {
+    name: 'L4k3met0',
+    asset: CHARACTERS.barbarian,
+    hp: 240,
+    speed: 5.5,
+    radius: 0.6,
+    scale: 1.12,
+    basic: {
+      kind: 'melee',
+      damage: 26,
+      range: 2.7,
+      arc: 110,
+      windup: 0.18,
+      cooldown: 0.35,
+      animFrom: 0.25,
+      animSpeed: 1.4,
+      ammo: { max: 3, rechargeTime: 0.75 },
+    },
+    skill: {
+      name: 'Frenzy',
+      icon: 'fury',
+      chargeHits: 4,
+      specialHitCharge: 0,
+      windup: 0,
+      aim: { kind: 'self', radius: 1.6 },
+      effect: {
+        kind: 'self',
+        // Faster running and attacks, not more damage. Two levels: the second one below half of the HP.
+        statuses: [{ kind: 'frenzy', time: 4, amount: 0.2, low: { below: 0.5, amount: 0.4 } }],
       },
     },
   },

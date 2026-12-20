@@ -3,7 +3,7 @@
 import type { ChampionKey } from '../data/champions';
 import { EXTRA_KEYS, extrasOf, isSetup, MOST_PLACES } from '../data/modes';
 import { isPick, type ChampionPick } from '../data/picks';
-import type { StatusKind } from '../data/types';
+import type { LowHp, StatusKind } from '../data/types';
 import type { Vec2 } from '../sim/collision';
 import { clampLength } from '../sim/movement';
 import type { Intent, SavedUnit, Team } from '../sim/unit';
@@ -12,7 +12,7 @@ import type { SimEvent } from '../sim/world';
 import type { LobbyPlan } from './lobby';
 
 /** Goes up when an old page could not play with a new server. The page then has to reload. */
-export const PROTOCOL = 9;
+export const PROTOCOL = 10;
 
 /** The server sends a snapshot after every this many sim steps: 15 per second. */
 export const SNAPSHOT_EVERY = 2;
@@ -57,7 +57,7 @@ export type ClientMessage =
 /** `calm` is 1 while it heals outside combat. */
 export type WireUnit = [
   id: number, x: number, z: number, facing: number, gait: number, hp: number, calm: 0 | 1,
-  statuses: [kind: StatusKind, left: number, amount: number][],
+  statuses: [kind: StatusKind, left: number, amount: number, low?: LowHp][],
 ];
 /** `special` is 1 for the shot of a skill, 0 for a basic attack. `left` is how far it can still fly. */
 export type WireShot = [id: number, owner: number, special: 0 | 1, x: number, z: number, dx: number, dz: number, left: number];

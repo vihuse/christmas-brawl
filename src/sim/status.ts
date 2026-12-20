@@ -1,5 +1,5 @@
 // Status effects on one unit. Generic: no champion or skill is named here.
-import type { StatusEffect, StatusKind } from '../data/types';
+import type { LowHp, StatusEffect, StatusKind } from '../data/types';
 import type { Unit } from './unit';
 
 /** Poison and heal act in steps of this many seconds, not every frame. */
@@ -8,26 +8,31 @@ export const TICK = 0.5;
 interface Active {
   left: number;
   amount: number;
+  low?: LowHp;
   /** Who caused it. Damage over time counts as theirs. */
   source?: Unit;
   sinceTick: number;
 }
 
 /** One active status as plain data. Who caused it is not in it. */
-export type SavedStatus = [kind: StatusKind, left: number, amount: number, sinceTick: number];
+export type SavedStatus = [kind: StatusKind, left: number, amount: number, sinceTick: number, low?: LowHp];
 
 export class StatusSet {
   private readonly active = new Map<StatusKind, Active>();
+
+  /** @param hpShare the HP that the unit has now, from 0 to 1 */
+  constructor(private readonly hpShare: () => number = () => 1) {}
 
   /**
    * A second effect of the same kind never shortens or weakens the first.
    * The one who caused the stronger effect keeps the credit; the newer one if they are equal.
    */
-  add({ kind, time, amount = 0 }: StatusEffect, source?: Unit): void {
+  add({ kind, time, amount = 0, low }: StatusEffect, source?: Unit): void {
     const old = this.active.get(kind);
     this.active.set(kind, {
       left: Math.max(time, old?.left ?? 0),
       amount: Math.max(amount, old?.amount ?? 0),
+      low: low ?? old?.low,
       source: old && old.amount > amount ? old.source : source,
       sinceTick: old?.sinceTick ?? 0,
     });
@@ -39,6 +44,11 @@ export class StatusSet {
   /** Seconds left, 0 if not active. */
   left(kind: StatusKind): number {
     return this.active.get(kind)?.left ?? 0;
+  }
+  /** Active, and at its other amount because the unit is low on HP. */
+  isLow(kind: StatusKind): boolean {
+    const low = this.active.get(kind)?.low;
+    return low !== undefined && this.hpShare() < low.below;
   }
   get kinds(): StatusKind[] {
     return [...this.active.keys()];
@@ -77,12 +87,12 @@ export class StatusSet {
   }
 
   save(): SavedStatus[] {
-    return [...this.active].map(([kind, s]) => [kind, s.left, s.amount, s.sinceTick]);
+    return [...this.active].map(([kind, { left, amount, sinceTick, low }]) => (low ? [kind, left, amount, sinceTick, low] : [kind, left, amount, sinceTick]));
   }
 
   load(saved: readonly SavedStatus[]): void {
     this.active.clear();
-    for (const [kind, left, amount, sinceTick] of saved) this.active.set(kind, { left, amount, sinceTick });
+    for (const [kind, left, amount, sinceTick, low] of saved) this.active.set(kind, { left, amount, sinceTick, low });
   }
 
   clear(): void {
@@ -107,6 +117,7 @@ export class StatusSet {
   }
 
   private amount(kind: StatusKind): number {
-    return this.active.get(kind)?.amount ?? 0;
+    const status = this.active.get(kind);
+    return (this.isLow(kind) ? status?.low?.amount : status?.amount) ?? 0;
   }
 }

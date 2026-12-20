@@ -59,7 +59,8 @@ export class Planner {
   step(me: Unit, target: Unit | null, units: World['units']): Plan {
     for (const u of units) if (u.team === me.team && u !== me && !this.mates.includes(u)) this.mates.push(u);
     const living = this.mates.reduce((n, m) => n + (m.alive ? 1 : 0), 0);
-    const low = share(me) < this.lowHp;
+    // In a frenzy it is strongest when it is hurt, so it fights on until that is over.
+    const low = share(me) < this.lowHp && !me.status.has('frenzy');
     const weak = target !== null && this.isWeak(me, target);
     // Someone comes near: alone or not, it thinks again.
     const close = target !== null && apart(me, target) <= PLANS.nearby;

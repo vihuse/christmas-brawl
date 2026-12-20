@@ -50,6 +50,7 @@ export const COMBAT = {
   aim_shoot_2h: [{ clip: 'Ranged_2H_Aiming', hold: true }, { clip: 'Ranged_2H_Shoot', from: 0.3 }],
   melee_1h: [{ clip: 'Melee_1H_Attack_Slice_Diagonal' }],
   block: [{ clip: 'Melee_Blocking', loop: true }],
+  dualwield_chop: [{ clip: 'Melee_Dualwield_Attack_Chop' }],
   // Future champions:
   spellcast_shoot: [{ clip: 'Ranged_Magic_Shoot' }],
   spellcast_charge: [{ clip: 'Ranged_Magic_Spellcasting', loop: true }],
@@ -94,6 +95,7 @@ export const WEAPONS = {
   crossbowBolt: `${BASE}/weapons/arrow_crossbow.gltf`,
   knightShield: `${BASE}/weapons/shield_badge_color.gltf`,
   knightSword: `${BASE}/weapons/sword_1handed.gltf`,
+  barbarianAxe: `${BASE}/weapons/axe_1handed.gltf`,
   skeletonBlade: `${BASE}/weapons/Skeleton_Blade.gltf`,
   skeletonShield: `${BASE}/weapons/Skeleton_Shield_Small_A.gltf`,
   skeletonCrossbow: `${BASE}/weapons/Skeleton_Crossbow.gltf`,
@@ -118,6 +120,15 @@ export const CHARACTERS = {
     ],
     basic: 'melee_1h',
     skill: 'block',
+  },
+  /** Barbarian champion. */
+  barbarian: {
+    url: `${BASE}/characters/Barbarian.glb`,
+    attachments: [
+      { weapon: 'barbarianAxe', bone: BONES.handRight },
+      { weapon: 'barbarianAxe', bone: BONES.handLeft },
+    ],
+    basic: 'dualwield_chop',
   },
 } satisfies Record<string, CharacterAsset>;
 export type CharacterKey = keyof typeof CHARACTERS;

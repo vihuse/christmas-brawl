@@ -79,7 +79,7 @@ export class Unit {
   /** The same for the skill. */
   skillDir: Vec2;
   readonly attack: AttackState;
-  readonly status = new StatusSet();
+  readonly status = new StatusSet(() => this.hp / this.def.hp);
   /** 0 to 1. Hits fill it; the skill needs all of it. */
   superCharge = 0;
   /** Seconds since it last attacked or took damage. */

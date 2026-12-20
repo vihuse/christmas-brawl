@@ -75,7 +75,7 @@ export class UnitView {
     const { asset, basic } = this.unit.def;
     if (event.type === 'hit' && event.amount > 0) this.look.uFlash.value = 1;
     if (event.type === 'attack') {
-      this.animator.act(COMBAT[asset.basic][0].clip, basic.animFrom, basic.animSpeed, ATTACK_POSE_TIME);
+      this.animator.act(COMBAT[asset.basic][0].clip, basic.animFrom, basic.animSpeed * this.unit.status.attackRate, ATTACK_POSE_TIME);
     } else if (event.type === 'skill' && asset.skill === 'aim_shoot_2h') {
       this.animator.act(COMBAT.aim_shoot_2h[0].clip, 0, 1, 1);
     } else if (event.type === 'skillLanded' && asset.skill === 'aim_shoot_2h') {

@@ -47,6 +47,10 @@ describe('championCard', () => {
       'blocks 60% damage for 3 s, +35% speed for 2 s, 3 hits to charge',
     );
   });
+  it('says both levels of a frenzy', () => {
+    const { special } = championCard(fighter([{ kind: 'frenzy', time: 4, amount: 0.2, low: { below: 0.5, amount: 0.4 } }]));
+    expect(special).toBe('+20% speed and attack speed (+40% below 50% HP) for 4 s, 3 hits to charge');
+  });
   it('calls a full shield immune', () => {
     const { special } = championCard(fighter([{ kind: 'shield', time: 1.5, amount: 1 }]));
     expect(special).toBe('immune to damage for 1.5 s, 3 hits to charge');

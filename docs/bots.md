@@ -12,6 +12,8 @@ under 30% HP (archer). They respect bushes, cover and statuses.
 - `src/sim/bot.ts` returns an Intent per step from what its team can see. No other access.
 - They play champions, not skeletons. Shot skills: when a target is in range and in the
   clear. Self skills: after taking damage, and melee bots also to close in within 8 units. Skill level is data in `src/data/bots.ts`.
+- A frenzy is for going in: once charged, they use it when an enemy is within 8 units and in the clear, never to run away. They do not retreat
+  while it lasts, because it is strongest when they are hurt.
 - Aggressive is the base: the user prefers it to a bot that hesitates. `src/sim/botPlan.ts` picks a plan (fight, retreat, hide, help, regroup) and keeps
   it 3 to 5 s. Only a dead mate, low HP, an almost dead enemy, the first enemy that comes near or losing its mates changes it earlier, each once.
   A test limits the changes.

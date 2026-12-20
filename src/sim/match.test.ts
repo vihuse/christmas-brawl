@@ -43,19 +43,26 @@ describe('Match', () => {
   it('gives bots what was picked for them, and others of the team something else', () => {
     for (let seed = 1; seed < 8; seed++) {
       const { world } = new Match(map, { teams: [2, 2], bots: [['random'], ['random', 'tank']] }, [{ team: 1, champion: 'tank' }], seed);
-      expect(world.units.map((u) => u.def)).toEqual([tank, archer, archer, tank]);
+      const [me, mate, bot, picked] = world.units.map((u) => u.def);
+      expect([me, picked]).toEqual([tank, tank]);
+      expect(mate).not.toBe(tank);
+      expect(bot).not.toBe(tank);
     }
   });
   it('makes a random pick of a person any champion, the same for the same seed', () => {
     const play = (seed: number) => new Match(map, { teams: [1, 1] }, [{ team: 1, champion: 'random' }], seed).world.units[0].def.name;
-    const all = Array.from({ length: 20 }, (_, seed) => play(seed));
-    expect(new Set(all).size).toBe(2);
+    const all = Array.from({ length: 60 }, (_, seed) => play(seed));
+    expect(new Set(all).size).toBe(Object.keys(CHAMPIONS).length);
     expect(all).toEqual(all.map((_, seed) => play(seed)));
   });
   it('gives a team two different champions', () => {
-    const { world } = new Match(map, { teams: [2, 2] }, [{ team: 1, champion: 'archer' }], 5);
-    expect(world.units.map((u) => u.def).slice(0, 2)).toEqual([archer, tank]);
-    expect(world.units[2].def).not.toBe(world.units[3].def);
+    for (let seed = 1; seed < 8; seed++) {
+      const { world } = new Match(map, { teams: [2, 2] }, [{ team: 1, champion: 'archer' }], seed);
+      const defs = world.units.map((u) => u.def);
+      expect(defs[0]).toBe(archer);
+      expect(defs[1]).not.toBe(archer);
+      expect(defs[2]).not.toBe(defs[3]);
+    }
   });
   it('takes people in any team', () => {
     const people: Person[] = [{ team: 2, champion: 'tank' }, { team: 1, champion: 'archer' }];
@@ -219,6 +226,18 @@ describe('Bot', () => {
     me.superCharge = 1;
     run(BOT.reaction + 0.1);
     expect(me.status.has('shield')).toBe(true);
+  });
+  it('goes in with a frenzy, and does not waste it on a far target', () => {
+    const far = ['XXXXX', 'X.2.X', ...Array(8).fill('X...X'), 'X.1.X', 'XXXXX'];
+    const { world, run, me, enemy } = setup('barbarian', far);
+    me.superCharge = 1;
+    run(BOT.reaction + 0.1);
+    world.damage(me, 10);
+    run(0.1);
+    expect(me.status.has('frenzy')).toBe(false);
+    run(2);
+    expect(me.status.has('frenzy')).toBe(true);
+    expect(Math.hypot(me.x - enemy.x, me.z - enemy.z)).toBeLessThan(BOT.closeGap);
   });
   it('raises the shield against a far target only after taking damage', () => {
     const far = ['XXXXX', 'X.2.X', ...Array(8).fill('X...X'), 'X.1.X', 'XXXXX'];

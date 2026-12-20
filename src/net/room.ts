@@ -637,6 +637,6 @@ function packUnit({ id, x, z, facing, gait, hp, regenerating, status }: Unit): W
     // Rounded up, or someone with a sliver of HP left would look dead.
     Math.ceil(hp * 10) / 10,
     regenerating ? 1 : 0,
-    status.save().map(([kind, left, amount]) => [kind, round(left, 2), amount]),
+    status.save().map(([kind, left, amount, , low]) => (low ? [kind, round(left, 2), amount, low] : [kind, round(left, 2), amount])),
   ];
 }

@@ -1,7 +1,7 @@
 // A fake player for testing rooms alone: it joins a room over the real server, like a phone,
 // and plays with the bot of the game. It sees only what the server sends its team.
 // Run with `npm run fake-player CODE`; see `usage` below for the options.
-import { CHAMPION_KEYS, isPick, type ChampionPick } from '../src/data/picks';
+import { CHAMPION_KEYS, isPick, PICKS, type ChampionPick } from '../src/data/picks';
 import { arena01 } from '../src/data/maps/arena01';
 import { OnlineClient } from '../src/net/client';
 import type { Goodbye } from '../src/net/messages';
@@ -19,7 +19,7 @@ const FPS = 60;
 const RESULT_WAIT = 3;
 const CODE = /^[A-Z]{4}$/;
 
-const usage = `npm run fake-player CODE [count=1..7] [champion=archer|tank|random] [name=Elf] [server=ws://localhost:8787]
+const usage = `npm run fake-player CODE [count=1..7] [champion=${PICKS.join('|')}] [name=Elf] [server=ws://localhost:8787]
 
 Joins room CODE as players that the bot of the game moves. Create the room on the phone
 first: the phone is then the host. They are always ready, and take the places that are

@@ -55,6 +55,24 @@ describe('StatusSet', () => {
     expect(s.attackRate).toBeCloseTo(1.4);
     expect(s.moveRate).toBeCloseTo(0.7);
   });
+  it('a frenzy with two levels follows the HP, back and forth', () => {
+    let hp = 1;
+    const s = new StatusSet(() => hp);
+    s.add({ kind: 'frenzy', time: 4, amount: 0.2, low: { below: 0.5, amount: 0.4 } });
+    const rates = () => [s.isLow('frenzy'), s.attackRate, s.moveRate];
+    expect(rates()).toEqual([false, 1.2, 1.2]);
+    hp = 0.5;
+    expect(rates()).toEqual([false, 1.2, 1.2]);
+    hp = 0.49;
+    expect(rates()).toEqual([true, 1.4, 1.4]);
+    const copy = new StatusSet(() => hp);
+    copy.load(JSON.parse(JSON.stringify(s.save())));
+    expect(copy.attackRate).toBe(1.4);
+    hp = 0.6;
+    expect(rates()).toEqual([false, 1.2, 1.2]);
+    run(s, 4.1);
+    expect(rates()).toEqual([false, 1, 1]);
+  });
   it('haste speeds up running but not attacking', () => {
     const s = new StatusSet();
     s.add({ kind: 'haste', time: 3, amount: 0.35 });

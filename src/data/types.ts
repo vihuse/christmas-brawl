@@ -40,6 +40,13 @@ export interface StatusEffect {
   /** Seconds. */
   time: number;
   amount?: number;
+  low?: LowHp;
+}
+
+/** Another amount while the unit has less than this share of its HP. It changes back and forth with the HP. */
+export interface LowHp {
+  below: number;
+  amount: number;
 }
 
 /** Anything that flies. Basic shots and skill shots share these rules. */
@@ -86,7 +93,7 @@ export type SkillEffect = { kind: 'shot'; shot: Shot } | { kind: 'self'; statuse
 
 export interface SkillDef {
   name: string;
-  icon: 'arrow' | 'shield';
+  icon: 'arrow' | 'shield' | 'fury';
   /** Enemies to hit with basic attacks to charge it fully. Using it empties the charge. */
   chargeHits: number;
   /** How many basic hits each enemy hit by the skill itself counts as. 0 for none. */
