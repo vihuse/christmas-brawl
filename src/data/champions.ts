@@ -108,7 +108,7 @@ export const CHAMPIONS = {
   tank: {
     name: 'Gregor',
     asset: CHARACTERS.tank,
-    hp: 290,
+    hp: 270,
     speed: 5.3,
     radius: 0.65,
     scale: 1.25,
@@ -252,7 +252,7 @@ export const CHAMPIONS = {
     skill: {
       name: 'Trap',
       icon: 'trap',
-      chargeHits: 4,
+      chargeHits: 3,
       specialHitCharge: 0,
       windup: 0.2,
       // As big as the explosion.

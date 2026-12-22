@@ -82,7 +82,7 @@ The rules that always count are in `CLAUDE.md`. Change this file when you change
 - Balance on 2026-12-16: Archer 160 HP, 22 per bolt, 1.1 s reload; Tank 290 HP, 30 per swing,
   0.8 s reload, range 3.0, special immune for 1.5 s without any speed. 1000 duels: Archer wins 25%,
   typical duel 15 s. The user keeps this and will tune with real players. `champions.ts` has the truth if this line is old.
-  Since 2026-12-23 the Tank does 22 per swing: 200 duels, Archer wins 60%, typical duel 15 s.
+  Since 2026-12-23 the Tank has 270 HP and does 22 per swing: 200 duels, Archer wins 67%, typical duel 14 s.
 - Healing: after 4 s without attacking and without taking damage, 8% of max HP per second
   (`src/data/rules.ts`). Using a basic attack or the special resets it, hit or miss; dealing
   damage does not.
@@ -173,7 +173,7 @@ Stats and skills are data (hp, speed, radius, model, tint, scale, basic, skill)
    replaces the oldest. A hit by a skeleton on a player counts as a third of his own (`specialHitCharge`), not while he is dead. They fight on after his death.
 
 6. TRAPPER: hooded Rogue in black, no cape, two daggers.
-   Basic: fast stabs, short range, 4 in a row. Special: a trap at his feet or up to 4 away, charged by 4 basic hits. Aimed like Judini's circle, see Controls.
+   Basic: fast stabs, short range, 4 in a row. Special: a trap at his feet or up to 4 away, charged by 3 basic hits. Aimed like Judini's circle, see Controls.
    - It never goes into a rock, wall or box, but to the nearest place where he could stand (`trapSpot`). The aim circle shows that place.
    - `src/sim/traps.ts`. It works after `arm` seconds, wherever it lands. The first enemy on it (`radius`), also a skeleton, sets it off: every enemy within `blast` gets the damage and the
      `statuses` (poison and slow), also behind a rock. Someone with a shield (Gregor's, after a respawn, a new skeleton) sets it off too, but gets nothing of it: `isShielded`. Without that it is gone after `lasts` seconds. Meteors and barrels
