@@ -21,6 +21,15 @@ export interface Person {
   name?: string;
 }
 
+/** The helpers that a match keeps in reserve, for the server and for each page: both have to count the same ids. */
+export function reserve(slots: readonly { team: Team; champion: ChampionKey }[]): HelperSlot[] {
+  // One more than can live at once, so that one can still fall while the next one rises.
+  return slots.flatMap(({ team, champion }, owner) => {
+    const effect = (CHAMPIONS[champion] as UnitDef).skill?.effect;
+    return Array<HelperSlot>(effect?.kind === 'summon' ? effect.most + 1 : 0).fill({ team, owner, def: SKELETON_DEF, kind: SKELETON });
+  });
+}
+
 export class Match {
   readonly world: World;
   /** Unit id of each person, in the order they were given. */
@@ -59,11 +68,7 @@ export class Match {
       });
     });
     if (waiting.length) throw new Error(`No place for ${waiting.length} of the players`);
-    // One more than can live at once, so that one can still fall while the next one rises.
-    const helpers = slots.flatMap(({ team, champion }, owner) => {
-      const effect = (CHAMPIONS[champion] as UnitDef).skill?.effect;
-      return Array<HelperSlot>(effect?.kind === 'summon' ? effect.most + 1 : 0).fill({ team, owner, def: SKELETON_DEF, kind: SKELETON });
-    });
+    const helpers = reserve(slots);
     this.world = new World(map, slots.map(({ team, champion }) => ({ team, def: CHAMPIONS[champion] })), { boxes, helpers, ...extras }, seed);
     this.brains = this.world.all.slice(slots.length).map((u) => new SkeletonBrain(u.id, seed));
     for (const unit of this.world.players) unit.protect();

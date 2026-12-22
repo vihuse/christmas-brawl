@@ -1,6 +1,6 @@
 import { CHAMPIONS } from '../data/champions';
 import { EXTRA_KEYS, EXTRAS, type ExtraKey, teamsOf, TEAM_SIZES, type TeamSize } from '../data/modes';
-import { CHAMPION_KEYS, mayPlayOnline, PICKS, type ChampionPick } from '../data/picks';
+import { CHAMPION_KEYS, PICKS, type ChampionPick } from '../data/picks';
 import { Lobby } from '../net/lobby';
 import { NAME, type RoomMessage } from '../net/messages';
 import { teamColor } from '../render/teamColors';
@@ -256,20 +256,20 @@ export class Screens {
     this.onTap('.extra', (i) => act.extra(EXTRA_KEYS[i], !plan[EXTRA_KEYS[i]]));
     this.onTap('.turn', (_, e) => act.turn(teamOf(e), !lobby.isOn(teamOf(e))));
     this.onTap('.join', (_, e) => act.team(teamOf(e)));
-    this.onTap('.me', () => this.pickChampion('Your champion', me.champion ?? 'random', friends, act.pick));
+    this.onTap('.me', () => this.pickChampion('Your champion', me.champion ?? 'random', act.pick));
     this.onTap('button.bot', (_, e) => {
       const team = teamOf(e);
       const nth = Number((e.currentTarget as HTMLElement).dataset.nth);
-      this.pickChampion('Champion of the bot', lobby.picksIn(team)[nth], friends, (pick) => act.pickBot(team, nth, pick));
+      this.pickChampion('Champion of the bot', lobby.picksIn(team)[nth], (pick) => act.pickBot(team, nth, pick));
     });
     this.onTap('.ready', act.ready);
     this.onTap('.return', act.comeBack);
     this.onTap('.share', act.share);
   }
 
-  /** All champions to choose from, over the lobby, until one is tapped. @param friends some champions cannot play with others yet */
-  private pickChampion(title: string, now: ChampionPick, friends: boolean, act: (champion: ChampionPick) => void): void {
-    this.show(`<header class="top"><button class="back">‹ Back</button><h2>${title}</h2></header>${championRow(now, friends)}`);
+  /** All champions to choose from, over the lobby, until one is tapped. */
+  private pickChampion(title: string, now: ChampionPick, act: (champion: ChampionPick) => void): void {
+    this.show(`<header class="top"><button class="back">‹ Back</button><h2>${title}</h2></header>${championRow(now)}`);
     this.picking = true;
     this.onTap('.back', () => this.closePicker());
     this.onPick((champion) => {
@@ -362,11 +362,10 @@ export class Screens {
 }
 
 /** All champions to pick from. Their models are drawn into the empty windows, see ChampionStage. */
-function championRow(picked: ChampionPick, friends = false): string {
+function championRow(picked: ChampionPick): string {
   const all = PICKS.map((pick) => {
     const picture = pick === 'random' ? '<i class="surprise">?</i>' : `<i data-champion="${pick}"></i>`;
-    const no = friends && !mayPlayOnline(pick);
-    return `<button class="champion${pick === picked ? ' on' : ''}" ${no ? 'disabled' : ''}>${picture}${no ? '<em>Only against bots</em>' : ''}<b>${pickName(pick)}</b></button>`;
+    return `<button class="champion${pick === picked ? ' on' : ''}">${picture}<b>${pickName(pick)}</b></button>`;
   });
   return `<div class="champions">${all.join('')}</div>`;
 }

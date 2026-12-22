@@ -53,6 +53,8 @@ export class UnitView {
   /** Where the unit is on screen. The sim's position is up to one step ahead. Always the same object. */
   readonly pose: Pose;
   private seen = true;
+  /** It lies on the floor. */
+  private fallen = false;
   /** Seconds left of growing after a respawn. */
   private popLeft = 0;
 
@@ -88,13 +90,16 @@ export class UnitView {
     } else if (event.type === 'hit' && !this.animator.busy) {
       this.animator.act(animName(asset, 'hit'), 0, 1.6);
     } else if (event.type === 'death') {
+      this.fallen = true;
       this.animator.finish(animName(asset, 'death'));
     } else if (event.type === 'respawn') {
+      this.fallen = false;
       this.animator.restart();
       this.smooth.reset(this.unit);
       this.popLeft = POP_TIME;
       this.look.uFlash.value = 1;
     } else if (event.type === 'appear') {
+      this.fallen = false;
       this.animator.whole(animName(asset, 'spawn'));
       this.smooth.reset(this.unit);
     }
@@ -136,6 +141,9 @@ export class UnitView {
     this.root.visible = seen;
     this.ring.visible = unit.alive;
     if (unit.alive) {
+      // Nobody saw it rise: online, a skeleton that rose in a bush comes out of it.
+      if (this.fallen) this.animator.restart();
+      this.fallen = false;
       const shielded = unit.status.has('shield');
       const pose = shielded && asset.skill === 'block' ? COMBAT.block[0].clip : undefined;
       if (unit.gait === 0) this.animator.loop(animName(asset, 'idle'), unit.status.canAct ? 1 : STUNNED_IDLE_SPEED, pose);

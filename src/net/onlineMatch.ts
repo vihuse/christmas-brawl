@@ -8,6 +8,7 @@ import type { Play, PlayHooks } from '../play';
 import type { ArenaEvent } from '../sim/arena';
 import type { Circle, Vec2 } from '../sim/collision';
 import { bushAt, type ArenaMap } from '../sim/map';
+import { reserve } from '../sim/match';
 import { damp } from '../sim/movement';
 import { collide, CORPSE_TIME, type Intent, type Team, type Unit, type UnitActions } from '../sim/unit';
 import { isArenaEvent, STEP, World, type SimEvent, type WorldView } from '../sim/world';
@@ -90,6 +91,8 @@ export class OnlineMatch implements Play {
   /** The step the others are drawn in. */
   private readonly playback = new Timeline(LATE_SHARE, -VIEW_DELAY, LATE_WINDOW);
   private readonly drawn = new Map<number, Drawn>();
+  /** The step in which each helper last died, by id: an older snapshot does not bring it back. */
+  private readonly diedAt = new Map<number, number>();
   private tick = 0;
   private view = 0;
   private readonly snapshots: Known[] = [];
@@ -136,7 +139,7 @@ export class OnlineMatch implements Play {
     private readonly send: (message: ClientMessage) => void,
     private readonly hooks: PlayHooks,
   ) {
-    const base = new World(map, start.slots.map(({ team, champion }) => ({ team, def: CHAMPIONS[champion] })));
+    const base = new World(map, start.slots.map(({ team, champion }) => ({ team, def: CHAMPIONS[champion] })), { helpers: reserve(start.slots) });
     this.units = base.all;
     this.me = base.all[start.you];
     this.others = base.all.filter((u) => u !== this.me);
@@ -144,7 +147,9 @@ export class OnlineMatch implements Play {
     this.names = start.slots.map((s) => s.name);
     this.id = start.match;
     this.placed = start.tick === 0;
-    const shots = (this.shots = new OnlineShots(this.me, base.units, base.solids));
+    // Nobody knows about helpers until a snapshot shows them.
+    for (const unit of base.all) if (!unit.kind.player) unit.unseen = true;
+    const shots = (this.shots = new OnlineShots(this.me, base.players, base.solids));
     this.world = {
       map: base.map,
       arena: base.arena,
@@ -358,7 +363,8 @@ export class OnlineMatch implements Play {
     for (const unit of this.others) {
       if (!unit.alive) {
         unit.deadTime += STEP;
-        continue;
+        if (unit.kind.player || !this.hasRisen(unit)) continue;
+        this.bringIn(unit);
       }
       this.place(unit);
       const wire = latest.units.get(unit.id);
@@ -368,6 +374,19 @@ export class OnlineMatch implements Play {
       unit.calmFor = calm ? REGEN.delay : 0;
       unit.status.load(statuses.map(([kind, left, amount, low]) => [kind, left, amount, 0, low]));
     }
+  }
+
+  /** A helper that is dead or in reserve here lives at the time that is drawn: it rose, or came out of a bush. */
+  private hasRisen({ id }: Unit): boolean {
+    const known = this.snapshots.filter((s) => s.snapshot.tick <= this.view).at(-1);
+    return (known?.units.get(id)?.[5] ?? 0) > 0 && known!.snapshot.tick > (this.diedAt.get(id) ?? -1);
+  }
+
+  /** Into the picture, where the snapshots have it. */
+  private bringIn(unit: Unit): void {
+    Object.assign(unit, { hp: unit.def.hp, deadTime: 0, unseen: true });
+    this.join(unit);
+    this.place(unit);
   }
 
   /** Puts a unit where it was at the time that is drawn, or hides it. */
@@ -476,14 +495,16 @@ export class OnlineMatch implements Play {
       // Movements belong to the late picture of a unit. Hits are shown as soon as it can be seen.
       // My own respawn is shown as soon as my unit can move again.
       if (e.type === 'respawn' && unit === me) return false;
-      const due = action || unit.unseen || e.type === 'respawn' ? view : view + VIEW_DELAY;
+      const comes = e.type === 'respawn' || e.type === 'appear';
+      const due = action || unit.unseen || comes ? view : view + VIEW_DELAY;
       if (tick > due) return true;
-      if (e.type === 'death' && unit !== me) unit.hp = 0;
-      if (e.type === 'respawn') {
-        Object.assign(unit, { hp: unit.def.hp, deadTime: 0, unseen: true });
-        this.join(unit);
-        this.place(unit);
+      // The body of a helper that nobody here had seen.
+      if (e.type === 'death' && !unit.kind.player && !this.world.units.includes(unit)) this.bringIn(unit);
+      if (e.type === 'death' && unit !== me) {
+        unit.hp = 0;
+        this.diedAt.set(unit.id, tick);
       }
+      if (comes) this.bringIn(unit);
       if (!unit.unseen || e.type === 'death' || e.type === 'respawn' || e.type === 'respawnSoon') events.push(e);
       return false;
     });

@@ -49,9 +49,6 @@
   background: none;
   transition: border-color 0.15s;
 }
-.screen .champion:disabled { position: relative; color: #a9a1cc; cursor: default; }
-/* Over the window, to dim the model behind it. */
-.screen .champion em { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; border-radius: 13px; background: #2c2644b0; color: #fff; font-size: 14px; font-style: normal; font-weight: 700; }
 .screen .champion.on { border-color: #ffd23f; color: #ffd23f; }
 .screen .champion i { display: block; width: 100%; height: clamp(130px, 48vh, 330px); }
 .screen .champion b { font-size: clamp(12px, min(5vh, 2.2vw), 22px); line-height: 1.1; white-space: nowrap; }

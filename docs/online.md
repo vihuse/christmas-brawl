@@ -27,7 +27,8 @@ The rules that always count are in `CLAUDE.md`. Change this file when you change
   - `LobbyPlan.bots` has the pick of every bot, per team. A pick (`src/data/picks.ts`) is a champion or 'random', which
     `Match` resolves from its seed. `tell()` sends each player the picks of their own team; those of people in other
     teams are null until `start`. Keep it so in every new message: nobody may pick against them.
-    Some champions cannot be played with friends yet (`BOTS_ONLY`): `Room.dropPicks` makes such picks random as soon as two are there, and `mayPick` refuses new ones.
+  - Skeletons: page and server make the same reserve from the slots (`reserve` in `match.ts`), so ids agree and the start message says nothing about them.
+    One is there on the page when a snapshot shows it: `OnlineMatch.hasRisen`. Its 'appear' only starts the animation. One that a team cannot see is in no message.
   - A player is the secret key of their device (`src/ui/deviceKey.ts`, one per open tab). The same key gets
     the same place back: 60 s in the room, the whole match in a match. A bot plays the unit of who leaves
     or is silent for 3 s. Never send a key to other players.

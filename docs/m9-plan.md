@@ -107,7 +107,7 @@ Each one ends with tests, build, a push to `main`, and the server if it changed.
 **Order**, changed by the user on 2026-12-22: first everything against bots (1, 3, 4, 5). Then **finding 9 of [review.md](review.md)** (reconnecting gets a class of
 its own, with tests), alone and in its own session, once the user has tested locking the phone and coming back. Then step 2, which changes the same part of the code. Then step 6.
 
-Until step 2, nobody can pick him in a room with other people, and random never gives him there (`BOTS_ONLY` in `src/data/picks.ts`). Steps 1 to 4 had a test switch in the
+**Changed on 2026-12-22:** step 2 is built before finding 9, for the release, see [release-plan.md](release-plan.md). Steps 1 to 4 had a test switch in the
 lobby, "Skeletons". Step 5 took it out.
 
 ### 1. Skeletons that only stand there, against bots (built)
@@ -126,11 +126,10 @@ lobby, "Skeletons". Step 5 took it out.
   - **On the phone, free-for-all of 8 with the switch on.** These are 24 skeletons, the worst case. "Copy" on the result screen has the numbers. If it is too
     slow, we know it before the rest is built. Then: no shadows for skeletons, a simpler model, or 2 instead of 3 in big matches.
 
-### 2. The same with friends (next, after finding 9)
-- **First:** take the Necromancer out of `BOTS_ONLY`, and what `lobby`, `room` and the picker do because of it.
-- **Built:** finding 4. The start message lists the reserve, so that who comes back into a match has it too. The own unit is predicted
-  without the skeletons of its team, and that is already so, see above. The seconds of `LAST_STAND` are shown online too. `PROTOCOL` goes up: server and page go out
-  together, and open pages have to reload.
+### 2. The same with friends (built)
+- **Built:** finding 4. The page makes the reserve from the champions in the start message, so that who comes back into a match has it too. The own unit is predicted
+  without the skeletons of its team, see above. `PROTOCOL` went up: server and page go out together, and open pages have to reload.
+- A dead body is visible to everyone, also in a bush (`canSee`), so the death of a skeleton is too.
 - **Tests:** a skeleton appears and dies in the middle of a match, in sight and in a bush, and while a player is away. Nothing about a skeleton that a team
   cannot see is in its messages. A player who runs through their skeletons with a slow line gets as few corrections as one without.
 - **You test:** phone and PC in one room, both as MissingNo. Reload the page in the middle of a match, lock the phone and come back. Running

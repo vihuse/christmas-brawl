@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { arena01 } from '../data/maps/arena01';
 import { TEAM_SIZES, teamsOf } from '../data/modes';
-import { CHAMPION_KEYS, ONLINE_KEYS } from '../data/picks';
+import { CHAMPION_KEYS } from '../data/picks';
 import { parseMap } from '../sim/map';
 import { botsPlan, type LobbyPlan } from './lobby';
 import { PROTOCOL, type Goodbye, type RoomMessage, type ServerMessage, type Snapshot, type StartMessage } from './messages';
@@ -19,13 +19,15 @@ const SECOND = 1000;
 /** A server with one room and a clock that is turned by hand. */
 class Rig {
   now = 1_000_000;
+  /** @param luck what the server's random always says, from 0 to 1 */
+  constructor(private readonly luck = 0.5) {}
   readonly log: string[] = [];
-  room = this.make();
+  room: Room = this.make();
   /** Turns off all bots, as the host who made the room with EMPTY. */
   private noBots = () => {};
 
   private make(): Room {
-    return new Room(map, { random: () => 0.5, now: () => this.now, log: (line) => this.log.push(line) });
+    return new Room(map, { random: () => this.luck, now: () => this.now, log: (line) => this.log.push(line) });
   }
 
   /** One line of a device. The first device makes the room. */
@@ -229,35 +231,42 @@ describe('Room: what everyone picks', () => {
     expect(a.room.players[0].champion).toBe('random');
   });
 
-  it('has no Necromancer as soon as two are there, neither for people nor for bots', () => {
-    const rig = new Rig();
-    const a = rig.connect('Ana', FULL_PAIRS);
-    a.say({ t: 'pick', champion: 'necromancer' });
-    a.say({ t: 'botPick', team: 2, nth: 0, champion: 'necromancer' });
-    // Alone the match runs on the device, so everything goes.
-    expect(a.room.players[0].champion).toBe('necromancer');
-    expect(a.room.plan.bots[1]).toEqual(['necromancer', 'random']);
-    const b = rig.connect('Bo');
-    expect(a.room.players[0].champion).toBe('random');
-    expect(a.room.plan.bots[1]).toEqual(['random', 'random']);
-    a.say({ t: 'pick', champion: 'tank' });
-    a.say({ t: 'pick', champion: 'necromancer' });
-    b.say({ t: 'pick', champion: 'necromancer' });
-    a.say({ t: 'botPick', team: 2, nth: 0, champion: 'necromancer' });
-    a.say({ t: 'plan', plan: { ...a.room.plan, bots: a.room.plan.bots.map((p) => p.map(() => 'necromancer')) } });
-    expect(a.room.players.map((p) => p.champion)).toEqual(['tank', 'archer']);
-    expect(a.room.plan.bots.flat()).not.toContain('necromancer');
-  });
-
-  it('never gives a Necromancer for random', () => {
-    for (let i = 0; i < 12; i++) {
-      const rig = new Rig();
+  it('has every champion, for people, for bots and at random', () => {
+    const found = new Set<string>();
+    for (const champion of CHAMPION_KEYS) {
+      const rig = new Rig(found.size / 20);
       const a = rig.connect('Ana', FULL_PAIRS);
       const b = rig.connect('Bo');
-      for (const p of [a, b]) p.say({ t: 'pick', champion: 'random' });
+      a.say({ t: 'pick', champion });
+      b.say({ t: 'pick', champion });
+      a.say({ t: 'botPick', team: 2, nth: 0, champion });
+      expect(a.room.players.map((p) => p.champion)).toEqual([champion, champion]);
       rig.go(a, b);
-      for (const { champion } of a.start!.slots) expect(ONLINE_KEYS).toContain(champion);
+      expect(a.start!.slots.slice(0, 3).map((s) => s.champion)).toEqual([champion, champion, champion]);
+      for (const slot of a.start!.slots.slice(3)) found.add(slot.champion);
     }
+    for (let i = 0; i < 20 && found.size < CHAMPION_KEYS.length; i++) {
+      const rig = new Rig(i / 20);
+      const a = rig.connect('Ana', FULL_PAIRS);
+      rig.go(a, rig.connect('Bo'));
+      for (const slot of a.start!.slots) found.add(slot.champion);
+    }
+    expect([...found].sort()).toEqual([...CHAMPION_KEYS].sort());
+  });
+
+  it('says nothing about skeletons in the start of a match, also to who comes back into it', () => {
+    const rig = new Rig();
+    const a = rig.connect('Ana', EMPTY);
+    const b = rig.connect('Bo');
+    b.say({ t: 'pick', champion: 'necromancer' });
+    rig.go(a, b);
+    const { world } = rig.room.current!;
+    world.summon(world.players[1]);
+    rig.play(1, a, b);
+    a.say({ t: 'leave' });
+    a.say({ t: 'return' });
+    expect(a.start!.slots).toHaveLength(2);
+    expect(a.start!.gone).toEqual([]);
   });
 });
 

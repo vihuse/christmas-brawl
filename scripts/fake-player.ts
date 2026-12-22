@@ -1,7 +1,7 @@
 // A fake player for testing rooms alone: it joins a room over the real server, like a phone,
 // and plays with the bot of the game. It sees only what the server sends its team.
 // Run with `npm run fake-player CODE`; see `usage` below for the options.
-import { ONLINE_KEYS, isPick, PICKS, type ChampionPick } from '../src/data/picks';
+import { CHAMPION_KEYS, isPick, PICKS, type ChampionPick } from '../src/data/picks';
 import { arena01 } from '../src/data/maps/arena01';
 import { matchName } from '../src/data/modes';
 import { OnlineClient } from '../src/net/client';
@@ -123,7 +123,7 @@ class FakePlayer {
       if (me && !this.picked) {
         const team = room.players.filter((p) => p !== me && p.team === me.team).map((p) => p.champion);
         const taken = [...team, ...(room.plan.bots[me.team - 1] ?? [])];
-        this.champion = (taken.length && ONLINE_KEYS.find((key) => !taken.includes(key))) || 'random';
+        this.champion = (taken.length && CHAMPION_KEYS.find((key) => !taken.includes(key))) || 'random';
         this.picked = true;
         client.pick(this.champion);
       }

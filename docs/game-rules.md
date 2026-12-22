@@ -168,7 +168,6 @@ Stats and skills are data (hp, speed, radius, model, tint, scale, basic, skill)
 5. NECROMANCER: Skeleton Mage in purple, with hat and staff.
    Basic: a slow ball of light, medium range, 3 ammo. Special: raises a skeleton between him and the nearest enemy, never in his way, charged by 3 basic hits on players. Not aimed: a tap. Up to 3 live, a new one
    replaces the oldest. A hit by a skeleton on a player counts as a third of his own (`specialHitCharge`), not while he is dead. They fight on after his death.
-   - Only against bots until M9.2 step 2: `BOTS_ONLY` in `src/data/picks.ts`.
 
 ## Names and text
 - Players see "Special", never skill or super. Code names can stay.

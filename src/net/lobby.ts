@@ -122,11 +122,6 @@ export class Lobby<M extends { team: Team }> {
     this.tidy();
   }
 
-  /** Random in place of every champion that bots may not have. */
-  dropPicks(may: (pick: ChampionPick) => boolean): void {
-    this.bots = this.bots.map((picks) => picks.map((pick) => (may(pick) ? pick : 'random')));
-  }
-
   /** What one bot plays. @param nth of its team, from 0 */
   pickBot(team: Team, nth: number, champion: ChampionPick): void {
     if (nth < this.picksIn(team).length) this.bots[team - 1][nth] = champion;
