@@ -100,8 +100,8 @@ export type BasicAttack = ProjectileAttack | MeleeAttack;
 export type SkillEffect =
   | { kind: 'shot'; shot: Shot }
   | { kind: 'self'; statuses: readonly StatusEffect[] }
-  /** A circle on the floor that lasts. Needs the aim 'circle', which has its size. HP per second: team mates and the unit itself get `heal`, enemies lose `damage`. */
-  | { kind: 'area'; time: number; heal: number; damage: number };
+  /** A circle on the floor that lasts. Needs the aim 'circle', which has its size. HP per second: team mates and the unit itself get `heal`, enemies lose `damage`. Each box and barrel in it gets `boxHits` hits once, when it appears. */
+  | { kind: 'area'; time: number; heal: number; damage: number; boxHits: number };
 
 export interface SkillDef {
   name: string;

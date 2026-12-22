@@ -128,6 +128,22 @@ describe('boxes', () => {
     expect(only(run(1.5, { aim: UP, skill: true }), 'crateHit').map((e) => e.hits)).toEqual([1]);
     expect(crateState(crate)).toBe('cracked');
   });
+  it('get one hit from a circle of the Healer, however long it lasts, also barrels', () => {
+    for (const explosive of [false, true]) {
+      const { run, me, crate } = field('healer', explosive);
+      me.superCharge = 1;
+      const reach = (me.z - crate.z) / 7;
+      const events = run(7, { aim: UP, reach, skill: true });
+      expect(only(events, 'crateHit').map((e) => e.hits)).toEqual([1]);
+      expect(crateState(crate)).toBe('cracked');
+    }
+  });
+  it('are not touched by a circle beside them', () => {
+    const { run, me, crate } = field('healer', false, ['.', 'o', '.', '.', '.']);
+    me.superCharge = 1;
+    expect(Math.abs(me.z - crate.z)).toBeGreaterThan(4);
+    expect(only(run(6, { skill: true }), 'crateHit')).toEqual([]);
+  });
   it('have their own number of hits for each kind', () => {
     BOXES.normal.hits = 2;
     BOXES.barrels.hits = 5;

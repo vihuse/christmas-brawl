@@ -146,6 +146,7 @@ Stats and skills are data (hp, speed, radius, model, tint, scale, basic, skill)
    Basic: ball of light, medium range, 3 ammo. Special: a circle on the floor for 5 s, radius 3, up to 7 away, charged by 4 basic hits. It heals
    her team and herself, and hurts enemies. Aimed like a throw; a tap puts it around herself (`tapOnSelf`). The spot is fixed when she starts.
    - It is an `Area` with a `field`: `World.pulse` heals and hurts every 0.5 s, and it ends without a blast.
+   - Each box and barrel that it touches gets one hit as it appears (`boxHits` in its data), not one per tick.
    - Its damage does not charge the special, but a kill by it is hers. Shields block it like any damage.
    - Circles of one team do not add up: each unit gets the strongest it stands in. Otherwise two teams of Healers could never beat each other.
      Those of different enemies do add up.

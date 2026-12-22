@@ -53,7 +53,7 @@ describe('championCard', () => {
   });
   it('describes a circle on the floor', () => {
     const { healer } = CHAMPIONS;
-    const { special } = championCard({ ...healer, skill: { ...healer.skill, chargeHits: 4, effect: { kind: 'area', time: 5, heal: 18, damage: 14 } } });
+    const { special } = championCard({ ...healer, skill: { ...healer.skill, chargeHits: 4, effect: { kind: 'area', time: 5, heal: 18, damage: 14, boxHits: 1 } } });
     expect(special).toBe('circle for 5 s, heals 18 HP/s, enemies take 14 dmg/s, 4 hits to charge');
   });
   it('calls a full shield immune', () => {

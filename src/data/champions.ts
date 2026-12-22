@@ -40,7 +40,8 @@ import type { UnitDef } from './types';
  *                    pierce (goes through units), onHit (a status), heavy (glow and shake)
  *   effect 'self'    a list of statuses on the unit itself
  *   effect 'area'    a circle on the floor, with the size of the aim, for `time` seconds. HP per second: `heal` for
- *                    team mates and the unit itself, `damage` for enemies. They come every half second, in halves
+ *                    team mates and the unit itself, `damage` for enemies. They come every half second, in halves.
+ *                    Boxes and barrels in it get `boxHits` hits, once, as the circle appears
  *
  * Statuses: time in seconds. amount is a share from 0 to 1 for shield (damage
  * blocked, 1 = immune; stun and other statuses still work), slow (speed lost), haste (move speed gained) and frenzy (move and
@@ -189,7 +190,7 @@ export const CHAMPIONS = {
       specialHitCharge: 0,
       windup: 0.2,
       aim: { kind: 'circle', castRange: 7, radius: 3, tapOnSelf: true },
-      effect: { kind: 'area', time: 5, heal: 18, damage: 14 },
+      effect: { kind: 'area', time: 5, heal: 18, damage: 14, boxHits: 1 },
     },
   },
 } satisfies Record<string, UnitDef>;

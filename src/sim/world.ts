@@ -279,6 +279,10 @@ export class World implements SkillApi {
     this.change({ type: 'mark', area: { id: this.nextArea++, ...area } });
   }
 
+  hitCrates(by: Unit, at: Vec2, radius: number, hits: number): void {
+    if (hits > 0 && by.kind.usesThings) this.crates?.hitAround(at, radius, by.id, hits);
+  }
+
   private stepAreas(dt: number): void {
     this.arena.tick(dt);
     for (const area of [...this.arena.areas]) {
@@ -317,7 +321,7 @@ export class World implements SkillApi {
     if (area.breaksCover) this.breakCover(at, radius);
     const from = this.all.find((u) => u.id === by);
     for (const u of this.units) if (Math.hypot(u.x - x, u.z - z) <= radius) this.damage(u, area.damage, from);
-    this.crates?.blast(area);
+    this.crates?.hitAround(at, radius, by, Infinity);
   }
 
   /** Where living units are, or will be in a moment. */

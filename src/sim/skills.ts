@@ -10,16 +10,19 @@ export interface SkillApi {
   fire(from: Unit, shot: Shot, dir: Vec2): void;
   applyStatus(target: Unit, status: StatusEffect): void;
   mark(area: Omit<Area, 'id'>): void;
+  /** Hits every box and barrel that a circle touches. */
+  hitCrates(by: Unit, at: Vec2, radius: number, hits: number): void;
 }
 
 const EFFECTS: { [K in SkillEffect['kind']]: (effect: Extract<SkillEffect, { kind: K }>, unit: Unit, api: SkillApi) => void } = {
   shot: (effect, unit, api) => api.fire(unit, effect.shot, unit.skillDir),
   self: (effect, unit, api) => effect.statuses.forEach((s) => api.applyStatus(unit, s)),
-  area: ({ time, heal, damage }, unit, api) => {
+  area: ({ time, heal, damage, boxHits }, unit, api) => {
     const { aim } = unit.def.skill!;
     if (aim.kind !== 'circle') throw new Error(`The special of "${unit.def.name}" needs the aim 'circle'`);
     const field = { team: unit.team, heal, damage: damage * unit.status.power };
     api.mark({ kind: 'heal', ...unit.skillAt, radius: aim.radius, left: time, damage: 0, breaksCover: false, by: unit.id, field });
+    api.hitCrates(unit, unit.skillAt, aim.radius, boxHits);
   },
 };
 

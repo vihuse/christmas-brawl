@@ -1,7 +1,7 @@
 // The boxes: where they stand, what breaks them and what they leave behind. Players read "box";
 // here they are crates, because a Box is a shape in collision.ts.
 import { BOXES, type DropKind } from '../data/arena';
-import type { Area, Crate } from './arena';
+import type { Crate } from './arena';
 import type { Box, Vec2 } from './collision';
 import type { Random } from './random';
 import type { World } from './world';
@@ -86,9 +86,9 @@ export class Crates {
     if (kind !== 'nothing') world.change({ type: 'drop', drop: { id, kind, ...at } });
   }
 
-  /** Something went off on the floor: it breaks every crate it touches. */
-  blast(area: Area): void {
-    for (const c of [...this.world.arena.crates]) if (toEdge(area, c) < area.radius) this.hit(c, area.by, Infinity);
+  /** Hits every crate that a circle touches. Infinity breaks them, as something that goes off on the floor does. */
+  hitAround(at: Vec2, radius: number, by: number | undefined, count: number): void {
+    for (const c of [...this.world.arena.crates]) if (toEdge(at, c) < radius) this.hit(c, by, count);
   }
 
   private place({ x, z }: Vec2, explosive: boolean): void {

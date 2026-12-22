@@ -8,6 +8,7 @@ import { canHit, Escape, inSight } from './botEscape';
 import { Planner, type Plan } from './botPlan';
 import { segmentHitsBox, type Vec2 } from './collision';
 import { meleeHits } from './combat';
+import { crateState } from './crates';
 import { bushAt, type BushPatch } from './map';
 import { SHOT_CORE } from './projectiles';
 import { seededRandom, type Random } from './random';
@@ -171,7 +172,7 @@ export class Bot {
       const lean = enemy ? Math.min(radius * 0.6, apart(enemy, friend) / 2) : 0;
       const way = enemy ? direction(friend, enemy) : { x: 0, z: 0 };
       const at = { x: friend.x + way.x * lean, z: friend.z + way.z * lean };
-      if (apart(at, me) > castRange) continue;
+      if (apart(at, me) > castRange || this.setsOff(at, radius, friends, world)) continue;
       const isIn = (u: Unit) => apart(u, at) <= radius * 0.8;
       let sum = enemies.filter(isIn).length * HEALING.enemy;
       for (const u of friends.filter(isIn)) sum += Math.min(1, (u.def.hp - u.hp) / most) + (u.hp < u.def.hp * this.lowHp ? HEALING.low : 0);
@@ -182,6 +183,11 @@ export class Bot {
     if (!best) return null;
     const distance = apart(best, me);
     return { aim: distance > 0.1 ? direction(me, best) : null, reach: Math.min(1, distance / castRange) };
+  }
+
+  /** Whether a circle there would make a barrel explode beside a friend. */
+  private setsOff(at: Vec2, radius: number, friends: readonly Unit[], world: BotView): boolean {
+    return world.arena.crates.some((c) => c.explosive && crateState(c) === 'breaking' && apart(c, at) < radius + c.hx && friends.some((u) => apart(u, c) <= BOXES.explosion.radius));
   }
 
   /** Hurt, it goes into a circle that heals its team, and moves around in there while it lasts. It still attacks. */
