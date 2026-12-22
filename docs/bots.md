@@ -20,7 +20,7 @@ under 30% HP (archer). They respect bushes, cover and statuses.
   an enemy into it.
 - Directions because of circles have a `Steering` of their own (`toCircle`). One for both turned to and fro.
   Use it through `circleMove`, which starts it from the way the bot is walking: its last direction from an earlier circle made bots shake.
-- Aggressive is the base: the user prefers it to a bot that hesitates. `src/sim/botPlan.ts` picks a plan (fight, retreat, hide, help, regroup) and keeps
+- Aggressive is the base: the user prefers it to a bot that hesitates. `src/sim/botPlan.ts` picks a plan (fight, retreat, hide, hold, help, regroup) and keeps
   it 3 to 5 s. Only a dead mate, low HP, an almost dead enemy, the first enemy that comes near or losing its mates changes it earlier, each once.
   A test limits the changes.
 - A shooter keeps a warrior away (`KITE`, `Bot.kite`): it stands near the end of its range, looks ahead at how fast he comes closer, and backs off while it shoots, to
@@ -28,6 +28,9 @@ under 30% HP (archer). They respect bushes, cover and statuses.
   Most of the time the Archer saves the stun until he is within 5 units. Against other shooters nothing of this counts.
 - They play as a team (`TEAM`, `ALONE_ODDS`), warriors above all: enemies that are alive and could be near soon count in part, from what
   everyone knows (who is dead) and where their team last saw each. Alone they mostly hide, go to a mate or wait for one.
+- A mate is dead and an enemy team has more players left: most of them `hold` (`HOLD`, `Bot.hold`) until the mate is back. They keep 9 units away in teams of 2 and 11 in teams of 3, and shoot at
+  whoever is in range. From enemies further away they hide like others in trouble. Decided by chance after each death. An almost dead enemy, or no way out, makes them fight. In long
+  matches they do it less (`HOLD.tires`): without that a 3 v 3 of bots lasted ten minutes.
 - In trouble (retreat, hide) `src/sim/botEscape.ts` picks by chance: bush, cover, open, bait, fight, heal, mate. Odds (`ODDS`, `CHARACTER_ODDS`) and
   the differences between bots (`NATURE`) are in `src/data/bots.ts`. `ESCAPE.braver` makes them fight on more in long matches: without it
   some 3 v 3 never end.

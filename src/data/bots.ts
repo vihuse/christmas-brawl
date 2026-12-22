@@ -195,6 +195,23 @@ export const KITE = {
   stunWithin: 5,
 } as const;
 
+/**
+ * A mate is dead and an enemy team has more players left: a bot keeps its distance until the mate is back. It shoots at whoever
+ * is in its range meanwhile. The first number is for teams of 2, the second for teams of 3, where it takes longer.
+ */
+export const HOLD = {
+  /** How often, by chance. It decides once after each death. Otherwise it goes on as usual. */
+  odds: { 2: 0.75, 3: 0.95 },
+  /** Each character multiplies that. */
+  character: { aggressive: 0.9, cautious: 1.2, ambusher: 1, loyal: 1 } satisfies Record<Character, number>,
+  /** Long matches make it rarer, or some 3 v 3 would last ten minutes: from `from` to `to`, in seconds, down to never. */
+  tires: { from: 60, to: 180 },
+  /** It lets no enemy come closer than this, if it can. A shooter reaches about 9. */
+  away: { 2: 9, 3: 11 },
+  /** It only moves around those that are at most this much further away. From others it hides. */
+  notice: 3,
+};
+
 /** Melee bots look for a way past rocks and bushes to a shooter. */
 export const FLANK = {
   /** At most this much longer than the straight way. */

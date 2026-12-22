@@ -46,13 +46,71 @@ describe('plans', () => {
       expect(bot.plan).toBe('fight');
       world.damage(mate, 1e9);
       run(0.2);
-      if (bot.plan !== 'hide') return false;
+      if (bot.plan !== 'hide' && bot.plan !== 'hold') return false;
       run(3);
       return Math.min(apart(me, a), apart(me, b)) > 6;
     });
     const away = all.filter(Boolean).length;
     expect(away).toBeGreaterThan(8);
     expect(away).toBeLessThan(30);
+  });
+
+  describe('with a dead mate and more enemies than friends', () => {
+    /** A bot whose first mate dies, with enemies that stand still at some distance. */
+    const short = (size: 2 | 3, seed: number, champion: ChampionKey = 'archer', enemies = size as number) => {
+      const who: Who[] = [...Array.from({ length: size }, (): Who => [1, champion]), ...Array.from({ length: enemies }, (): Who => [2, 'tank'])];
+      const s = stage(arena01, who, 'aggressive', seed);
+      const mates = s.others.slice(0, size - 1);
+      const foes = s.others.slice(size - 1);
+      put(s.me, -6, 1);
+      mates.forEach((m, i) => put(m, -9, 1 + 2 * i));
+      foes.forEach((f, i) => put(f, 2, 1 + 2 * i));
+      s.run(0.3);
+      s.world.damage(mates[0], 1e9);
+      s.run(0.1);
+      return { ...s, mates, foes };
+    };
+
+    it('they mostly keep their distance, more often in teams of 3', () => {
+      const holding = ([2, 3] as const).map((size) => each((seed) => short(size, seed).bot.plan === 'hold').filter(Boolean).length);
+      expect(holding[0]).toBeGreaterThan(12);
+      expect(holding[0]).toBeLessThan(28);
+      expect(holding[1]).toBeGreaterThan(holding[0]);
+    });
+
+    it('they back off from an enemy that runs at them, and shoot at it', () => {
+      let shots = 0;
+      let tried = 0;
+      each((seed) => {
+        const { bot, world, me, foes } = short(2, seed);
+        if (bot.plan !== 'hold') return;
+        tried++;
+        let sum = 0;
+        const chase = 3 / STEP;
+        for (let i = 0; i < chase; i++) {
+          const intent = bot.think(world);
+          const way = { x: me.x - foes[0].x, z: me.z - foes[0].z };
+          const d = Math.hypot(way.x, way.z);
+          world.step(new Map([[0, intent], [foes[0].id, { move: { x: way.x / d, z: way.z / d }, aim: null, reach: 0, attack: false, skill: false }]]));
+          sum += Math.min(...foes.map((f) => apart(me, f)));
+          if (intent.attack) shots++;
+        }
+        expect(sum / chase, `seed ${seed}`).toBeGreaterThan(3);
+      });
+      expect(shots / tried).toBeGreaterThan(1);
+    });
+
+    it('they stop once the mate is back, and do not start if the numbers are even', () => {
+      each((seed) => {
+        expect(short(2, seed, 'archer', 1).bot.plan).not.toBe('hold');
+        const { bot, run, mates, world } = short(2, seed);
+        if (bot.plan !== 'hold') return;
+        mates[0].respawn(mates[0], 0);
+        if (!world.units.includes(mates[0])) world.units.push(mates[0]);
+        run(0.2);
+        expect(bot.plan).not.toBe('hold');
+      });
+    });
   });
 
   it('bots in the same trouble do different things', () => {

@@ -1,7 +1,7 @@
 // A computer player. It sees what a person in its place would see and returns an
 // Intent, like the touch controls do. It has no other way to act on the World.
 import { BOXES, type DropKind } from '../data/arena';
-import { AMBUSH, BOT, CAUTIOUS, CHARACTERS, ESCAPE, FLANK, HEALING, HELPERS, HUNT, KITE, NATURE, OLD_CHARACTERS, PLANS, TEAM, type Character, type Choice } from '../data/bots';
+import { AMBUSH, BOT, CAUTIOUS, CHARACTERS, ESCAPE, FLANK, HEALING, HELPERS, HOLD, HUNT, KITE, NATURE, OLD_CHARACTERS, PLANS, TEAM, type Character, type Choice } from '../data/bots';
 import { aimReach } from '../data/types';
 import type { Area, Crate } from './arena';
 import { canHit, Escape, inSight } from './botEscape';
@@ -128,7 +128,9 @@ export class Bot {
   /** When it last backed off, by its own clock. */
   private fledAt = -Infinity;
   private corneredFor = 0;
-  /** The nearest warrior, and how far away he was in the last step. */
+  /** It keeps away from enemies in sight until a mate is back. */
+  private holds = false;
+  /** Whom it backs off from, and how far away that one was in the last step. */
   private chaser = { id: -1, gap: 0 };
   /** Seconds since its last attack, while it sees an enemy. */
   private quietFor = 0;
@@ -182,7 +184,7 @@ export class Bot {
     const helped = this.plan === 'help' && this.planner!.mate?.alive ? this.planner!.mate : null;
     const enemy = this.look(me, helped ?? me, world);
     const plan = this.planner?.step(me, enemy?.unit.kind.player ? enemy.unit : null, world.units);
-    const intent = plan === 'retreat' || plan === 'hide' ? this.leave(me, enemy, plan, world) : this.engage(me, enemy, helped, world);
+    const intent = plan === 'retreat' || plan === 'hide' || plan === 'hold' ? this.leave(me, enemy, plan, world) : this.engage(me, enemy, helped, world);
     if (me.casting) return intent;
     if (this.needsHelpers(me, world)) return { ...intent, attack: false, skill: true };
     const circle = this.healingCircle(me, world);
@@ -302,8 +304,10 @@ export class Bot {
     this.hideout = null;
     // It does not run from skeletons, only from one that has reached it.
     const threats = world.units.filter((u) => u.team !== me.team && u.alive && (u.kind.player || apart(u, me) <= HELPERS.near) && canSee(me.team, u, world.units));
+    const holding = plan === 'hold' && enemy ? this.hold(me, enemy, threats, world) : null;
+    if (holding) return holding;
     const mates = this.planner!.mates.filter((m) => m.alive);
-    const stop = this.escape.step({ me, threats, alone: plan === 'hide', mates, world, time: this.clock });
+    const stop = this.escape.step({ me, threats, alone: plan !== 'retreat', mates, world, time: this.clock });
     const { spot, box, choice } = this.escape;
     if (choice === 'fight') {
       this.planner!.stand();
@@ -318,6 +322,21 @@ export class Bot {
     const unseen = me.bush !== undefined && me.revealed <= 0;
     if (enemy && apart(enemy.at, me) <= (unseen ? PLANS.shootFromHiding : PLANS.shootBack)) return this.fight(me, enemy, world, move ?? undefined);
     return { ...IDLE, move: this.steering.move(me, move, world) };
+  }
+
+  /** Keeps out of reach until a mate is back, and shoots at whoever is in range. Null: nobody is near. With no way out it fights. */
+  private hold(me: Unit, enemy: Target, threats: readonly Unit[], world: BotView): Intent | null {
+    const foe = nearestTo(me, threats);
+    const away = HOLD.away[this.planner!.size];
+    this.holds = foe !== null && apart(foe, me) <= away + HOLD.notice * (this.holds ? 1.5 : 1);
+    if (!foe || !this.holds) return null;
+    this.escape.reset();
+    this.refugeLeft -= STEP;
+    this.corneredFor -= STEP;
+    const closing = this.closing(me, foe);
+    const back = this.corneredFor > 0 ? null : this.backOff(me, foe, threats, closing, away, world);
+    if (back === null) return this.fight(me, enemy, world);
+    return this.fight(me, enemy, world, back ?? this.around(me, foe, away + 1, world) ?? this.away(me, foe, world));
   }
 
   /** Runs in a zigzag, which is harder to hit. */
@@ -590,23 +609,36 @@ export class Bot {
     const warriors = world.units.filter((u) => u.team !== me.team && u.alive && u.kind.player && u.def.basic.kind === 'melee' && canSee(me.team, u, world.units));
     const foe = nearestTo(me, warriors);
     if (!foe) return null;
-    const gap = apart(foe, me);
-    const closing = this.chaser.id === foe.id ? (this.chaser.gap - gap) / STEP : 0;
-    this.chaser = { id: foe.id, gap };
+    const closing = this.closing(me, foe);
     if (this.kiteLeft <= 0) {
       this.kiteLeft = between(KITE.keep, this.random);
       this.kites = this.random() < KITE.odds[this.character];
     }
     if (!this.kites || this.corneredFor > 0 || this.quietFor > KITE.quiet || foe.hp <= foe.def.hp * PLANS.almostDead) return null;
     const { range } = me.def.basic;
+    const back = this.backOff(me, foe, warriors, closing, range * this.backAt, world);
+    if (back !== undefined) return back;
+    return foe === target.unit && canShoot ? this.around(me, foe, range * this.standAt, world) : null;
+  }
+
+  /** How fast an enemy comes closer, in units per second. Call once per step. */
+  private closing(me: Unit, foe: Unit): number {
+    const gap = apart(foe, me);
+    const closing = this.chaser.id === foe.id ? (this.chaser.gap - gap) / STEP : 0;
+    this.chaser = { id: foe.id, gap };
+    return closing;
+  }
+
+  /** The way to a refuge while an enemy is closer than `near`, or will be in a moment. Undefined: none is. Null: there is no way out. */
+  private backOff(me: Unit, foe: Unit, foes: readonly Unit[], closing: number, near: number, world: BotView): Vec2 | null | undefined {
+    const gap = apart(foe, me);
     // Once it runs it does so for a moment, and a little further, or it would turn back and forth.
-    const soon = gap - Math.max(0, closing) * KITE.ahead;
-    if (this.refuge ? gap - 1 > range * this.backAt && this.refugeLeft <= 0 : soon > range * this.backAt) {
+    if (this.refuge ? gap - 1 > near && this.refugeLeft <= 0 : gap - Math.max(0, closing) * KITE.ahead > near) {
       this.refuge = null;
-      return foe === target.unit && canShoot ? this.around(me, foe, range * this.standAt, world) : null;
+      return undefined;
     }
     if (!this.refuge || this.refugeLeft <= 0 || apart(this.refuge, me) < ARRIVED || (this.refugeLeft < KITE.again - BOT.keepDirection && towards(me, this.refuge, foe) > 0.2)) {
-      this.refuge = this.findRefuge(me, foe, warriors, world);
+      this.refuge = this.findRefuge(me, foe, foes, world);
       this.refugeLeft = KITE.again;
       if (!this.refuge) this.corneredFor = KITE.cornered;
     }
@@ -615,13 +647,13 @@ export class Bot {
     return this.steering.towards(me, this.refuge, world);
   }
 
-  private findRefuge(me: Unit, foe: Unit, warriors: readonly Unit[], world: BotView): Vec2 | null {
+  private findRefuge(me: Unit, foe: Unit, foes: readonly Unit[], world: BotView): Vec2 | null {
     const { halfWidth, halfDepth } = world.map;
     let best: Vec2 | null = null;
     let most = -Infinity;
     for (const at of world.paths.tilesAround(me, KITE.look)) {
       const way = apart(at, me);
-      const safe = warriors.reduce((least, u) => Math.min(least, apart(u, at)), Infinity);
+      const safe = foes.reduce((least, u) => Math.min(least, apart(u, at)), Infinity);
       // Not past him, and not where he is first.
       const lead = safe - way;
       if (way < ARRIVED * 1.5 || lead < 1 || towards(me, at, foe) > 0) continue;

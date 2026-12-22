@@ -1,6 +1,6 @@
 // What a bot wants for the next few seconds. It keeps a plan, so that it does not hesitate; how it
 // walks and shoots meanwhile is in bot.ts.
-import { HELPERS, PLANS, TEAM, type Character } from '../data/bots';
+import { HELPERS, HOLD, PLANS, TEAM, type Character } from '../data/bots';
 import type { Vec2 } from './collision';
 import type { Random } from './random';
 import { canSee } from './targeting';
@@ -9,9 +9,10 @@ import { STEP, type World } from './world';
 
 /**
  * fight also means looking for a fight. retreat: heal somewhere safe. hide: too many enemies, so wait for the mates or get to them.
+ * hold: a mate is dead and the enemies are more, so keep away from them until it is back.
  * help: go to a mate in trouble. regroup: go to a mate before looking for a fight.
  */
-export type Plan = 'fight' | 'retreat' | 'hide' | 'help' | 'regroup';
+export type Plan = 'fight' | 'retreat' | 'hide' | 'hold' | 'help' | 'regroup';
 
 const apart = (a: Vec2, b: Vec2) => Math.hypot(a.x - b.x, a.z - b.z);
 const share = (u: Unit) => u.hp / u.def.hp;
@@ -36,6 +37,10 @@ export class Planner {
   private left = 0;
   private planFor = 0;
   private living = 0;
+  /** Seconds that it has lived in this match. */
+  private clock = 0;
+  /** Whether it waits for its dead mates. By chance, once after each death. */
+  private patient = false;
   private alone = false;
   private wasLow = false;
   /** The enemy it already went after because it was almost dead. One that slips in and out of sight counts once. */
@@ -85,6 +90,12 @@ export class Planner {
     this.alone = mate > (this.alone ? TEAM.close : TEAM.help);
     // Only these change a plan before its time is over.
     const big = living < this.living || (low && !this.wasLow) || (weak && target !== this.finishing) || met || (parted && this.plan === 'fight');
+    this.clock += STEP;
+    if (living < this.living) {
+      const { from, to } = HOLD.tires;
+      this.patient = this.random() < HOLD.odds[this.size] * HOLD.character[this.character] * Math.max(0, Math.min(1, (to - this.clock) / (to - from)));
+    }
+    if (this.plan === 'hold' && !this.isShort) this.left = 0;
     if (this.plan === 'regroup' && this.mate && (!this.mate.alive || apart(this.mate, me) < TEAM.close - 1)) this.left = 0;
     this.living = living;
     // HP that goes up and down around the limit counts once too.
@@ -98,6 +109,19 @@ export class Planner {
     return this.plan;
   }
 
+  /** How big its team is, the dead too. */
+  get size(): 2 | 3 {
+    return this.mates.length > 1 ? 3 : 2;
+  }
+
+  /** A mate is dead, and one enemy team has more players left than its own. */
+  private get isShort(): boolean {
+    if (this.living === this.mates.length) return false;
+    const teams = new Map<Team, number>();
+    for (const u of this.lastSeen.keys()) teams.set(u.team, (teams.get(u.team) ?? 0) + 1);
+    return Math.max(0, ...teams.values()) > this.living + 1;
+  }
+
   /** It fights on instead of running from this fight. */
   stand(): void {
     this.set('fight');
@@ -109,7 +133,7 @@ export class Planner {
   reset(): void {
     this.set('fight');
     this.left = this.rest = this.standFor = this.aheadFor = 0;
-    this.wasLow = false;
+    this.wasLow = this.patient = false;
     this.ranFrom = this.mate = this.finishing = null;
   }
 
@@ -136,6 +160,7 @@ export class Planner {
     }
     // Nobody around: a good moment to heal, as often as it likes.
     if (low && this.unseenFor > PLANS.calm) return 'retreat';
+    if (this.patient && this.isShort) return 'hold';
     if (this.standFor <= 0 && this.outnumbered(me, seen)) return 'hide';
     this.mate = this.inTrouble(me, seen);
     if (this.mate) return 'help';
