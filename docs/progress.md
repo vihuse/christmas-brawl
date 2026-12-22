@@ -3,6 +3,12 @@
 One entry per milestone, newest first. How things work now is in `CLAUDE.md`.
 Everything before M7 is in [progress-old.md](progress-old.md).
 
+## MissingNo after the first test (2026-12-22)
+- Skeletons rise 1.1 in front of him instead of 2.2 behind, to take the next shot (`GUARD.riseAt`). Without space there, the nearest free spot to it. Team mates still come back behind.
+- A hit of a skeleton on a player charges a third of a hit, not while he is dead. The user had decided "none" before, to keep him from summoning without end.
+- The line of the last 10 s says "Last chance", in red. "Skeletons fight on" looked like a respawn countdown.
+- The brown and the almost black team are yellow and light pink now: their HP bars could not be seen on black.
+
 ## M9.2 against bots: MissingNo and his skeletons, and new menus (2026-12-22)
 - The user changed the order of M9.2: first steps 3, 4 and 5 against bots, then online. Until then nobody can pick the Necromancer in a room with others: the server refuses
   him, and a pick from before a friend came becomes random. Alone, random may give him. The test switch for skeletons is gone.

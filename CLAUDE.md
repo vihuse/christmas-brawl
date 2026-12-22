@@ -28,7 +28,7 @@ Before you work on one of these, read its file. Change it too when you change ho
 - **M8.1 built**, changed after the user's tests: boxes, meteors, bots with plans. **The user tests it and tunes
   `src/data/arena.ts` by playing**: never tune it from bot matches. Meteors are an experiment that may go.
 - **M9.1 built**: Barbarian and Healer. **The user tests them and tunes their values.**
-- **M9.2, steps 1, 3, 4 and 5 built** ([docs/m9-plan.md](docs/m9-plan.md)): the Necromancer against bots, with skeletons that fight. **The user tests him and tunes his
+- **M9.2, steps 1, 3, 4 and 5 built** ([docs/m9-plan.md](docs/m9-plan.md)): the Necromancer against bots, with skeletons that fight, changed after the user's first test. **The user tests him and tunes his
   values.** In a room with others nobody can pick him until step 2 (`BOTS_ONLY` in `picks.ts`).
 - **Feedback from 1 v 1 built**: Judini's circle (boxes, stick with an X, still camera), Gregor's 5 hits, two new drops, 15 s effects.
   **The user tests it on the PC and the phone.**

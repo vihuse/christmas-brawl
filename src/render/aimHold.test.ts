@@ -53,8 +53,9 @@ describe('SmoothPose', () => {
 
 describe('teamColor', () => {
   it('gives every team its own colour, the same blue for each viewer', () => {
-    for (const mine of [1, 2, 3, 4]) {
-      expect(new Set([1, 2, 3, 4].map((t) => teamColor(t, mine))).size).toBe(4);
+    const all = [1, 2, 3, 4, 5, 6, 7, 8];
+    for (const mine of all) {
+      expect(new Set(all.map((t) => teamColor(t, mine))).size).toBe(8);
       expect(teamColor(mine, mine)).toBe(teamColor(1, 1));
     }
   });
