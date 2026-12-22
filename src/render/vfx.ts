@@ -5,7 +5,8 @@ import type { Area } from '../sim/arena';
 import type { Vec2 } from '../sim/collision';
 import type { Unit } from '../sim/unit';
 import { ParticlePool } from './particles';
-import { plusGeometry } from './shapes';
+import { DROP_ICONS, EDGE as EDGE_COLOR } from './dropIcons';
+import { plusGeometry, starGeometry } from './shapes';
 
 const color = (hex: number) => new THREE.Color(hex);
 /** Glow of a heavy shot: yours or an enemy's. */
@@ -24,11 +25,11 @@ const PLANK = color(0xb5793c);
 const FIRE = color(0xff6a1a);
 const EMBER = color(0xff1e08);
 const SMOKE = color(0x3d3640);
-const POWER = color(0xff2f6e);
+const POWER = color(DROP_ICONS.damage.color);
 const FURY = color(0xff2210);
 /** Size of the red light around a frenzied unit: normal, and at its second level. */
 const FURY_SIZE = { normal: 3, low: 5.2 };
-const EDGE = color(0x2b2430);
+const EDGE = color(EDGE_COLOR);
 const STAR = color(0xffc21a);
 const STAR_EDGE = color(0x6b3200);
 
@@ -40,11 +41,12 @@ const PUFFS: Partial<Record<StatusKind, THREE.Color>> = {
   frenzy: color(0xff3b1f),
   haste: color(0xff9d1f),
   strength: POWER,
+  reload: color(DROP_ICONS.ammo.color),
   slow: color(0x3fb4e6),
   heal: color(0x2fd05f),
 };
 const PUFF_EVERY = 0.15;
-const HEAL = color(0x35d86a);
+const HEAL = color(DROP_ICONS.heal.color);
 /** Time between two plus signs over a unit that heals outside combat. */
 const PLUS_EVERY = 0.25;
 
@@ -64,40 +66,15 @@ function softDisc(): THREE.Texture {
   return texture;
 }
 
-/** A chunky five-pointed star, 1 unit wide. */
-function starGeometry(): THREE.BufferGeometry {
-  const shape = new THREE.Shape();
-  for (let i = 0; i < 10; i++) {
-    const r = i % 2 ? 0.25 : 0.5;
-    const a = (i / 10) * Math.PI * 2 + Math.PI / 2;
-    shape[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r);
-  }
-  return new THREE.ShapeGeometry(shape);
-}
-
-/** A lightning bolt, 1 unit high. */
-function boltGeometry(): THREE.BufferGeometry {
-  const corners = [[0.12, 0.5], [-0.3, -0.06], [-0.04, -0.06], [-0.14, -0.5], [0.3, 0.1], [0.04, 0.1]];
-  return new THREE.ShapeGeometry(new THREE.Shape(corners.map(([x, y]) => new THREE.Vector2(x, y))));
-}
-
-/** A sword that points up, 1 unit high. */
-function swordGeometry(): THREE.BufferGeometry {
-  const right = [[0.1, 0.36], [0.1, -0.12], [0.28, -0.12], [0.28, -0.25], [0.07, -0.25], [0.07, -0.5]];
-  const corners = [[0, 0.5], ...right, ...right.map(([x, y]) => [-x, y]).reverse()];
-  return new THREE.ShapeGeometry(new THREE.Shape(corners.map(([x, y]) => new THREE.Vector2(x, y))));
-}
-
 /** All particle effects. Pooled: nothing is created during play. */
 export class Vfx {
   readonly group = new THREE.Group();
   private readonly glow: ParticlePool;
   private readonly stars: ParticlePool;
   private readonly pluses: ParticlePool;
-  private readonly bolts: ParticlePool;
-  private readonly swords: ParticlePool;
   /** The picture of each drop. */
   private readonly icons: Record<DropKind, { pool: ParticlePool; color: THREE.Color }>;
+  private readonly pools: ParticlePool[];
   private time = 0;
   private puffTimer = 0;
   private puffNow = false;
@@ -113,14 +90,14 @@ export class Vfx {
     );
     this.stars = new ParticlePool(starGeometry(), new THREE.MeshBasicMaterial({ ...flat, depthTest: false }), 96);
     this.pluses = new ParticlePool(plusGeometry(), new THREE.MeshBasicMaterial({ ...flat, depthTest: false }), 64);
-    this.bolts = new ParticlePool(boltGeometry(), new THREE.MeshBasicMaterial({ ...flat, depthTest: false }), 32);
-    this.swords = new ParticlePool(swordGeometry(), new THREE.MeshBasicMaterial({ ...flat, depthTest: false }), 32);
-    this.icons = {
-      heal: { pool: this.pluses, color: HEAL },
-      speed: { pool: this.bolts, color: STAR },
-      damage: { pool: this.swords, color: POWER },
+    const icon = (kind: DropKind, pool?: ParticlePool) => {
+      const { shape, color: hex } = DROP_ICONS[kind];
+      return { pool: pool ?? new ParticlePool(shape(), new THREE.MeshBasicMaterial({ ...flat, depthTest: false }), 32), color: color(hex) };
     };
-    this.group.add(this.glow.mesh, this.stars.mesh, this.pluses.mesh, this.bolts.mesh, this.swords.mesh);
+    // The plus and the star have other uses too.
+    this.icons = { heal: icon('heal', this.pluses), speed: icon('speed'), damage: icon('damage'), ammo: icon('ammo'), special: icon('special', this.stars) };
+    this.pools = [...new Set([this.glow, this.stars, this.pluses, ...Object.values(this.icons).map((i) => i.pool)])];
+    this.group.add(...this.pools.map((p) => p.mesh));
   }
 
   /** Call first in a frame, then add effects, then draw(). */
@@ -132,27 +109,15 @@ export class Vfx {
     this.plusTimer += dt;
     this.plusNow = this.plusTimer >= PLUS_EVERY;
     if (this.plusNow) this.plusTimer = 0;
-    this.glow.age(dt);
-    this.stars.age(dt);
-    this.pluses.age(dt);
-    this.bolts.age(dt);
-    this.swords.age(dt);
+    for (const pool of this.pools) pool.age(dt);
   }
 
   draw(camera: THREE.Camera): void {
-    this.glow.draw(camera.quaternion);
-    this.stars.draw(camera.quaternion);
-    this.pluses.draw(camera.quaternion);
-    this.bolts.draw(camera.quaternion);
-    this.swords.draw(camera.quaternion);
+    for (const pool of this.pools) pool.draw(camera.quaternion);
   }
 
   clear(): void {
-    this.glow.clear();
-    this.stars.clear();
-    this.pluses.clear();
-    this.bolts.clear();
-    this.swords.clear();
+    for (const pool of this.pools) pool.clear();
   }
 
   /** One puff of a heavy shot's trail. */

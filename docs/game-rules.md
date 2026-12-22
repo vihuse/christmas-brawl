@@ -42,6 +42,8 @@ The rules that always count are in `CLAUDE.md`. Change this file when you change
 - BOX: players read "box", the code says `Crate` (`src/sim/crates.ts`), because a `Box` is a shape in `collision.ts`. All values of
   boxes, drops, explosions, meteors and the bush rule are in `src/data/arena.ts`.
 - `World.solids` merges walls and rocks into few boxes; crates stay apart in it.
+- Drops: `heal`, `speed`, `damage`, `ammo` (refills all shots, then they reload twice as fast) and `special` (a full charge, half as likely as
+  the others). What lasts, lasts 15 s. Their pictures and colours are in `src/render/dropIcons.ts`.
 - Meteors always do 60 damage; only the time between them gets shorter. They are a switch in the plan (`EXTRAS` in `modes.ts`), for the host, on by default. Boxes are always there.
 - "Skeletons (test, vs bots)" is another switch, off by default, until the Necromancer is there: everyone starts with 3. Rooms with friends ignore it.
 - `canSee` in `src/sim/targeting.ts` is the only visibility rule: a bush hides a unit from
@@ -114,6 +116,7 @@ slow, heal. Each status has a visual hook.
 - `src/sim/status.ts` holds the statuses of one unit. Values are data (`StatusEffect`); the
   same kind twice keeps the longer time and the higher amount. Poison and heal tick every 0.5 s.
 - `strength` is more damage on attacks and the special, not on explosions.
+- `reload` makes shots come back faster (`AttackState.step`), attacks themselves stay the same.
 - `haste` speeds up running only, `frenzy` running and attacks.
 - A status may have a second amount, `low: { below, amount }`, for while its unit has less than that share of its HP. `StatusSet` looks at
   the HP each time, so it changes live, also in the prediction and for the others online. `isLow` tells the looks.

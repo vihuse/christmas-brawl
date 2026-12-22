@@ -1,6 +1,6 @@
 // A computer player. It sees what a person in its place would see and returns an
 // Intent, like the touch controls do. It has no other way to act on the World.
-import { BOXES } from '../data/arena';
+import { BOXES, type DropKind } from '../data/arena';
 import { AMBUSH, BOT, CAUTIOUS, CHARACTERS, ESCAPE, FLANK, HEALING, HUNT, NATURE, OLD_CHARACTERS, PLANS, TEAM, type Character, type Choice } from '../data/bots';
 import { aimReach } from '../data/types';
 import type { Area, Crate } from './arena';
@@ -58,6 +58,12 @@ interface Target {
   at: Vec2;
   velocity: Vec2;
   seenFor: number;
+}
+
+/** Whether a drop would do anything for it. */
+function isUseful(kind: DropKind, me: Unit): boolean {
+  if (kind === 'heal') return me.hp < me.def.hp * 0.9;
+  return kind !== 'special' || me.superCharge < 1;
 }
 
 export class Bot {
@@ -400,7 +406,7 @@ export class Bot {
     const share = me.hp / me.def.hp;
     const { drops, crates } = world.arena;
     const heal = share < this.lowHp && nearestTo(me, drops.filter((d) => d.kind === 'heal'));
-    const drop = heal || nearestTo(me, drops.filter((d) => near(d) && (d.kind !== 'heal' || share < 0.9)));
+    const drop = heal || nearestTo(me, drops.filter((d) => near(d) && isUseful(d.kind, me)));
     if (drop) return { drop };
     // Attacking would stop it from healing.
     if (share < this.lowHp) return null;

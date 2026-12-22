@@ -225,7 +225,7 @@ export class Unit {
       return actions;
     }
     this.revealed = Math.max(0, this.revealed - dt);
-    const { canAct, attackRate } = this.status;
+    const { canAct, attackRate, reloadRate } = this.status;
     const aim = intent.aim ?? this.forward;
 
     this.calmFor += dt;
@@ -238,7 +238,7 @@ export class Unit {
       this.enterCombat();
       this.status.remove('spawnShield');
     }
-    actions.attackLanded = this.attack.step(dt * attackRate);
+    actions.attackLanded = this.attack.step(dt * attackRate, reloadRate);
     if (Object.values(actions).some(Boolean)) this.reveal();
 
     if (this.focus && (this.focus.left -= dt) <= 0) this.focus = null;

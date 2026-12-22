@@ -68,6 +68,10 @@ export class StatusSet {
   get attackRate(): number {
     return 1 + this.amount('frenzy');
   }
+  /** Multiplies how fast shots reload, on top of `attackRate`. */
+  get reloadRate(): number {
+    return 1 + this.amount('reload');
+  }
   /** Multiplies the damage it does. */
   get power(): number {
     return 1 + this.amount('strength');

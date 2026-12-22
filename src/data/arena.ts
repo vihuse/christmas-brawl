@@ -5,7 +5,7 @@
  */
 
 /** What a box can leave behind. Whoever walks over it first gets it at once. */
-export type DropKind = 'heal' | 'speed' | 'damage';
+export type DropKind = 'heal' | 'speed' | 'damage' | 'ammo' | 'special';
 
 export const BOXES = {
   /**
@@ -20,7 +20,7 @@ export const BOXES = {
   /** Width. They block the way and shots. */
   size: 1.5,
   /** How often each thing drops, compared to the others: 2 is twice as often as 1, and 0 is never. */
-  dropChances: { heal: 1, speed: 1, damage: 1, nothing: 0 } satisfies Record<DropKind | 'nothing', number>,
+  dropChances: { heal: 1, speed: 1, damage: 1, ammo: 1, special: 0.5, nothing: 0 } satisfies Record<DropKind | 'nothing', number>,
   /** A unit this close to a drop takes it. */
   pickUpDistance: 1.1,
   /** HP at once, as a share of full HP. */
@@ -29,6 +29,9 @@ export const BOXES = {
   speed: { share: 0.3, time: 15 },
   /** Attacks and the special do this much more damage, for this long. */
   damage: { share: 0.25, time: 15 },
+  /** Refills all shots at once. After that they reload this much faster, for this long: 1 is twice as fast. */
+  ammo: { share: 1, time: 15 },
+  // `special` charges the special at once and has no values.
   /** Hurts everyone near, also who shot it, and sets off every box it touches. */
   explosion: {
     /** Between the last hit on it and the explosion. The circle on the floor shows it. */

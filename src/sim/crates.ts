@@ -1,9 +1,11 @@
 // The boxes: where they stand, what breaks them and what they leave behind. Players read "box";
 // here they are crates, because a Box is a shape in collision.ts.
 import { BOXES, type DropKind } from '../data/arena';
+import type { StatusKind } from '../data/types';
 import type { Crate } from './arena';
 import type { Box, Vec2 } from './collision';
 import type { Random } from './random';
+import type { Unit } from './unit';
 import type { World } from './world';
 
 const distance = (a: Vec2, b: Vec2) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -39,11 +41,28 @@ export class Crates {
       if (!near.length) continue;
       const unit = near.reduce((a, b) => (distance(b, at) < distance(a, at) ? b : a));
       world.change({ type: 'taken', drop: id, kind, at });
-      if (kind === 'heal') unit.hp = Math.min(unit.def.hp, unit.hp + unit.def.hp * BOXES.heal.share);
-      else world.applyStatus(unit, kind === 'speed' ? { kind: 'haste', time: BOXES.speed.time, amount: BOXES.speed.share } : { kind: 'strength', time: BOXES.damage.time, amount: BOXES.damage.share });
+      this.give(unit, kind);
     }
     this.refill('normal', dt);
     this.refill('barrels', dt);
+  }
+
+  private give(unit: Unit, kind: DropKind): void {
+    const buff = (status: StatusKind, { time, share }: { time: number; share: number }) => this.world.applyStatus(unit, { kind: status, time, amount: share });
+    switch (kind) {
+      case 'heal':
+        unit.hp = Math.min(unit.def.hp, unit.hp + unit.def.hp * BOXES.heal.share);
+        return;
+      case 'speed':
+        return buff('haste', BOXES.speed);
+      case 'damage':
+        return buff('strength', BOXES.damage);
+      case 'ammo':
+        unit.attack.refill();
+        return buff('reload', BOXES.ammo);
+      case 'special':
+        unit.superCharge = 1;
+    }
   }
 
   /** A new one after a while, if one of this kind is missing. */

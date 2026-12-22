@@ -14,6 +14,7 @@ const MIN_TOP = 40;
 const BUFFS: readonly { kind: StatusKind; time: number; css: string; path: string }[] = [
   { kind: 'haste', time: BOXES.speed.time, css: 'speed', path: 'M11.5 1 4 11h4.2L6.5 19 16 8h-4.6z' },
   { kind: 'strength', time: BOXES.damage.time, css: 'damage', path: 'M10 0l2 3v8h3v2.4h-3.4V19H8.4v-5.6H5V11h3V3z' },
+  { kind: 'reload', time: BOXES.ammo.time, css: 'reload', path: 'M1.5 18V7L4 2.5 6.5 7v11zM7.5 18V7L10 2.5 12.5 7v11zM13.5 18V7L16 2.5 18.5 7v11z' },
 ];
 /** An icon empties in this many steps, so that the page is not touched every frame. */
 const STEPS = 30;

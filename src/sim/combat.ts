@@ -40,17 +40,26 @@ export class AttackState {
     return true;
   }
 
+  /** All shots are back at once. */
+  refill(): void {
+    this.ammo = this.attack.ammo?.max ?? 0;
+    this.recharge = 0;
+  }
+
   /** Cancels an attack that has not landed yet. */
   interrupt(): void {
     this.windup = 0;
   }
 
-  /** Returns true on the frame the attack lands or the shot leaves. */
-  step(dt: number): boolean {
+  /**
+   * Returns true on the frame the attack lands or the shot leaves.
+   * @param reload multiplies how fast shots reload
+   */
+  step(dt: number, reload = 1): boolean {
     this.cooldown = Math.max(0, this.cooldown - dt);
     const { ammo } = this.attack;
     if (ammo && this.ammo < ammo.max) {
-      this.recharge += dt / ammo.rechargeTime;
+      this.recharge += (dt * reload) / ammo.rechargeTime;
       if (this.recharge >= 1) {
         this.ammo++;
         this.recharge = this.ammo < ammo.max ? this.recharge - 1 : 0;

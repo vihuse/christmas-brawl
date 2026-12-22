@@ -58,8 +58,8 @@ describe('boxes', () => {
     expect(arena.crates).toHaveLength(0);
   });
   it('leave something for whoever walks over it first', () => {
-    for (const kind of ['heal', 'speed', 'damage'] as const) {
-      BOXES.dropChances = { heal: 0, speed: 0, damage: 0, nothing: 0, [kind]: 1 };
+    for (const kind of ['heal', 'speed', 'damage', 'ammo', 'special'] as const) {
+      BOXES.dropChances = { heal: 0, speed: 0, damage: 0, ammo: 0, special: 0, nothing: 0, [kind]: 1 };
       const { run, arena, me, world, crate } = field('archer', false);
       me.hp = 20;
       run(STEP);
@@ -70,8 +70,20 @@ describe('boxes', () => {
       const events = run(1.2, { move: UP });
       expect(only(events, 'taken')).toHaveLength(1);
       expect(arena.drops).toHaveLength(0);
-      if (kind === 'heal') expect(me.hp).toBeGreaterThanOrEqual(20 + me.def.hp * BOXES.heal.share);
+      if (kind === 'special') expect([me.superCharge, me.skillReady]).toEqual([1, true]);
+      else if (kind === 'ammo') expect([me.attack.ammo, me.status.left('reload') > BOXES.ammo.time - 1.2]).toEqual([me.def.basic.ammo!.max, true]);
+      else if (kind === 'heal') expect(me.hp).toBeGreaterThanOrEqual(20 + me.def.hp * BOXES.heal.share);
       else expect(me.status.has(kind === 'speed' ? 'haste' : 'strength')).toBe(true);
+    }
+  });
+  it('reload shots faster with the ammo drop', () => {
+    const { max, rechargeTime } = CHAMPIONS.archer.basic.ammo;
+    for (const share of [0, BOXES.ammo.share]) {
+      const { run, me, world } = field('archer', false);
+      if (share) world.applyStatus(me, { kind: 'reload', time: 99, amount: share });
+      me.attack.ammo = 0;
+      run(rechargeTime + 2 * STEP);
+      expect(me.attack.ammo).toBe(Math.min(max, 1 + share));
     }
   });
   it('do more damage with the damage drop', () => {

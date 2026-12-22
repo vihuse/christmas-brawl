@@ -128,7 +128,7 @@ default: everyone starts with 3 skeletons. Step 5 removes it, and nothing goes t
 
 ### 2. The same with friends
 - **Built:** finding 4. The start message lists the reserve, so that who comes back into a match has it too. The own unit is predicted with
-  skeletons that it pushes, see above. The seconds of `LAST_STAND` are shown online too. `PROTOCOL` goes up to 11: server and page go out
+  skeletons that it pushes, see above. The seconds of `LAST_STAND` are shown online too. `PROTOCOL` goes up: server and page go out
   together, and open pages have to reload.
 - **Tests:** a skeleton appears and dies in the middle of a match, in sight and in a bush, and while a player is away. Nothing about a skeleton that a team
   cannot see is in its messages. A player who pushes their skeletons with a slow line gets about as few corrections as one without.

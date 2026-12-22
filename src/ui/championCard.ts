@@ -16,6 +16,7 @@ const STATUS_TEXT: Record<StatusKind, (status: StatusEffect) => string> = {
   slow: ({ amount }) => `-${percent(amount)} speed`,
   haste: ({ amount }) => `+${percent(amount)} speed`,
   strength: ({ amount }) => `+${percent(amount)} damage`,
+  reload: ({ amount }) => `+${percent(amount)} reload speed`,
   frenzy: ({ amount, low }) => `+${percent(amount)} speed and attack speed${low ? ` (+${percent(low.amount)} below ${percent(low.below)} HP)` : ''}`,
 };
 /** These already say how long they last. */
