@@ -34,12 +34,21 @@ If something here gets risky, the Trapper is left out.
 - [x] The public site and the room server fit together.
 - [x] Then stop. The way back to the last good version, page and server, is written down.
 
+## Step 5. Changes after the first test
+- [x] The Trapper is "Jatems", speed 6.1. No deaths in the end table of a free-for-all.
+- [x] Traps: enemies see one only in the first second, while it is put, and in a bush only from near. Then it is invisible, and the server does not send it. It explodes: 20 damage, then poison
+  10 per second for 4 s and the slow, for every enemy within 2.5. It is gone after 30 s.
+- [x] Feedback: a green explosion of the right size, a trap over everyone it caught, poison and slow easy to see, "Trap hit!" with the names for Jatems.
+- [x] "Watch" for who is out, without anyone in a bush and without traps. The table comes by itself at the end.
+- [x] Bot matches and the online test with 6 players again, also with watchers who leave and come back.
+
 ## The way back
 Page and server have to be from the same row, or players read "There is a new version of the game" and cannot join. From the newest to the oldest:
 
 | Version | Page (commit) | Server (version id) | `PROTOCOL` |
 |---|---|---|---|
-| With the Trapper | `4fab771` or later | `1338abdf-7523-434c-a123-4325ac81a222` | 15 |
+| Jatems, new traps, Watch | `1be0efe` or later | `cf808599-0432-48c0-8b8d-a0111d0f9c64` | 16 |
+| With the first Trapper, no Watch | `4fab771` or `d2f9fc2` | `1338abdf-7523-434c-a123-4325ac81a222` | 15 |
 | Scores and end screen, no Trapper | `6954866` | `46f2b209-da75-4026-a72d-3150dd15f126` | 14 |
 | MissingNo online, no scores | `21ebfda` | `9036e505-9d61-4d7a-9cac-40fd21445daf` | 13 |
 | Before the release work, the last good version | `21021a7` | `b6682847-a841-4584-9240-411c9c81d5f1` | 12 |
