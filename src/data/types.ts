@@ -9,7 +9,7 @@ export type AimShape =
       kind: 'circle';
       castRange: number;
       radius: number;
-      /** A tap puts it around the unit itself. Without this, on the nearest enemy. */
+      /** A tap and the middle of the stick put it around the unit itself. Without this a tap goes to the nearest enemy. */
       tapOnSelf?: boolean;
     }
   /** Around the unit itself; the aim direction does not matter. */

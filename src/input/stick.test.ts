@@ -41,6 +41,50 @@ describe('Stick', () => {
     s.move(102, 100, R);
     expect(s.up()).toEqual({ kind: 'cancel' });
   });
+  describe('whose middle aims too', () => {
+    const CANCEL = { x: 200, y: 20, r: 20 };
+    const start = () => {
+      const s = new Stick();
+      s.middleAims = true;
+      s.down(1, 100, 100);
+      return s;
+    };
+    it('still reads a tap, and shows no X for it', () => {
+      const s = start();
+      s.move(106, 104, R, CANCEL);
+      expect([s.aiming, s.canCancel]).toEqual([false, false]);
+      expect(s.up()).toEqual({ kind: 'tap' });
+    });
+    it('aims at the unit itself when dragged back to the middle', () => {
+      const s = start();
+      s.move(150, 100, R, CANCEL);
+      s.move(102, 100, R, CANCEL);
+      expect([s.aiming, s.canCancel]).toEqual([true, true]);
+      expect(s.up()).toEqual({ kind: 'aimed', value: { x: 0, y: 0 } });
+    });
+    it('grows without a jump from 0 in the middle to 1 at the edge', () => {
+      const s = start();
+      s.move(150, 100, R);
+      let last = 0;
+      for (let x = 100; x <= 150; x++) {
+        s.move(x, 100, R);
+        expect(s.aim.x).toBeGreaterThanOrEqual(last);
+        expect(s.aim.x - last).toBeLessThan(0.04);
+        last = s.aim.x;
+      }
+      expect(last).toBeCloseTo(1);
+    });
+    it('cancels only on the X, and aims again after leaving it', () => {
+      const s = start();
+      s.move(200, 20, R, CANCEL);
+      expect([s.aiming, s.onCancel]).toEqual([false, true]);
+      s.move(150, 100, R, CANCEL);
+      expect(s.aiming).toBe(true);
+      s.move(195, 25, R, CANCEL);
+      expect(s.up()).toEqual({ kind: 'cancel' });
+      expect([s.canCancel, s.onCancel]).toEqual([false, false]);
+    });
+  });
   it('forgets the last drag', () => {
     const s = new Stick();
     s.down(1, 100, 100);

@@ -8,7 +8,7 @@ import { edgeSpot, type Rect } from './edgeSpot';
 import './mateFaces.css';
 
 /** What the faces keep clear of. */
-const BLOCKS = '.touch-controls .stick, .skill-icon, .settings .gear, .perf .line, .status, .respawn-count';
+const BLOCKS = '.touch-controls .stick, .aim-cancel, .skill-icon, .settings .gear, .perf .line, .status, .respawn-count';
 /** Seconds between two looks at where those are: asking the page every frame is slow. */
 const LOOK_EVERY = 0.4;
 /** The point of a unit that has to be on the screen, above the ground. */

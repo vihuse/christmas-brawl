@@ -19,14 +19,18 @@ export interface InputFrame {
 const CENTRE: ScreenPoint = { x: 0, y: 0 };
 const NOTHING: InputFrame = { look: CENTRE, aiming: null };
 
-/** Screen directions map straight to the ground: right is +x, down is +z. */
-function toDirection(v: StickVector): Vec2 {
+/** Screen directions map straight to the ground: right is +x, down is +z. Null without a direction. */
+function toDirection(v: StickVector): Vec2 | null {
   const len = Math.hypot(v.x, v.y);
+  if (len < 1e-6) return null;
   return { x: v.x / len, z: v.y / len };
 }
 
 /** How far a spot skill can be cast; 0 for shapes that start at the unit. */
 const castRange = (shape: AimShape) => (shape.kind === 'circle' ? shape.castRange : 0);
+
+/** A tap, and the middle of the stick, put it around the unit itself. */
+const isOnSelf = (shape?: AimShape) => shape?.kind === 'circle' && shape.tapOnSelf === true;
 
 type AimPoint = (cursor: ScreenPoint) => Vec2 | null;
 
@@ -58,6 +62,7 @@ export class Controls {
     this.shapes = champion && { attack: basicAim(champion.basic), skill: champion.skill?.aim };
     this.keys.reset();
     this.touch.enabled = champion !== null;
+    this.touch.skillMiddleAims = isOnSelf(this.shapes?.skill);
   }
 
   get isTouch(): boolean {
@@ -79,7 +84,7 @@ export class Controls {
     const shape = stick && shapes[stick.slot];
     if (!stick || !shape) return NOTHING;
     const { slot, value } = stick;
-    return { look: CENTRE, aiming: { slot, shape, dir: toDirection(value), reach: Math.hypot(value.x, value.y) } };
+    return { look: CENTRE, aiming: { slot, shape, dir: toDirection(value) ?? player.forward, reach: Math.hypot(value.x, value.y) } };
   }
 
   intent(world: WorldView, player: Unit, aimPoint: AimPoint): Intent {
@@ -131,7 +136,7 @@ export class Controls {
     if (release.kind === 'aimed') {
       return { aim: toDirection(release.value), reach: Math.hypot(release.value.x, release.value.y) };
     }
-    if (shape?.kind === 'circle' && shape.tapOnSelf) return { aim: null, reach: 0 };
+    if (isOnSelf(shape)) return { aim: null, reach: 0 };
     const target = autoAim(player, world.units, world.solids, world.locate);
     const reach = shape ? aimReach(shape) : 0;
     if (slot === 'attack' && (!target || target.distance > reach + 1)) {
