@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { BOXES } from '../data/arena';
 import { CHAMPIONS } from '../data/champions';
-import { PLAYER, SKELETON, SKELETON_DEF, type UnitKind } from '../data/helpers';
+import { GUARD, PLAYER, SKELETON, SKELETON_DEF, type UnitKind } from '../data/helpers';
 import { arena01 } from '../data/maps/arena01';
 import { LAST_STAND, RESPAWN, TAP } from '../data/rules';
+import { resolveCollisions } from './collision';
 import { parseMap } from './map';
 import { Match } from './match';
 import { necromancers } from './necromancers';
@@ -353,12 +354,53 @@ describe('The Necromancer', () => {
     }
   });
 
-  it('has them beside him', () => {
-    const { world, me, run, living } = start();
-    me.superCharge = 1;
-    run(0.5, { ...IDLE, skill: true });
-    const [id] = living();
-    expect(Math.hypot(world.all[id].x - me.x, world.all[id].z - me.z)).toBeLessThan(RESPAWN.distance + 0.1);
+  it('has them rise close in front of him, wherever he faces, side by side', () => {
+    const { world, me } = start();
+    for (let i = 0; i < 8; i++) {
+      put(me, 0, -14);
+      me.facing = (i * Math.PI) / 4;
+      const [first, second] = [world.summon(me, most)!, world.summon(me, most)!];
+      const ahead = (u: Unit) => (u.x - me.x) * Math.sin(me.facing) + (u.z - me.z) * Math.cos(me.facing);
+      expect(ahead(first)).toBeCloseTo(GUARD.riseAt);
+      expect(Math.hypot(first.x - me.x, first.z - me.z)).toBeCloseTo(GUARD.riseAt);
+      expect(ahead(second)).toBeGreaterThan(0.5);
+      expect(Math.hypot(second.x - first.x, second.z - first.z)).toBeLessThan(1.3);
+      for (const u of world.units) if (u.owner === me.id && u.alive) world.damage(u, 1e9);
+    }
+  });
+
+  it('takes the shot that comes next', () => {
+    const { world, me, enemy, run } = start();
+    run(4);
+    put(me, 0, -14);
+    put(enemy, 6, -14);
+    me.facing = Math.PI / 2;
+    const guard = world.summon(me)!;
+    world.fire(enemy, CHAMPIONS.archer.basic, { x: -1, z: 0 });
+    run(0.6);
+    expect(guard.alive).toBe(false);
+    expect(me.hp).toBe(me.def.hp);
+  });
+
+  it('finds the nearest free spot at a wall, and never locks him in', () => {
+    const { world, me } = start();
+    const spots = { corner: [-20.4, 16.4], wall: [0, 16.4] };
+    for (const [where, [x, z]] of Object.entries(spots)) {
+      for (let turn = 0; turn < 8; turn++) {
+        put(me, x, z);
+        me.facing = (turn * Math.PI) / 4;
+        const three = [0, 1, 2].map(() => world.summon(me, most)!);
+        for (const u of three) {
+          expect(Math.hypot(u.x - me.x, u.z - me.z), `${where}, ${turn}`).toBeGreaterThan(me.def.radius + u.def.radius);
+          for (const o of three) if (o !== u) expect(Math.hypot(u.x - o.x, u.z - o.z)).toBeGreaterThan(2 * u.def.radius);
+          expect(resolveCollisions(u.body, world.solids)).toMatchObject({ x: u.x, z: u.z });
+        }
+        // The skeletons do nothing, so he has to get past them by himself.
+        for (let t = 0; t < 1.5; t += STEP) world.step(new Map([[me.id, { ...IDLE, move: { x: x ? 0.7 : 0, z: -0.7 } }]]));
+        expect(Math.hypot(me.x - x, me.z - z), `${where}, ${turn}`).toBeGreaterThan(2);
+        for (const u of three) world.damage(u, 1e9);
+      }
+    }
   });
 
   it('charges with three of his own hits on players, not with those of skeletons', () => {

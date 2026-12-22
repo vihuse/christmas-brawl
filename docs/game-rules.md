@@ -94,7 +94,7 @@ The rules that always count are in `CLAUDE.md`. Change this file when you change
   From then on the unit comes back whatever happens, and its team is not out.
   `src/render/spawnMarks.ts` draws the circle.
 - Helpers (`src/data/helpers.ts`) are units that nobody plays: skeletons now. `World.all` has the players first, then all helpers of the match; `World.players` only the
-  first. A helper in reserve is dead and not in `World.units`. `World.summon` puts one beside its owner and gives an `appear` event, `World.bringIn` puts one anywhere.
+  first. A helper in reserve is dead and not in `World.units`. `World.summon` puts one close in front of its owner (`GUARD.riseAt`), or on the nearest free spot to that, and gives an `appear` event, `World.bringIn` puts one anywhere.
   With too many alive the oldest falls for the new one. `Match` makes the reserve, one more than the special allows, so that both have a body.
   - `src/sim/skeletonBrain.ts` moves them: near their player they attack the weakest enemy within `GUARD.distance` (10), otherwise they come back to him. Once he is dead they
     hunt the nearest enemy anywhere.
@@ -161,7 +161,7 @@ Stats and skills are data (hp, speed, radius, model, tint, scale, basic, skill)
      Those of different enemies do add up.
 
 5. NECROMANCER: Skeleton Mage in purple, with hat and staff.
-   Basic: a slow ball of light, medium range, 3 ammo. Special: raises a skeleton beside him, charged by 3 basic hits on players. Not aimed: a tap. Up to 3 live, a new one
+   Basic: a slow ball of light, medium range, 3 ammo. Special: raises a skeleton close in front of him, where it takes the next shot, charged by 3 basic hits on players. Not aimed: a tap. Up to 3 live, a new one
    replaces the oldest. Hits by skeletons and on skeletons charge nothing. They fight on after his death.
    - Only against bots until M9.2 step 2: `BOTS_ONLY` in `src/data/picks.ts`.
 

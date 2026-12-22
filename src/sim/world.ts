@@ -1,7 +1,7 @@
 // The whole game state and its rules. Intents go in, new state and events come
 // out, one fixed step at a time. Nothing in src/sim may touch three.js, the DOM,
 // or input devices: the same code has to run on a server later.
-import type { UnitKind } from '../data/helpers';
+import { GUARD, type UnitKind } from '../data/helpers';
 import type { Extras } from '../data/modes';
 import { LAST_STAND, RESPAWN } from '../data/rules';
 import type { Shot, StatusEffect, StatusKind, UnitDef } from '../data/types';
@@ -70,6 +70,22 @@ export type UnitEvent =
 export type WorldView = Pick<World, 'map' | 'arena' | 'solids' | 'units' | 'all' | 'projectiles' | 'places' | 'resultFor' | 'lastStand'> & {
   locate?: Locate;
 };
+
+/** A place near a unit: the angle from where it faces, and how far away. */
+interface Place {
+  turn: number;
+  distance: number;
+}
+
+/** For a team mate that comes back: behind it first, then the sides, then in front. */
+const BESIDE: readonly Place[] = [4, 3, 5, 2, 6, 1, 7, 0].map((turn) => ({ turn: (turn * Math.PI) / 4, distance: RESPAWN.distance }));
+
+/** For a helper: close in front, then all around, those nearest to that place first. */
+const BEFORE: readonly Place[] = [0, 0.5, 1.1]
+  .flatMap((more) => Array.from({ length: 24 }, (_, i) => ({ turn: ((i % 2 ? i + 1 : -i) * Math.PI) / 24, distance: GUARD.riseAt + more })))
+  .map((place) => ({ place, off: Math.hypot(Math.sin(place.turn) * place.distance, Math.cos(place.turn) * place.distance - GUARD.riseAt) }))
+  .sort((a, b) => a.off - b.off)
+  .map(({ place }) => place);
 
 /** How many times a circle that lasts still works. The first is half a second after it came, so one can run out of it. */
 const ticksLeft = (left: number) => Math.ceil(left / TICK - 1e-6);
@@ -225,7 +241,7 @@ export class World implements SkillApi {
   }
 
   /**
-   * Brings a helper of a unit out of the reserve, beside it. If none is left there, the body of a dead one gets up.
+   * Brings a helper of a unit out of the reserve, close in front of it, where it takes the next shot. If none is left there, the body of a dead one gets up.
    * @param most how many the unit may have. The oldest falls for the new one
    * @returns null if all of them live already
    */
@@ -234,7 +250,7 @@ export class World implements SkillApi {
     const helper = own.find((u) => !this.units.includes(u)) ?? own.filter((u) => !u.alive).sort((a, b) => b.deadTime - a.deadTime)[0];
     const living = own.filter((u) => u.alive).sort((a, b) => this.came.get(a)! - this.came.get(b)!);
     if (helper && living.length >= most) this.fall(living[0]);
-    if (helper) this.bringIn(helper, this.spotBeside(owner, helper.def.radius), owner.facing);
+    if (helper) this.bringIn(helper, this.spotBefore(owner, helper.def.radius), owner.facing);
     return helper ?? null;
   }
 
@@ -421,9 +437,19 @@ export class World implements SkillApi {
 
   /** A free place next to a unit, behind it if possible. Never on the other side of a wall. */
   private spotBeside(mate: Unit, radius: number): Vec2 {
-    for (const turn of [4, 3, 5, 2, 6, 1, 7, 0]) {
-      const a = mate.facing + (turn * Math.PI) / 4;
-      const spot = { x: mate.x + Math.sin(a) * RESPAWN.distance, z: mate.z + Math.cos(a) * RESPAWN.distance };
+    return this.firstFree(mate, radius, BESIDE);
+  }
+
+  /** The place close in front of a unit, or the nearest free one to it. */
+  private spotBefore(owner: Unit, radius: number): Vec2 {
+    return this.firstFree(owner, radius, BEFORE);
+  }
+
+  /** The first free place of a list around a unit. */
+  private firstFree(mate: Unit, radius: number, places: readonly Place[]): Vec2 {
+    for (const { turn, distance } of places) {
+      const a = mate.facing + turn;
+      const spot = { x: mate.x + Math.sin(a) * distance, z: mate.z + Math.cos(a) * distance };
       const free = [...this.spots.values()].every((s) => Math.hypot(s.x - spot.x, s.z - spot.z) > 2 * radius) && this.units.every((u) => u === mate || !u.alive || Math.hypot(u.x - spot.x, u.z - spot.z) > u.def.radius + radius);
       if (free && this.paths.clear(mate, spot, radius)) return spot;
     }

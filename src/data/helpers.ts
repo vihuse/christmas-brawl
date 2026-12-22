@@ -24,6 +24,8 @@ export const SKELETON: UnitKind = { player: false, holds: true, charges: false, 
 
 /** What skeletons do, in units. */
 export const GUARD = {
+  /** They rise this far in front of their player, middle to middle. Both bodies together are 0.95. */
+  riseAt: 1.1,
   /** While their player lives they attack only enemies this close to him. Infinity: they always hunt. Without him they hunt anyway. */
   distance: 10,
   /** Otherwise they come this close to him, and follow once he is further away than `leaveAt`. */
