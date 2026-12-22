@@ -121,7 +121,7 @@ export const CHAMPIONS = {
     skill: {
       name: 'Shield',
       icon: 'shield',
-      chargeHits: 3,
+      chargeHits: 5,
       specialHitCharge: 0,
       windup: 0,
       aim: { kind: 'self', radius: 1.7 },

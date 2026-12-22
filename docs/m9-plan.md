@@ -15,7 +15,7 @@ Damage per second is one hit divided by its reload: what they do for a long time
 | | HP | Speed | Basic attack | Damage | Range | Reload | Per second | Charged by |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Archer (now) | 160 | 5.0 | bolt | 22 | 11 | 1.1 s | 20 | 4 hits |
-| Tank (now) | 290 | 5.3 | sword, 120° | 30 | 3.0 | 0.8 s | 38 | 3 hits |
+| Tank (now) | 290 | 5.3 | sword, 120° | 30 | 3.0 | 0.8 s | 38 | 5 hits |
 | Necromancer | 150 | 4.9 | slow bolt from the staff | 18 | 9 | 1.1 s | 16 | 3 hits |
 | Healer | 170 | 5.0 | bolt of light from the book | 17 | 9 | 1.1 s | 15 | 4 hits |
 | Shadow | 130 | 5.6 | thrown dagger, fast | 17 | 8 | 0.8 s | 21 | 4 hits |

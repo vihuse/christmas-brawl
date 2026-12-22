@@ -138,7 +138,7 @@ Stats and skills are data (hp, speed, radius, model, tint, scale, basic, skill)
    STUN 1.2 s, charged by 4 basic hits. Anims: 2H ranged shoot / aim → shoot.
 2. TANK: Knight, scale 1.25, shield (left hand) + 1H sword, high HP, faster than the Archer.
    Basic: short melee arc, 3 ammo like the Archer. Special "Shield" (Bulwark in some code): immune to damage for 1.5 s,
-   not to statuses, charged by 3 basic hits. Anims: 1H melee / block loop.
+   not to statuses, charged by 5 basic hits. Anims: 1H melee / block loop.
 
 3. BARBARIAN: scale 1.12, bear hat, an axe in each hand. Between the two others in HP, the fastest.
    Basic: both axes sweep outwards, 3 ammo. Special "Frenzy": 4 s of faster running and attacks, 20% more, 40% while below half of the HP.

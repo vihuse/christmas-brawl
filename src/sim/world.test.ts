@@ -235,8 +235,9 @@ describe('healing circle', () => {
 });
 
 describe('super charge', () => {
-  it('fills after 4 hits of the Archer and 3 of the Tank', () => {
-    for (const [champion, hits] of [['archer', 4], ['tank', 3]] as const) {
+  it('fills after as many hits as the data says', () => {
+    for (const champion of ['archer', 'tank'] as const) {
+      const hits = CHAMPIONS[champion].skill.chargeHits;
       const { run, player } = duel(champion, []);
       let landed = 0;
       while (landed < hits) {
@@ -252,7 +253,7 @@ describe('super charge', () => {
     world.applyStatus(enemy, { kind: 'shield', time: 5, amount: 1 });
     run(0.5, { aim: UP, attack: true });
     expect(enemy.hp).toBe(enemy.def.hp);
-    expect(player.superCharge).toBeCloseTo(1 / 3);
+    expect(player.superCharge).toBeCloseTo(1 / CHAMPIONS.tank.skill.chargeHits);
   });
   it('counts every enemy that one swing hits', () => {
     const map = parseMap(['XXXXX', 'X2.3X', 'X.1.X', 'XXXXX'].join('\n'));
@@ -261,7 +262,7 @@ describe('super charge', () => {
     enemies.forEach((e, i) => Object.assign(e, { x: player.x + (i ? 0.8 : -0.8), z: player.z - 1.6 }));
     for (let i = 0; i < 0.5 / DT; i++) world.step(new Map([[player.id, { ...IDLE, aim: UP, attack: true }]]));
     for (const e of enemies) expect(e.hp).toBeLessThan(e.def.hp);
-    expect(player.superCharge).toBeCloseTo(2 / 3);
+    expect(player.superCharge).toBeCloseTo(2 / CHAMPIONS.tank.skill.chargeHits);
   });
   it('does not charge from damage taken', () => {
     const { world, player, enemy } = duel('archer', ['.']);
