@@ -114,7 +114,7 @@ export const CHAMPIONS = {
     scale: 1.25,
     basic: {
       kind: 'melee',
-      damage: 30,
+      damage: 22,
       range: 3,
       arc: 120,
       windup: 0.18,
@@ -263,7 +263,7 @@ export const CHAMPIONS = {
         radius: 0.9,
         blast: 2.5,
         damage: 20,
-        lasts: 30,
+        lasts: 60,
         most: 4,
         statuses: [
           { kind: 'poison', time: 4, amount: 10 },
