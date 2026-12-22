@@ -41,7 +41,7 @@ function effectTexts({ icon, effect }: SkillDef): string[] {
     case 'summon':
       return [effect.count > 1 ? `raises ${effect.count} skeletons` : 'raises a skeleton', `up to ${effect.most}`];
     case 'trap':
-      return [`trap, up to ${effect.most}`, ...statusTexts(effect.statuses)];
+      return [`trap, up to ${effect.most}`, `${effect.damage} dmg`, ...statusTexts(effect.statuses)];
     case 'area':
       return [`circle for ${effect.time} s`, `heals ${effect.heal} HP/s`, `enemies take ${effect.damage} dmg/s`];
   }

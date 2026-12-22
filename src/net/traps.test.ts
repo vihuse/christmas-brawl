@@ -26,22 +26,39 @@ function stage(lag = {}, plays: (step: number) => Partial<Intent> = () => ({})) 
 }
 
 describe('traps online', () => {
-  it('of enemies never leave the server while they are far away', () => {
+  it('of enemies never leave the server once they work', () => {
     const { rig, world, me, trap } = stage();
     trap(me.x + 6, me.z);
     trap(me.x + 2, me.z);
     trap(me.x + 6, me.z + 1, me);
-    rig.run(1);
-    expect(world.traps).toHaveLength(3);
-    expect(world.traps.filter((t) => seesTrap(me.team, t, world.units))).toHaveLength(2);
-    expect(rig.match.world.traps.map((t) => t.id)).toEqual([2, 3]);
+    world.traps[1].inBush = true;
+    trap(me.x + 9, me.z);
+    world.traps[3].inBush = true;
+    const ids = () => rig.match.world.traps.map((t) => t.id);
+    rig.run(0.8);
+    expect(ids()).toEqual([1, 2, 3]);
     expect(rig.match.world.traps.every((t) => t.arming > 0)).toBe(true);
     rig.run(0.5);
-    expect(rig.match.world.traps.every((t) => t.arming === 0)).toBe(true);
+    expect(world.traps).toHaveLength(4);
+    expect(world.traps.filter((t) => seesTrap(me.team, t, world.units))).toHaveLength(1);
+    expect(ids()).toEqual([3]);
+    expect(rig.match.world.traps[0].arming).toBe(0);
+    rig.received.length = 0;
     const room = rig.server.room as unknown as { players: object[]; enter(player: object): void };
     room.enter(room.players[0]);
     rig.run(1);
-    expect(rig.match.world.traps.map((t) => t.id)).toEqual([2, 3]);
+    expect(ids()).toEqual([3]);
+    for (const text of rig.received) for (const [id] of JSON.parse(text).traps ?? []) expect(id).toBe(3);
+  });
+
+  it('tell their owner whom they caught, also in a bush far away', () => {
+    const { rig, me, enemy, trap } = stage({ lag: 80 });
+    // Until the shield of the start is over.
+    rig.run(3.5);
+    trap(enemy.x, enemy.z, me);
+    rig.run(2);
+    const blasts = rig.events.filter((e) => e.type === 'trapBlast');
+    expect(blasts).toMatchObject([{ unit: me.id, caught: [enemy.id] }]);
   });
 
   it('slow the own unit without jumps', () => {

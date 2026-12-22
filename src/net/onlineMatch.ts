@@ -196,7 +196,8 @@ export class OnlineMatch implements Play {
     if (snapshot.traps) this.traps.splice(0, Infinity, ...snapshot.traps.flatMap(([id, owner, x, z, armed]): Trap[] => {
       const { team, def } = this.units[owner];
       const effect = def.skill?.effect;
-      return effect?.kind === 'trap' ? [{ id, owner, team, x, z, radius: effect.radius, arming: armed ? 0 : effect.arm }] : [];
+      // The server says when it is gone, and only names those that this team sees.
+      return effect?.kind === 'trap' ? [{ id, owner, team, x, z, radius: effect.radius, arming: armed ? 0 : effect.arm, left: effect.lasts, inBush: false }] : [];
     }));
     this.pending.push(...snapshot.events);
     this.shots.receive(snapshot);
@@ -509,7 +510,8 @@ export class OnlineMatch implements Play {
       // My own respawn is shown as soon as my unit can move again.
       if (e.type === 'respawn' && unit === me) return false;
       const comes = e.type === 'respawn' || e.type === 'appear';
-      const due = action || unit.unseen || comes ? view : view + VIEW_DELAY;
+      const blast = e.type === 'trapBlast';
+      const due = action || (unit.unseen && !blast) || comes ? view : view + VIEW_DELAY;
       if (tick > due) return true;
       // The body of a helper that nobody here had seen.
       if (e.type === 'death' && !unit.kind.player && !this.world.units.includes(unit)) this.bringIn(unit);
@@ -520,7 +522,7 @@ export class OnlineMatch implements Play {
       if (comes) this.bringIn(unit);
       if (e.type === 'respawnSoon') this.coming.add(unit.id);
       else if (e.type === 'respawn') this.coming.delete(unit.id);
-      if (!unit.unseen || e.type === 'death' || e.type === 'respawn' || e.type === 'respawnSoon') events.push(e);
+      if (!unit.unseen || blast || e.type === 'death' || e.type === 'respawn' || e.type === 'respawnSoon') events.push(e);
       return false;
     });
   }

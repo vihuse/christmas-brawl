@@ -19,7 +19,7 @@ import { Scores, type Score } from './scores';
 import { castSkill, type SkillApi } from './skills';
 import { TICK } from './status';
 import { canSee, type Locate } from './targeting';
-import { Traps, type Trap, type TrapEffect } from './traps';
+import { catches, Traps, type Trap, type TrapEffect } from './traps';
 import { collide, CORPSE_TIME, IDLE, Unit, type Intent, type Team } from './unit';
 
 /**
@@ -68,6 +68,8 @@ export type UnitEvent =
   /** A shot touched a unit. A hit follows. `shot` is the id of the projectile and `by` its shooter. */
   | { type: 'shotHit'; unit: number; heavy: boolean; dir: Vec2; shot: number; by: number }
   | { type: 'status'; unit: number; kind: StatusKind }
+  /** The trap of `unit` went off, and hurts all in `caught`. */
+  | { type: 'trapBlast'; unit: number; at: Vec2; radius: number; caught: number[] }
   /** It got what a box left: it took it, or a mate near it did. */
   | { type: 'got'; unit: number; kind: DropKind };
 
@@ -230,7 +232,7 @@ export class World implements SkillApi {
     this.shots.step(dt, this.solids, this.units, this.impacts);
     this.crates?.step(dt);
     this.meteors?.step(dt);
-    this.floor.step(dt, this.units, this.caught);
+    this.floor.step(dt, this.units, this.explode);
     this.stepAreas(dt);
     this.rankTeams();
     this.bringBack(dt);
@@ -292,7 +294,7 @@ export class World implements SkillApi {
   /**
    * @param amount before shields
    * @param from who did it, if it was a unit
-   * @param charges false for poison, which charges nothing, also if it kills a skeleton
+   * @param charges false for traps and poison, which charge nothing, also if they kill a skeleton
    */
   damage(target: Unit, amount: number, from?: Unit, charges = true): void {
     if (!target.alive) return;
@@ -321,10 +323,17 @@ export class World implements SkillApi {
   }
 
   /** Someone stepped on a trap. */
-  private readonly caught = (unit: Unit, { owner }: Trap): void => {
-    const from = this.all[owner];
+  private readonly explode = (trap: Trap): void => {
+    const from = this.all[trap.owner];
     const effect = from.def.skill?.effect;
-    if (effect?.kind === 'trap') for (const status of effect.statuses) this.applyStatus(unit, status, from);
+    if (effect?.kind !== 'trap') return;
+    const { x, z } = trap;
+    const caught = this.units.filter((u) => catches(trap, u, effect.blast));
+    this.events.push({ type: 'trapBlast', unit: from.id, at: { x, z }, radius: effect.blast, caught: caught.map((u) => u.id) });
+    for (const unit of caught) {
+      this.damage(unit, effect.damage, from, false);
+      for (const status of effect.statuses) this.applyStatus(unit, status, from);
+    }
   };
 
   /** Breaks the rocks and bushes whose middle is in a circle. Walls never break. */

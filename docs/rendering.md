@@ -32,7 +32,7 @@ The rules that always count are in `CLAUDE.md`. Change this file when you change
   Restart (only against bots), Fullscreen, Debug numbers and Quit. Against bots the match waits while it is open, online it goes on.
 - `src/ui/perf.ts` is the fps line of every build, beside that button. Hidden unless debug numbers are on; it measures anyway. A tap opens all numbers, the quality button and "Copy stats". They close in menus
   and at the start of each match. Keep it clear of the sticks.
-- `src/render/trapViews.ts`: traps, instanced. Solid on a blue disc for the own team, a faint shape for an enemy's. They lie flat until they work.
+- `src/render/trapViews.ts`: traps, instanced. Solid on a blue disc for the own team, a faint shape for an enemy's while it is put. They lie flat until they work.
 - `src/ui/scoreLine.ts` at the top right during a match: own kills, deaths (not in a free-for-all, here nor in the end table) and assists, and how many players or teams are left.
 - The result screen is a menu, so the arena is not drawn: my champion and my mates as live models, and a table of everyone (`src/ui/scoreTable.ts`) that goes on while others still
   fight. Eight rows fit on a phone 330 px high, also with debug numbers. The star is for the most `points` (`BEST` in `rules.ts`).

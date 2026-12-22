@@ -55,7 +55,7 @@ export const HEALING = {
   bravedAbove: 0.4,
 };
 
-/** What bots do about traps. They see one from as close as a player does. */
+/** What bots do about traps. They see those of enemies only while they are being put, like a player, and then forget them. */
 export const TRAPS = {
   /** How often it notices one that it sees, and walks around it. A player would not always do so either. */
   notices: 0.4,

@@ -210,7 +210,7 @@ export class Bot {
     return world.units.some((u) => u.alive && u.team !== me.team && u.kind.player && apart(u, me) <= TRAPS.within && canSee(me.team, u, world.units));
   }
 
-  /** The circles on the floor, and the traps of enemies that it noticed. */
+  /** The circles on the floor, and the traps of enemies that it sees being put, if it noticed. */
   private dangers(me: Unit, { arena, traps, units }: BotView): readonly Area[] {
     let found: Area[] | null = null;
     for (const t of traps) {

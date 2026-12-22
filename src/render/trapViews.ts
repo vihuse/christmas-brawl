@@ -1,5 +1,5 @@
 // The traps on the floor: jaws with teeth, made of simple shapes because the packs have none. Those of
-// the own team are solid, on a blue disc. One of an enemy is only a faint shape, and only from near.
+// the own team are solid, on a blue disc. One of an enemy is a faint shape, only while it is put.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Trap } from '../sim/traps';
@@ -12,7 +12,7 @@ const METAL = 0x565066;
 const TOOTH = 0xe9e4f2;
 const POISON = 0x6fd62f;
 const OWN = 0x2f7dff;
-const FAINT = 0.3;
+const FAINT = 0.6;
 const TEETH = 10;
 /** Seconds in which one opens its jaws, once it works. */
 const OPENS = 0.2;

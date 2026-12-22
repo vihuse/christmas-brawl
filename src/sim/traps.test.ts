@@ -2,12 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { CHAMPIONS } from '../data/champions';
 import { SKELETON, SKELETON_DEF } from '../data/helpers';
 import { arena01 } from '../data/maps/arena01';
-import { TRAP_SEEN } from '../data/rules';
 import type { UnitDef } from '../data/types';
 import { parseMap } from './map';
 import { Match } from './match';
 import { raise } from './necromancers';
-import { seesTrap } from './targeting';
+import { REVEAL_DISTANCE, seesTrap } from './targeting';
 import { STEP, World } from './world';
 
 const OPEN = ['XXXXXXXXXXX', 'X.........X', 'X....2....X', 'X...12....X', 'X...13....X', 'X...33....X', 'X...444...X', 'X.........X', 'XXXXXXXXXXX'];
@@ -47,7 +46,7 @@ describe('traps', () => {
     expect(all[0].superCharge).toBe(0);
   });
 
-  it('work after a second, once, for the first enemy only', () => {
+  it('explode once after a second: damage, then poison and slow', () => {
     const { world, run, put, trap, all } = stage(1, 2, 1);
     trap();
     put(1, 0, 0);
@@ -60,10 +59,37 @@ describe('traps', () => {
     run(slow.time);
     expect(all[1].status.moveRate).toBe(1);
     run(3);
-    expect(trapper.hp - all[1].hp).toBeCloseTo(poison.amount * poison.time);
-    expect(world.scores[0].damage).toBeCloseTo(poison.amount * poison.time);
+    const total = effect.damage + poison.amount * poison.time;
+    expect(trapper.hp - all[1].hp).toBeCloseTo(total);
+    expect(world.scores[0].damage).toBeCloseTo(total);
     // Poison charges nothing.
     expect(all[0].superCharge).toBe(0);
+  });
+
+  it('hurt every enemy within the explosion, and tell who', () => {
+    const { world, put, trap } = stage(1, 2, 3, 1, 4);
+    trap();
+    for (let i = 0; i < 31; i++) world.step(new Map());
+    put(1, 0.5, 0);
+    put(2, -effect.blast + 0.2, 0);
+    put(3, 0, effect.radius);
+    put(4, 0, effect.blast + 0.5);
+    const blast = world.step(new Map()).filter((e) => e.type === 'trapBlast');
+    expect(blast).toEqual([{ type: 'trapBlast', unit: 0, at: { x: 0, z: 0 }, radius: effect.blast, caught: [1, 2] }]);
+    expect(world.players.map((u) => trapper.hp - u.hp)).toEqual([0, effect.damage, effect.damage, 0, 0]);
+    expect(world.players.map((u) => u.status.has('poison') && u.status.has('slow'))).toEqual([false, true, true, false, false]);
+  });
+
+  it('are gone without a bang after their time', () => {
+    const { world, run, put, trap, all } = stage(1, 2);
+    trap();
+    run(effect.lasts - 0.1);
+    expect(world.traps).toHaveLength(1);
+    run(0.2);
+    expect(world.traps).toHaveLength(0);
+    put(1, 0, 0);
+    run(1);
+    expect(all[1].hp).toBe(trapper.hp);
   });
 
   it('do nothing to their own team, or to someone under a spawn shield, and stay', () => {
@@ -113,15 +139,23 @@ describe('traps', () => {
     expect(world.traps.map((t) => t.x)).toEqual([3]);
   });
 
-  it('are seen by enemies only from near, by their own team always', () => {
-    const { world, put, trap } = stage(1, 2);
+  it('are seen by enemies only while they are put, by their own team always', () => {
+    const { world, run, put, trap } = stage(1, 2);
     trap();
     const [t] = world.traps;
-    expect(seesTrap(1, t, world.units)).toBe(true);
-    put(1, TRAP_SEEN + 0.1, 0);
-    expect(seesTrap(2, t, world.units)).toBe(false);
-    put(1, TRAP_SEEN - 0.1, 0);
-    expect(seesTrap(2, t, world.units)).toBe(true);
+    const seen = () => [1, 2].map((team) => seesTrap(team, t, world.units));
+    expect(seen()).toEqual([true, true]);
+    // In a bush only from near.
+    t.inBush = true;
+    expect(seen()).toEqual([true, false]);
+    put(1, REVEAL_DISTANCE - 0.1, 0);
+    expect(seen()).toEqual([true, true]);
+    t.inBush = false;
+    run(effect.arm - 0.1);
+    expect(seen()).toEqual([true, true]);
+    run(0.15);
+    expect(world.traps).toHaveLength(1);
+    expect(seen()).toEqual([true, false]);
   });
 
   it('give the kill to their owner, also after his death', () => {

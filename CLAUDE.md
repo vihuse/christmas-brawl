@@ -128,7 +128,7 @@ Vite + TypeScript + three.js.
 - A unit is a player or a helper (skeleton, later clone and boss). `UnitKind` in `src/data/helpers.ts` says what counts: ask it, never "is this a skeleton?".
   Helpers wait in a reserve from the start (`World.summon`), so numbers of units never change. Skeletons have no time limit: their
   team is out only once they are dead too. Players walk through the helpers of their own team (`collide`), enemies do not.
-- Traps are known only to their own team and to enemies within 2.5 units (`seesTrap`). Never tell others about them, so no `ArenaEvent`s.
+- Traps are known only to their own team, and to enemies during the second in which they are put (`seesTrap`). Never tell others about them, so no `ArenaEvent`s.
 - Give `applyStatus` a source for anything that deals damage over time.
 - A skill is data plus one function per effect kind in `src/sim/skills.ts`. Add a kind there for new sorts of skill.
 

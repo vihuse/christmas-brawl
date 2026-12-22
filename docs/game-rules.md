@@ -173,10 +173,12 @@ Stats and skills are data (hp, speed, radius, model, tint, scale, basic, skill)
 
 6. TRAPPER: hooded Rogue in black, no cape, two daggers.
    Basic: fast stabs, short range, 4 in a row. Special: a trap at his feet, charged by 4 basic hits. Not aimed: a tap.
-   - `src/sim/traps.ts`. It works after `arm` seconds. The first enemy on it, also a skeleton, gets the `statuses` (poison and slow), and it is gone. Someone under a
-     spawn shield walks over it. Meteors and barrels destroy those that they touch. It stays after his death. He has at most 4, a fifth replaces the oldest.
-   - His team always sees it. Enemies see it faintly from within `TRAP_SEEN` (`rules.ts`): `seesTrap` in `targeting.ts` is the only rule. That is why traps are not in the `Arena`, whose events everyone gets.
-   - Poison is his damage, and a kill by it his kill, but it charges nothing, also not by killing a skeleton.
+   - `src/sim/traps.ts`. It works after `arm` seconds. The first enemy on it (`radius`), also a skeleton, sets it off: every enemy within `blast` gets the damage and the
+     `statuses` (poison and slow), also behind a rock. Someone under a spawn shield walks over it and is spared. Without that it is gone after `lasts` seconds. Meteors and barrels
+     destroy those that they touch, without an explosion. It stays after his death. He has at most 4, a fifth replaces the oldest.
+   - His team always sees it. Enemies see it only while it is put, until it works, and in a bush only from within 2.5 units: `seesTrap` in `targeting.ts` is the only rule. That is why traps are not in the `Arena`, whose events everyone gets.
+   - Everyone may see the explosion (`trapBlast`). Whom it caught, its owner always learns, others only for those that their team sees.
+   - Damage and poison are his, and a kill by them his kill, but they charge nothing, also not by killing a skeleton.
 
 ## Names and text
 - Players see "Special", never skill or super. Code names can stay.

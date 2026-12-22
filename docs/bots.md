@@ -46,8 +46,8 @@ under 30% HP (archer). They respect bushes, cover and statuses.
 - Skeletons (`HELPERS`): how much one counts among enemies and friends is `counts` in `UnitKind`, 0.1. Players come first as targets, but a skeleton within 3 units
   gets hit. No special for a skeleton, and none of them is a team mate. A Necromancer bot raises one whenever it can and fewer than 3 live.
   Their own brain is `src/sim/skeletonBrain.ts`, not `Bot`.
-- Traps (`TRAPS`): a Trapper bot puts one as soon as it can while an enemy player is near. Bots see those of enemies from as near as a player does, notice 40% of them, and walk around those
-  as around a circle.
+- Traps (`TRAPS`): a Trapper bot puts one as soon as it can while an enemy player is near. Bots see those of enemies only while they are put, like a player, notice 40% of them, walk around those
+  as around a circle, and forget them once they are invisible.
 - Two bots can wait for each other for ever. After a change to bots, sweep hundreds of matches in all setups.
 - `src/sim/steering.ts` keeps movement calm: send every bot direction through `Steering.move`.
   Tests limit how often it may swing left and right.

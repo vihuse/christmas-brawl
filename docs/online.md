@@ -28,7 +28,7 @@ The rules that always count are in `CLAUDE.md`. Change this file when you change
     `Match` resolves from its seed. `tell()` sends each player the picks of their own team; those of people in other
     teams are null until `start`. Keep it so in every new message: nobody may pick against them.
   - `scores` is in a snapshot only when it changed: the own ones during the match, those of everyone once the receiver has a result. Before that they would tell what enemies do in secret.
-  - `traps` too: all that this team knows about, see `seesTrap`. The page adds and removes nothing itself, so who comes back has them at once. An enemy trap that is far away never leaves the server.
+  - `traps` too: all that this team knows about, see `seesTrap`. The page adds and removes nothing itself, so who comes back has them at once. An enemy trap that works never leaves the server.
     The slow is a normal status: the page does not know that it stepped on a trap until the server says so, and that correction fades out like any other.
   - Skeletons: page and server make the same reserve from the slots (`reserve` in `match.ts`), so ids agree and the start message says nothing about them.
     One is there on the page when a snapshot shows it: `OnlineMatch.hasRisen`. Its 'appear' only starts the animation. One that a team cannot see is in no message.

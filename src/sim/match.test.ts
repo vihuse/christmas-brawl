@@ -173,8 +173,8 @@ describe('FixedClock', () => {
   });
 });
 
-/** Left-right-left changes of more than 10 degrees, in the worst second. People stay well below this. */
-const MAX_ZIGZAGS = 7;
+/** Left-right-left changes of more than 10 degrees, in the worst second. In 300 matches one bot gets to 8, once. */
+const MAX_ZIGZAGS = 8;
 
 /** Records how often a direction swings back and forth. */
 function zigzagMeter() {

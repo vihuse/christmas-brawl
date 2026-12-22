@@ -1,5 +1,5 @@
 import { BOXES } from '../data/arena';
-import { TAP, TRAP_SEEN } from '../data/rules';
+import { TAP } from '../data/rules';
 import type { Arena } from './arena';
 import { segmentHitsBox, type Box, type Vec2 } from './collision';
 import type { Trap } from './traps';
@@ -22,8 +22,12 @@ export function canSee(team: Team, target: Unit, units: readonly Unit[]): boolea
   return findsAt(team, target, REVEAL_DISTANCE, units);
 }
 
-/** Whether a team knows about a trap: its own always, one of an enemy only from near. Drawing, bots and the server all use this rule. */
-export const seesTrap = (team: Team, trap: Trap, units: readonly Unit[]): boolean => trap.team === team || findsAt(team, trap, TRAP_SEEN, units);
+/**
+ * Whether a team knows about a trap: its own always, one of an enemy only until it works, and in a bush only from near.
+ * Drawing, bots and the server all use this rule.
+ */
+export const seesTrap = (team: Team, trap: Trap, units: readonly Unit[]): boolean =>
+  trap.team === team || (trap.arming > 0 && (!trap.inBush || findsAt(team, trap, REVEAL_DISTANCE, units)));
 
 /** Whether someone of a team who finds hidden things is this close to a place. */
 function findsAt(team: Team, at: Vec2, distance: number, units: readonly Unit[]): boolean {

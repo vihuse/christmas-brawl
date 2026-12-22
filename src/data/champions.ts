@@ -45,9 +45,9 @@ import type { UnitDef } from './types';
  *                    Boxes and barrels in it get `boxHits` hits, once, as the circle appears
  *   effect 'summon'  `count` skeletons rise beside the unit. It has `most` at a time: a new one replaces the oldest.
  *                    Their own values are in helpers.ts
- *   effect 'trap'    a trap where the unit stands. After `arm` seconds the first enemy closer than `radius` to its middle
- *                    gets the `statuses`, and it is gone. A unit has `most`: a new one replaces the oldest.
- *                    From how far enemies see one is in rules.ts, `TRAP_SEEN`
+ *   effect 'trap'    a trap where the unit stands. After `arm` seconds enemies do not see it any more, and the first of them
+ *                    closer than `radius` to its middle sets it off: all enemies within `blast` get the `damage` and the
+ *                    `statuses`. After `lasts` seconds it is gone without that. A unit has `most`: a new one replaces the oldest
  *
  * Statuses: time in seconds. amount is a share from 0 to 1 for shield (damage
  * blocked, 1 = immune; stun and other statuses still work), slow (speed lost), haste (move speed gained) and frenzy (move and
@@ -255,14 +255,18 @@ export const CHAMPIONS = {
       chargeHits: 4,
       specialHitCharge: 0,
       windup: 0.2,
-      aim: { kind: 'self', radius: 0.9 },
+      // As big as the explosion.
+      aim: { kind: 'self', radius: 2.5 },
       effect: {
         kind: 'trap',
         arm: 1,
         radius: 0.9,
+        blast: 2.5,
+        damage: 20,
+        lasts: 30,
         most: 4,
         statuses: [
-          { kind: 'poison', time: 4, amount: 15 },
+          { kind: 'poison', time: 4, amount: 10 },
           { kind: 'slow', time: 2, amount: 0.4 },
         ],
       },

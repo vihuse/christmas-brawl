@@ -234,7 +234,7 @@ export class Room {
     for (const player of this.players) {
       const { unit } = player;
       if (!unit || !player.playing || !player.line) continue;
-      for (const e of events) if (mayKnow(unit, e, units)) player.events.push([this.tick, e]);
+      for (const e of events) if (mayKnow(unit, e, units)) player.events.push([this.tick, asKnown(unit, e, match.world.all)]);
       if (this.tick % SNAPSHOT_EVERY === 0) this.sendSnapshot(player, unit, match);
     }
     if (this.endIn < 0 && (this.decided() || this.tick - this.heard > IDLE_STEPS)) this.endIn = END_STEPS;
@@ -720,9 +720,15 @@ const sizes = (teams: readonly number[]) => Array.from({ length: Math.max(...tea
 /** The map, deaths and respawns are known to all, like the places. So is the mark where someone comes back. Everything else, such as a new skeleton, only if the team sees the unit. */
 function mayKnow(me: Unit, event: SimEvent, units: readonly Unit[]): boolean {
   if (isArenaEvent(event)) return true;
-  if (event.type === 'death' || event.type === 'respawn' || event.type === 'respawnSoon' || event.unit === me.id) return true;
+  if (event.type === 'death' || event.type === 'respawn' || event.type === 'respawnSoon' || event.type === 'trapBlast' || event.unit === me.id) return true;
   const unit = units.find((u) => u.id === event.unit);
   return unit !== undefined && canSee(me.team, unit, units);
+}
+
+/** Everyone may see a trap go off, but only its owner learns about victims whom their team does not see. */
+function asKnown(me: Unit, event: SimEvent, all: readonly Unit[]): SimEvent {
+  if (event.type !== 'trapBlast' || event.unit === me.id) return event;
+  return { ...event, caught: event.caught.filter((id) => canSee(me.team, all[id], all)) };
 }
 
 function packUnit({ id, x, z, facing, gait, hp, regenerating, status }: Unit): WireUnit {
