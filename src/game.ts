@@ -724,7 +724,7 @@ export class Game {
     const { me, world } = play;
     const fighting = this.phase === 'playing' && world.resultFor(me.team) === 'playing';
     const stand = fighting ? world.lastStand(me.team) : null;
-    if (stand !== null) this.respawnCount.update('Skeletons fight on:', stand);
+    if (stand !== null) this.respawnCount.update('Last chance:', stand, true);
     else this.respawnCount.update('Respawn in', fighting && !me.alive ? RESPAWN.delay - me.deadTime : null);
     this.mateFaces.update(fighting && stand === null ? this.view.mates : NO_MATES, this.camera, frameTime);
     this.updateStatus();

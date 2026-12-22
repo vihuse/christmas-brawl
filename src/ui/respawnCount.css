@@ -13,3 +13,5 @@
 }
 .respawn-count[hidden] { display: none; }
 .respawn-count b { font-size: 1.4em; color: #ffd23f; font-variant-numeric: tabular-nums; }
+/* The skeletons fight on without their player, and after that it is over. */
+.respawn-count.last, .respawn-count.last b { color: #ff7a66; }

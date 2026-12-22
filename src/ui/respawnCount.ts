@@ -14,13 +14,17 @@ export class RespawnCount {
     parent.append(this.el);
   }
 
-  /** @param left seconds, or null while there is nothing to wait for */
-  update(text: string, left: number | null): void {
+  /**
+   * @param left seconds, or null while there is nothing to wait for
+   * @param last nobody comes back after it, so it has another colour
+   */
+  update(text: string, left: number | null, last = false): void {
     const number = left === null ? '' : String(Math.max(1, Math.ceil(left)));
     const next = number && text + number;
     if (next === this.shown) return;
     this.shown = next;
     this.el.hidden = !next;
+    this.el.classList.toggle('last', last);
     this.text.data = `${text} `;
     this.number.textContent = number;
   }
