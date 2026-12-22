@@ -13,7 +13,7 @@ commit per point, a deploy to `main` after each step. `release` is not touched u
   - Kill: the last player who hurt the victim in the last 10 s, also if a meteor or barrel finishes it.
   - Assist: others of the killer's team who hurt it in that time; in a free-for-all, every other player who did.
   - Skeletons count for their owner. Killing one is no kill.
-- [ ] In the match, small at the top: my K/D/A, and how many players (free-for-all) or teams are left. No deaths in a free-for-all.
+- [x] In the match, small at the top: my K/D/A, and how many players (free-for-all) or teams are left. No deaths in a free-for-all.
 - [x] End screen: big "Victory!", "2nd place" and so on, with my champion and my mates. Below, a table by place: face, name, kills, deaths, assists,
   damage, healing. My row marked, a star for the best. It fits 8 players on a 20:9 phone. fps numbers only with debug on. Pictures for the user.
 
@@ -29,7 +29,25 @@ commit per point, a deploy to `main` after each step. `release` is not touched u
 If something here gets risky, the Trapper is left out.
 
 ## Step 4. Before the release
-- [ ] Bot matches in all setups, and a full online test with 6 players: all 6 champions, 3 v 3, 2 v 2 v 2 and a free-for-all, with someone leaving and
+- [x] Bot matches in all setups, and a full online test with 6 players: all 6 champions, 3 v 3, 2 v 2 v 2 and a free-for-all, with someone leaving and
   coming back. Only bugs are fixed, nothing new.
-- [ ] The public site and the room server fit together.
-- [ ] Then stop. The way back to the last good version, page and server, is written down.
+- [x] The public site and the room server fit together.
+- [x] Then stop. The way back to the last good version, page and server, is written down.
+
+## The way back
+Page and server have to be from the same row, or players read "There is a new version of the game" and cannot join. From the newest to the oldest:
+
+| Version | Page (commit) | Server (version id) | `PROTOCOL` |
+|---|---|---|---|
+| With the Trapper | `4fab771` or later | `1338abdf-7523-434c-a123-4325ac81a222` | 15 |
+| Scores and end screen, no Trapper | `6954866` | `46f2b209-da75-4026-a72d-3150dd15f126` | 14 |
+| MissingNo online, no scores | `21ebfda` | `9036e505-9d61-4d7a-9cac-40fd21445daf` | 13 |
+| Before the release work, the last good version | `21021a7` | `b6682847-a841-4584-9240-411c9c81d5f1` | 12 |
+
+The public site before the release is `ccafc77`. It has no rooms, so it works with any server.
+
+To go back, for example to the last good version, one after the other. The page takes about a minute:
+1. Server: `npx wrangler rollback b6682847-a841-4584-9240-411c9c81d5f1`
+2. Page: `git push --force origin 21021a7:release`. Only `release` moves, `main` keeps everything.
+
+Matches that run at that moment end. Everyone reloads the page once. During the evening nobody deploys the server for anything else.

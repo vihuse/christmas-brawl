@@ -3,6 +3,14 @@
 One entry per milestone, newest first. How things work now is in `CLAUDE.md`.
 Everything before M7 is in [progress-old.md](progress-old.md).
 
+## Release, step 4: checks (2026-12-22)
+- 2,160 bot matches in all setups, 1,200 at random and 320 each of only Trappers, Necromancers and Healers: all ended, the longest after 394 s.
+- 17 online matches with 6 players on lines of up to 330 ms, 4 of them on the real server: all six champions in 3 v 3, 2 v 2 v 2 and free-for-all, and teams with three Trappers. In 14
+  of them someone lost their line or went to the room and came back every 7 s. The same scores on all pages. No bug found.
+- One of them was still going after 390 s, when the script stopped it. The script gives a player a new bot at every return, and bots get braver with their own clock, so they never tired.
+  The same teams ended in all of 400 bot matches, with and without such resets, and in 5 more online. People have no such clock.
+- The public site is still offline only, so the server does not matter to it. As a copy of `main` it fits the server. How to go back is in [release-plan.md](release-plan.md).
+
 ## Release, step 3: the Trapper (2026-12-22)
 - A sixth champion, `trapper`, with everything from the plan. He plays offline, online, as a bot and at random. `PROTOCOL` 15.
 - What the plan did not say, all in `champions.ts`: 4 stabs, one back every 0.5 s, 0.22 s between two, an arc of 90 degrees, and a trap catches within 0.9 of its middle.
