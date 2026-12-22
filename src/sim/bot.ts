@@ -352,7 +352,8 @@ export class Bot {
     const areas = world.arena.areas.filter((a) => !(a.field && heals) && !this.ignores(me, a));
     const inside = areas.find((a) => apart(a, me) < a.radius + CLEAR_OF);
     this.inDanger = inside ? this.inDanger + STEP : 0;
-    if (inside) return this.inDanger < BOT.reaction ? intent : { ...intent, move: this.circleMove(me, this.away(me, inside, world), world) };
+    // In a dead end it goes on, or it would stand in there.
+    if (inside) return this.inDanger < BOT.reaction ? intent : { ...intent, move: this.circleMove(me, this.away(me, inside, world) ?? (this.planner ? intent.move : null), world) };
     const ahead = { x: me.x + intent.move.x * CLEAR_OF, z: me.z + intent.move.z * CLEAR_OF };
     const met = areas.find((a) => apart(a, ahead) < a.radius + CLEAR_OF);
     // It goes on around it for a moment, or it would turn to and fro at its edge.

@@ -8,6 +8,8 @@ Everything before M7 is in [progress-old.md](progress-old.md).
 - A hit of a skeleton on a player charges a third of a hit, not while he is dead. The user had decided "none" before, to keep him from summoning without end.
 - The line of the last 10 s says "Last chance", in red. "Skeletons fight on" looked like a respawn countdown.
 - The brown and the almost black team are yellow and light pink now: their HP bars could not be seen on black.
+- Found on the way: a bot in an enemy healing circle stood still in it where rocks block the way out, before this change too. 6 of 2240 bots stood longer than a second, now none.
+- 560 bot matches in ten setups all ended.
 
 ## M9.2 against bots: MissingNo and his skeletons, and new menus (2026-12-22)
 - The user changed the order of M9.2: first steps 3, 4 and 5 against bots, then online. Until then nobody can pick the Necromancer in a room with others: the server refuses
