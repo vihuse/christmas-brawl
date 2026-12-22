@@ -16,10 +16,14 @@ import {
 } from './manifest';
 import { mergeCharacter } from './mergeCharacter';
 import { inPicture, onSkeleton, paintTogether } from './repaint';
-import { withRetries } from './retry';
+import { freshUrl, RETRY_AFTER, withRetries } from './retry';
 
 const gltfLoader = new GLTFLoader();
 const textureLoader = new THREE.TextureLoader();
+
+/** After the first failure all files are asked for past the caches, also those that a model names. */
+let failedAt = 0;
+THREE.DefaultLoadingManager.setURLModifier((url) => (failedAt ? freshUrl(url, failedAt) : url));
 
 /** A model with everything it needs. */
 async function loadModel(url: string): Promise<GLTF> {
@@ -57,7 +61,7 @@ export async function loadAssets(onProgress?: (done: number, total: number) => v
   let done = 0;
   let failed = false;
   const tick = <T>(url: string, load: () => Promise<T>) =>
-    withRetries(load).then(
+    withRetries(load, RETRY_AFTER, () => (failedAt = Date.now())).then(
       (v) => {
         // The others that still arrive must not write over the error.
         if (!failed) onProgress?.(++done, total);

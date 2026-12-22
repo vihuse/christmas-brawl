@@ -1,4 +1,4 @@
 # For Netlify. Everything in /assets has a hash of its content in its name, or in that of its folder
-# (scripts/assetFolders.ts), so browsers may keep it. Never add a path here whose files keep their name.
+# (scripts/assetFolders.ts), and a "not found" is asked for again (src/assets/retry.ts), so browsers may keep it. Never add a path here whose files keep their name.
 /assets/*
   Cache-Control: public, max-age=31536000, immutable

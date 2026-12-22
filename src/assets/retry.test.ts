@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { withRetries } from './retry';
+import { freshUrl, withRetries } from './retry';
 
 /** Fails this often, then works. */
 function flaky(failures: number) {
@@ -19,6 +19,11 @@ describe('loading a file', () => {
       expect(await withRetries(load, [0, 0])).toBe('here');
       expect(load.calls).toBe(failures + 1);
     }
+  });
+
+  it('asks past the caches the next time, but not for what is inside a model', () => {
+    expect(freshUrl('./assets/weapons-1/axe.bin', 5)).toBe('./assets/weapons-1/axe.bin?again=5');
+    expect(freshUrl('blob:http://x/1', 5)).toBe('blob:http://x/1');
   });
 
   it('gives up after the last try, with its error', async () => {
