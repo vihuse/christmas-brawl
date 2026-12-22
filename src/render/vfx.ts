@@ -191,6 +191,17 @@ export class Vfx {
     this.glow.add({ x: at.x, y: 0.8, z: at.z, size: 4, color, life: 0.25 });
   }
 
+  /** What a unit just got, big over it, for one frame. It follows the unit. @param age from 0 to 1 */
+  gift(at: Vec2, scale: number, kind: DropKind, age: number): void {
+    const { pool, color } = this.icons[kind];
+    // Pops in too big, settles, and shrinks away at the end.
+    const size = scale * 1.1 * (1 + 0.6 * Math.max(0, 1 - age * 6)) * Math.min(1, (1 - age) * 5);
+    const y = (1.3 + 0.7 * Math.min(1, age * 2)) * scale;
+    this.glow.add({ x: at.x, y: 0.4, z: at.z, size: 4.5 * scale * (1 - age * 0.5), color });
+    pool.add({ x: at.x, y, z: at.z, size: size * 1.3, color: EDGE });
+    pool.add({ x: at.x, y, z: at.z, size, color });
+  }
+
   /** The tail of something that falls, a little each frame. */
   burn({ x, y, z }: { x: number; y: number; z: number }): void {
     this.glow.add({ x, y: y + 0.5, z, vy: 3, size: 3, color: Math.random() < 0.5 ? FIRE : STAR, life: 0.3 });

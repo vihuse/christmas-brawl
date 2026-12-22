@@ -46,6 +46,7 @@ The rules that always count are in `CLAUDE.md`. Change this file when you change
 - What a box holds is a surprise: it is decided when the box breaks, so no bot and no message to a page can give it away.
 - Drops: `heal`, `speed`, `damage`, `ammo` (refills all shots, then they reload twice as fast) and `special` (a full charge, half as likely as
   the others). What lasts, lasts 15 s. Their pictures and colours are in `src/render/dropIcons.ts`.
+  Living mates within `BOXES.shareWithin` (8) of who takes it get the same, also behind a rock. A `got` event tells of each unit for which it did something.
 - Meteors always do 60 damage; only the time between them gets shorter. They are a switch in the plan (`EXTRAS` in `modes.ts`), for the host, on by default. Boxes are always there.
 - `canSee` in `src/sim/targeting.ts` is the only visibility rule: a bush hides a unit from
   other teams unless one of them is within 2.5 units or it attacked or took damage in the last second (`Unit.reveal`).

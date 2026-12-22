@@ -3,6 +3,17 @@
 One entry per milestone, newest first. How things work now is in `CLAUDE.md`.
 Everything before M7 is in [progress-old.md](progress-old.md).
 
+## Skeletons out of the way, and playing as a team (2026-12-22)
+- Players walk through the skeletons of their own team. `PUSH` is gone. That also takes them out of the prediction online, which was the hard part of M9.2 step 2.
+- Killing an enemy skeleton charges a third of a hit (`killCharge` in `helpers.ts`), for players only. The user had decided "nothing" before.
+- The dead come back after 15 s in teams of 3, still 10 s in teams of 2 (`RESPAWN.delay`).
+- Bots with a dead mate and more enemies than friends mostly keep away until the mate is back (`HOLD`). Of the time that they were short, closer than 6 to an enemy, 120 matches each, before and after:
+  2 v 2 warriors 47% → 35%, shooters 46% → 38%; 3 v 3 warriors 50% → 42%, shooters 42% → 32%. Those who hold: 21% to 31%. They attack as often as before when someone is in range.
+  They got over it 77% of the time instead of 69% in 2 v 2, and 82% instead of 77% in 3 v 3.
+- 3 v 3 of bots lasts longer, 108 s on average instead of 80. Without `HOLD.tires` it was 133 s, and one lasted 626 s.
+- What a player picks up also works for mates within 8 units (`shareWithin`), and its picture shows over everyone who got something.
+- 840 bot matches all ended, the longest after 274 s.
+
 ## Skeletons rise towards the enemy (2026-12-22)
 - In front of him they were in his way when he ran, and useless when he ran away. Now they rise between him and the nearest enemy that his team sees, 1.4 away instead of 1.1, so that they do not touch him.
 - They step out of his way whatever they do, also in a fight. Pushing is only for when there is no room.

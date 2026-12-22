@@ -1,6 +1,7 @@
 // The whole game state and its rules. Intents go in, new state and events come
 // out, one fixed step at a time. Nothing in src/sim may touch three.js, the DOM,
 // or input devices: the same code has to run on a server later.
+import type { DropKind } from '../data/arena';
 import { GUARD, type UnitKind } from '../data/helpers';
 import type { Extras } from '../data/modes';
 import { LAST_STAND, RESPAWN } from '../data/rules';
@@ -64,7 +65,9 @@ export type UnitEvent =
   | { type: 'appear'; unit: number }
   /** A shot touched a unit. A hit follows. `shot` is the id of the projectile and `by` its shooter. */
   | { type: 'shotHit'; unit: number; heavy: boolean; dir: Vec2; shot: number; by: number }
-  | { type: 'status'; unit: number; kind: StatusKind };
+  | { type: 'status'; unit: number; kind: StatusKind }
+  /** It got what a box left: it took it, or a mate near it did. */
+  | { type: 'got'; unit: number; kind: DropKind };
 
 /** What is needed to draw a match and to aim in it. Offline the World itself, online a copy of the server's. */
 export type WorldView = Pick<World, 'map' | 'arena' | 'solids' | 'units' | 'all' | 'projectiles' | 'places' | 'resultFor' | 'lastStand'> & {
@@ -306,6 +309,11 @@ export class World implements SkillApi {
   /** Puts a circle on the floor where something will happen. */
   mark(area: Omit<Area, 'id'>): void {
     this.change({ type: 'mark', area: { id: this.nextArea++, ...area } });
+  }
+
+  /** Tells that a unit got something out of a box. */
+  got(unit: Unit, kind: DropKind): void {
+    this.events.push({ type: 'got', unit: unit.id, kind });
   }
 
   hitCrates(by: Unit, at: Vec2, radius: number, hits: number): void {

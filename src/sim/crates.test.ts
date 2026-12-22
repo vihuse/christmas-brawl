@@ -256,6 +256,40 @@ describe('boxes', () => {
     expect(copy.solids).toEqual(world.solids);
     expect([copy.crates, copy.drops, copy.areas]).toEqual([world.arena.crates, world.arena.drops, world.arena.areas]);
   });
+  describe('what they leave also goes to mates', () => {
+    const team = (at: [team: number, x: number][]) => {
+      const world = new World(map, at.map(([team]) => ({ team, def: CHAMPIONS.archer })), { boxes: true });
+      for (const c of [...world.arena.crates]) world.change({ type: 'crateGone', crate: c.id, at: c });
+      world.units.forEach((u, i) => Object.assign(u, { x: at[i][1], z: -14, hp: 50 }));
+      const take = (kind: 'heal' | 'speed' | 'damage' | 'ammo' | 'special') => {
+        world.change({ type: 'drop', drop: { id: 900, kind, x: world.units[0].x, z: -14 } });
+        return only(world.step(new Map()), 'got').map((e) => e.unit);
+      };
+      return { world, take };
+    };
+    it('that are near, but not to those further away, to the dead or to enemies', () => {
+      const near = BOXES.shareWithin;
+      for (const [kind, status] of [['speed', 'haste'], ['damage', 'strength'], ['ammo', 'reload']] as const) {
+        const { world, take } = team([[1, 0], [1, near - 0.1], [1, -near - 0.1], [2, -2]]);
+        expect(take(kind)).toEqual([0, 1]);
+        expect(world.units.map((u) => u.status.has(status))).toEqual([true, true, false, false]);
+      }
+      const { world, take } = team([[1, 0], [1, 3], [2, -3]]);
+      world.damage(world.units[1], 1e9);
+      expect(take('speed')).toEqual([0]);
+    });
+    it('and says nothing about those for whom it does nothing', () => {
+      const { world, take } = team([[1, 0], [1, 3], [1, -3]]);
+      const [me, hurt, well] = world.units;
+      me.hp = me.def.hp;
+      well.hp = well.def.hp;
+      expect(take('heal')).toEqual([hurt.id]);
+      expect(hurt.hp).toBeCloseTo(50 + hurt.def.hp * BOXES.heal.share);
+      well.superCharge = 1;
+      expect(take('special')).toEqual([me.id, hurt.id]);
+      expect(hurt.superCharge).toBe(1);
+    });
+  });
   it('are picked by a tap in reach, but not an explosive one that would hurt the player', () => {
     const { me, arena, crate } = field('archer', true);
     expect(boxInReach(me, 11, arena)).toEqual(UP);

@@ -4,7 +4,7 @@
  * Shares go from 0 to 1. Rooms with friends use the values of the server: they need `npm run deploy:server`.
  */
 
-/** What a box can leave behind. Whoever walks over it first gets it at once. */
+/** What a box can leave behind. Whoever walks over it first gets it at once, and so do the mates near them. */
 export type DropKind = 'heal' | 'speed' | 'damage' | 'ammo' | 'special';
 
 export const BOXES = {
@@ -23,6 +23,8 @@ export const BOXES = {
   dropChances: { heal: 1, speed: 1, damage: 1, ammo: 1, special: 0.5, nothing: 0 } satisfies Record<DropKind | 'nothing', number>,
   /** A unit this close to a drop takes it. */
   pickUpDistance: 1.1,
+  /** Living mates of that unit get the same, up to this far from it. Rocks and walls do not matter. 0: nobody else gets it. */
+  shareWithin: 8,
   /** HP at once, as a share of full HP. */
   heal: { share: 0.3 },
   /** Runs this much faster, for this long. */

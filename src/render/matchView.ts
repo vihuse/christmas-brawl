@@ -1,5 +1,6 @@
 import type * as THREE from 'three';
 import type { AssetLibrary } from '../assets/loader';
+import type { DropKind } from '../data/arena';
 import { aimReach } from '../data/types';
 import type { Vec2 } from '../sim/collision';
 import { crateState } from '../sim/crates';
@@ -37,6 +38,9 @@ export interface ShownMate {
   at: Vec2;
 }
 
+/** Seconds that the picture of what a unit got from a box stays over it. */
+const GIFT_TIME = 1.4;
+
 /** Damage that the player can see. */
 export interface ShownHit {
   /** Where the unit was, on the ground. */
@@ -70,6 +74,8 @@ export class MatchView {
   readonly mates: ShownMate[] = [];
   /** Damage numbers to show for this frame's events. The same array every frame. */
   readonly hits: ShownHit[] = [];
+  /** Who just got something from a box, and for how long that has been shown. */
+  private readonly gifts: { view: UnitView; kind: DropKind; age: number }[] = [];
   /** Seconds that the picture should stand still from now on, for a heavy hit. */
   hitStop = 0;
   /** Where the camera leans to with the mouse. It stands still while a circle is aimed. */
@@ -113,7 +119,7 @@ export class MatchView {
     this.world = world;
     this.me = me;
     for (const view of this.units) view.dispose();
-    this.units.length = this.bars.length = this.shown.length = 0;
+    this.units.length = this.bars.length = this.shown.length = this.gifts.length = 0;
     this.projectiles.clear();
     this.vfx.clear();
     this.marks.clear();
@@ -181,6 +187,13 @@ export class MatchView {
       else if (c.explosive && crateState(c) === 'breaking') vfx.smoulder(c);
     }
     for (const drop of arena.drops) vfx.drop(drop, drop.kind);
+    for (let i = this.gifts.length - 1; i >= 0; i--) {
+      const gift = this.gifts[i];
+      const { unit, pose } = gift.view;
+      gift.age += dt;
+      if (gift.age >= GIFT_TIME || !unit.alive) this.gifts.splice(i, 1);
+      else if (canSee(this.team, unit, world.units)) vfx.gift(pose, unit.def.scale, gift.kind, gift.age / GIFT_TIME);
+    }
     for (const mate of this.mates) mate.at = this.units.find((v) => v.unit === mate.unit)?.pose ?? mate.unit;
 
     // A body stays in view for a moment before the camera moves on to a team mate.
@@ -276,6 +289,9 @@ export class MatchView {
       this.hitStop = HIT_STOP;
     } else if (e.type === 'hit' && unit.kind.player && canSee(this.team, unit, this.world.units)) {
       this.hits.push({ at: { x: pose.x, z: pose.z }, scale, amount: e.amount, own });
+    } else if (e.type === 'got') {
+      this.gifts.push({ view, kind: e.kind, age: 0 });
+      this.vfx.taken(pose, e.kind);
     } else if (e.type === 'death') {
       this.vfx.death(pose, scale, teamColor(unit.team, this.team));
     } else if ((e.type === 'respawn' || e.type === 'appear') && !unit.unseen && canSee(this.team, unit, this.world.units)) {

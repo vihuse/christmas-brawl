@@ -30,6 +30,7 @@ Before you work on one of these, read its file. Change it too when you change ho
 - **M9.1 built**: Barbarian and Healer. **The user tests them and tunes their values.**
 - **M9.2, steps 1, 3, 4 and 5 built** ([docs/m9-plan.md](docs/m9-plan.md)): the Necromancer against bots, with skeletons that fight, changed after the user's first test. **The user tests him and tunes his
   values.** In a room with others nobody can pick him until step 2 (`BOTS_ONLY` in `picks.ts`).
+- **Built, the user tests it:** walking through own skeletons, a charge for killing enemy ones, 15 s respawn in teams of 3, bots that hold back while a mate is dead, pickups shared with near mates.
 - **Feedback from 1 v 1 built**: Judini's circle (boxes, stick with an X, still camera), Gregor's 5 hits, two new drops, 15 s effects.
   **The user tests it on the PC and the phone.**
 - **New lobby and menus built**: a fixed grid with a small × or a + on every place or team, champions that face the player and attack when picked. **The user tests it on the phone.**
@@ -107,6 +108,7 @@ Vite + TypeScript + three.js.
 - Maps are ASCII grids in `src/data/maps/`: `X` wall, `#` rock, `B` bush, `o` place for a box, `.` floor, `1` to `9` spawn of that team. The
   border must be all `X`. A tile is 2 x 2 units.
 - Walls never break. Only meteors and barrels break rocks and bushes. Meteors always do 60 damage.
+- What a player picks up also works for mates within 8 units (`shareWithin`).
 - What a box holds is decided when it breaks. Nothing shows it before, and bots cannot know it.
 - Boxes and barrels have no HP: `hits` in `src/data/arena.ts` break them, the same for every champion. Players read "box", the code says `Crate`.
 - `canSee` in `targeting.ts` is the only visibility rule: drawing, auto-aim and bots use it. A bush hides a unit from other teams unless one of
