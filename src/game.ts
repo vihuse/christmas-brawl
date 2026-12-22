@@ -29,7 +29,9 @@ import { MateFaces } from './ui/mateFaces';
 import { MatchReport, type FrameWindow } from './ui/matchReport';
 import { copyText } from './ui/perf';
 import { RespawnCount } from './ui/respawnCount';
-import { canShare, Screens, type LobbyActions, type LobbyView, type ReadyButton } from './ui/screens';
+import { ScoreLine } from './ui/scoreLine';
+import { scoreRows } from './ui/scoreTable';
+import { canShare, placeName, Screens, type LobbyActions, type LobbyView, type ReadyButton } from './ui/screens';
 import { storage } from './ui/storage';
 import { SkillIcon } from './ui/skillIcon';
 
@@ -59,7 +61,8 @@ const LOST: Record<LostMatch['why'], string> = {
 const RESULT_DELAY = 1.3;
 const NO_UNITS: readonly ShownUnit[] = [];
 const NO_MATES: readonly ShownMate[] = [];
-const PLACES = ['1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th'];
+/** Seconds between two looks at the scores of a match that still goes on behind the result. */
+const SCORES_EVERY = 0.5;
 
 /**
  * Behind the menus and the lobby nothing moves; during a match and its result the sim runs.
@@ -148,6 +151,7 @@ export class Game {
   private readonly skillIcon: SkillIcon;
   private readonly respawnCount: RespawnCount;
   private readonly mateFaces: MateFaces;
+  private readonly scoreLine: ScoreLine;
   private readonly screens: Screens;
   private phase: Phase = 'menu';
   /** The last setup of this player without friends: where a new room starts from, and the game if the server is away. */
@@ -186,6 +190,10 @@ export class Game {
   private inside: OnlineMatch | null = null;
   /** What the result screen shows, to draw it again when someone else becomes host. */
   private redrawResult: (() => void) | null = null;
+  /** What the table of the result showed last. */
+  private scored = '';
+  /** Seconds since the table of the result was last looked at. */
+  private scoresAge = 0;
   private socket: SocketConnection | null = null;
   private tries = 0;
   private retry = 0;
@@ -237,6 +245,7 @@ export class Game {
     this.skillIcon = new SkillIcon(overlay);
     this.respawnCount = new RespawnCount(overlay);
     this.mateFaces = new MateFaces(overlay);
+    this.scoreLine = new ScoreLine(overlay);
     this.screens = new Screens(overlay);
     onGameKey((e) => {
       if (e.repeat || this.phase === 'menu') return;
@@ -288,9 +297,9 @@ export class Game {
     return this.view.camera;
   }
 
-  /** Where the champions of the menu on the screen go. Null during a match and its result. */
+  /** Where the champions of the menu or the result on the screen go. Null during a match. */
   get menuModels(): readonly HTMLElement[] | null {
-    return this.phase === 'menu' || this.phase === 'lobby' ? this.screens.models : null;
+    return this.phase === 'playing' ? null : this.screens.models;
   }
 
   /** @param problem why the player is here, if it was not their choice */
@@ -707,8 +716,8 @@ export class Game {
     this.view.touch = this.controls.isTouch;
     this.view.update(this.events, look, aiming, dt, alpha);
     if (this.view.hitStop) this.frozen = this.view.hitStop;
-    this.numbers.update(this.view.hits, this.camera, dt);
-    const inMatch = this.phase === 'playing' || this.phase === 'result';
+    const inMatch = this.phase === 'playing';
+    if (inMatch) this.numbers.update(this.view.hits, this.camera, dt);
     this.hud.update(inMatch ? this.view.shown : NO_UNITS, play.names, this.camera);
     this.skillIcon.update(this.phase === 'playing' && play.me.alive ? play.me : null);
     this.countDown();
@@ -718,6 +727,8 @@ export class Game {
     const hope = fighting && world.hasPlayer(me.team);
     this.respawnCount.update('Respawn in', hope && !me.alive ? me.respawnDelay - me.deadTime : null);
     this.mateFaces.update(hope ? this.view.mates : NO_MATES, this.camera, frameTime);
+    this.scoreLine.update(inMatch ? world.scores[me.id] : null, Math.max(1, this.teams.length - world.places.size), this.teams[0] > 1);
+    this.followScores(frameTime);
     this.updateStatus();
   }
 
@@ -746,37 +757,49 @@ export class Game {
     if (this.endedFor >= RESULT_DELAY) this.showResult();
   }
 
+  /** Others may still fight behind the result: their numbers and places go on. */
+  private followScores(dt: number): void {
+    if (this.phase !== 'result' || (this.scoresAge += dt) < SCORES_EVERY) return;
+    this.scoresAge = 0;
+    const text = JSON.stringify([this.play.world.scores, [...this.play.world.places]]);
+    if (text === this.scored) return;
+    this.scored = text;
+    this.screens.scores(scoreRows(this.play.world, this.play.names, this.play.me));
+  }
+
   private showResult(): void {
-    const { world, me } = this.play;
+    const { play } = this;
+    const { world, me } = play;
     const result = world.resultFor(me.team);
-    const title = result === 'won' ? 'Victory!' : result === 'draw' ? 'Draw' : 'Defeat';
     const place = world.places.get(me.team)!;
-    const detail = this.teams.length > 2 ? `You finished ${PLACES[place - 1]} of ${this.teams.length}` : matchName(this.teams);
+    const title = result === 'won' ? 'Victory!' : result === 'draw' ? 'Draw' : this.teams.length > 2 ? `${placeName(place)} place` : 'Defeat';
     this.setPhase('result');
+    this.numbers.clear();
     this.controls.play(null);
     const { report } = this;
     const { lines } = report;
-    saveMatch({ at: Date.now(), result: `${title} ${detail}.`, lines: report.allLines });
-    const draw = () => {
+    saveMatch({ at: Date.now(), result: `${title} ${matchName(this.teams)}.`, lines: report.allLines });
+    const draw = (first = false) => {
       const room = this.alone ? null : this.online?.room;
-      const others = room?.busy ? '. The others still play.' : '';
+      const others = room?.busy ? 'The others still play. ' : '';
       const { label, on, hint } = this.readyButton;
       this.screens.result({
         title,
-        detail: detail + others,
-        next: { label, on, hint, go: () => this.rematch() },
+        first,
+        rows: scoreRows(world, play.names, me),
+        next: { label, on, hint: others + hint, go: () => this.rematch() },
         back: () => this.toLobby(),
         backLabel: this.room ? 'Room' : 'Change game',
         stats: { lines, copy: () => copyText(report.text(this.device())) },
       });
       return label + hint + others;
     };
-    let shown = draw();
+    let shown = draw(true);
     // Someone is ready, or the others are done: only then, so that a tap on Copy stays visible.
     this.redrawResult = () => {
       const room = this.online?.room;
       const { label, hint } = this.readyButton;
-      const next = label + hint + (!this.alone && room?.busy ? '. The others still play.' : '');
+      const next = label + hint + (!this.alone && room?.busy ? 'The others still play. ' : '');
       if (next !== shown) shown = draw();
     };
   }

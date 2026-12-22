@@ -36,6 +36,7 @@ Before you work on one of these, read its file. Change it too when you change ho
 - **New lobby and menus built**: a fixed grid with a small × or a + on every place or team, champions that face the player and attack when picked. **The user tests it on the phone.**
 - **Review done** ([docs/review.md](docs/review.md)): findings 1, 2, 3, 7, 8 and 10 are built, **the user tests them on the phone**. 4, 5 and 6 are built
   with M9.2.
+- **Release steps 1 and 2 built**: MissingNo online, scores, the new end screen. **The user tests them on the phone.**
 - **Next, after the release:** finding 9 in its own session, once the user has tested locking the phone and coming back. Then M9.2 step 6, and the order in
   [docs/roadmap.md](docs/roadmap.md). Target: about 2 minutes per match with real players, tuned by the
   user from real matches. Bot matches only find crashes and endless matches.
@@ -144,7 +145,7 @@ Vite + TypeScript + three.js.
   release = fire, back to the centre = cancel. Only Judini's special aims in the middle too, and an X cancels it. Mouse: left click attacks, hold E or the right button for the special. R restarts, Esc leaves.
 - The settings button in the corner has Continue, Restart, Fullscreen, Debug numbers and Quit. Against bots the match waits meanwhile,
   online it goes on.
-- The page reloads itself in the menus when there is a newer build. The result screen has the numbers that playtesters copy.
+- The page reloads itself in the menus when there is a newer build. The result screen has the scores, and with debug numbers on those that playtesters copy.
 - Listen to keys with `onGameKey` (`src/input/gameKeys.ts`) only: it leaves them to text fields. A test checks it.
 - Thumbs cover the lower corners: the player stays at or above the centre of the screen. Keep the fps line and everything new clear of the sticks.
 - The lobby has the same size in every mode, and nothing in it may move when something changes.

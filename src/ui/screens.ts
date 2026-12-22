@@ -6,6 +6,7 @@ import { NAME, type RoomMessage } from '../net/messages';
 import { teamColor } from '../render/teamColors';
 import type { Team } from '../sim/unit';
 import { championCard } from './championCard';
+import type { ScoreRow } from './scoreTable';
 import { matchTime, type SavedMatch } from './lastMatches';
 import './screens.css';
 
@@ -62,14 +63,16 @@ export interface ReadyButton {
 }
 
 export interface ResultView {
-  /** Such as "Victory!". */
+  /** Such as "Victory!" or "2nd place". */
   title: string;
-  detail: string;
+  rows: readonly ScoreRow[];
+  /** Whether this comes for the first time: then the champions attack once. */
+  first: boolean;
   /** The big button: the next match, or "Ready" with friends. */
   next: ReadyButton & { go(): void };
   back: () => void;
   backLabel: string;
-  /** A few lines about the match, and what their Copy button copies. */
+  /** A few lines about the match, only with debug numbers on, and what their Copy button copies. */
   stats: { lines: string[]; copy: () => Promise<boolean> };
 }
 
@@ -317,15 +320,36 @@ export class Screens {
     });
   }
 
-  result({ title, detail, next, back, backLabel, stats }: ResultView): void {
+  /** How it went: my champion with my mates, and what everyone did. */
+  result({ title, rows, first, next, back, backLabel, stats }: ResultView): void {
     const lines = stats.lines.length ? stats.lines : null;
-    this.show(`<h1>${title}</h1><p class="detail">${escape(detail)}</p>
-      <div class="choices"><button class="main ready${next.on ? ' on' : ''}">${escape(next.label)}</button><button class="back">${backLabel}</button></div>${next.hint ? `<p>${escape(next.hint)}</p>` : ''}
-      ${lines ? `<div class="stats"><p>${lines.map(escape).join('<br>')}</p><button class="copy">Copy</button></div>` : ''}`);
-    this.el.classList.add('over-match');
+    const me = rows.find((r) => r.me)!;
+    const mates = rows.filter((r) => r.team === me.team && !r.me);
+    // I am in the middle.
+    const fighters = [...mates.slice(0, 1), me, ...mates.slice(1)].map(
+      (r) => `<div class="fighter${r.me ? ' me' : ''}"><i data-champion="${r.champion}" ${first ? 'data-attack' : ''}></i><b>${escape(r.name)}</b></div>`,
+    );
+    this.show(`<div class="result">
+        <div class="result-side"><h1>${title}</h1>
+          <div class="fighters">${fighters.join('')}</div>
+          <div class="choices"><button class="main ready${next.on ? ' on' : ''}">${escape(next.label)}</button><button class="back">${backLabel}</button></div>
+          <p class="hint">${escape(next.hint)}</p>
+        </div>
+        <div class="result-table"><table class="scores">
+          <thead><tr><th></th><th></th><th></th><th>Kills</th><th>Deaths</th><th>Assists</th><th>Damage</th><th>Healing</th></tr></thead>
+          <tbody>${scoreTable(rows)}</tbody></table>
+          ${lines ? `<div class="stats"><p>${lines.map(escape).join('<br>')}</p><button class="copy">Copy</button></div>` : ''}
+        </div>
+      </div>`);
     this.onTap('.main', next.go);
     this.onTap('.back', back);
     this.onCopy(stats.copy);
+  }
+
+  /** New numbers in the table of the result, while others still fight. */
+  scores(rows: readonly ScoreRow[]): void {
+    const body = this.el.querySelector('.scores tbody');
+    if (body) body.innerHTML = scoreTable(rows);
   }
 
   /** The numbers of the last matches on this device, newest first. */
@@ -376,6 +400,18 @@ function numbers(pick: ChampionPick): string {
   const rows = [...stats, ['Special', special ?? 'none']];
   return rows
     .map(([label, value]) => `<tr><th>${label}</th><td>${pick === 'random' ? '?' : keepUnits(value[0].toUpperCase() + value.slice(1))}</td></tr>`)
+    .join('');
+}
+
+export const placeName = (place: number) => `${place}${['st', 'nd', 'rd'][place - 1] ?? 'th'}`;
+
+function scoreTable(rows: readonly ScoreRow[]): string {
+  const mine = rows.find((r) => r.me)!.team;
+  return rows
+    .map((r) => {
+      const numbers = [r.kills, r.deaths, r.assists, r.damage, r.healing].map((n) => `<td>${Math.round(n)}</td>`).join('');
+      return `<tr class="${r.me ? 'me' : ''}" style="--team:${css(teamColor(r.team, mine))}"><td>${r.place === null ? '–' : placeName(r.place)}</td><td>${face(r.champion)}</td><td>${escape(r.name)}${r.best ? '<b class="star" aria-label="Best">★</b>' : ''}</td>${numbers}</tr>`;
+    })
     .join('');
 }
 

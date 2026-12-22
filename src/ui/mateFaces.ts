@@ -1,13 +1,12 @@
 import * as THREE from 'three';
-import { CHAMPIONS } from '../data/champions';
-import { CHAMPION_KEYS } from '../data/picks';
 import type { ShownMate } from '../render/matchView';
 import type { Unit } from '../sim/unit';
 import { edgeSpot, type Rect } from './edgeSpot';
 import './mateFaces.css';
+import { keyOf } from './scoreTable';
 
 /** What the faces keep clear of. */
-const BLOCKS = '.touch-controls .stick, .aim-cancel, .skill-icon, .settings .gear, .perf .line, .status, .respawn-count';
+const BLOCKS = '.touch-controls .stick, .aim-cancel, .skill-icon, .settings .gear, .perf .line, .status, .respawn-count, .score-line';
 /** Seconds between two looks at where those are: asking the page every frame is slow. */
 const LOOK_EVERY = 0.4;
 /** The point of a unit that has to be on the screen, above the ground. */
@@ -114,10 +113,9 @@ export class MateFaces {
   }
 
   private create(unit: Unit): Face {
-    const key = CHAMPION_KEYS.find((k) => CHAMPIONS[k] === unit.def);
     const el = document.createElement('div');
     el.className = 'mate';
-    el.innerHTML = `<i style="background-image:var(--face-${key})"></i><b></b><div class="hp"><div></div></div>`;
+    el.innerHTML = `<i style="background-image:var(--face-${keyOf(unit)})"></i><b></b><div class="hp"><div></div></div>`;
     this.root.append(el);
     const face: Face = {
       el,

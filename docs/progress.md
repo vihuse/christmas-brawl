@@ -3,6 +3,13 @@
 One entry per milestone, newest first. How things work now is in `CLAUDE.md`.
 Everything before M7 is in [progress-old.md](progress-old.md).
 
+## Release, step 2: scores and end screen (2026-12-22)
+- The simulation counts kills, deaths, assists, damage and healing (`src/sim/scores.ts`), so they are the same offline and online. The server sends only the own ones until the own team
+  is out. `PROTOCOL` 14.
+- Decided while building: damage is HP that enemy players really lost, so nothing for skeletons, shields or more than they had left. Healing is from circles and boxes, not what comes back by itself.
+- The star goes to the most points: 100 per kill, 50 per assist, 1 per HP of damage or healing.
+- The end screen no longer lies over the arena. It shows champions and the table. fps and Copy only with debug numbers on; "Last matches" keeps them anyway.
+
 ## Release, step 1: MissingNo online (2026-12-22)
 The plan is [release-plan.md](release-plan.md).
 - MissingNo plays in rooms with friends, for people, bots and at random. `BOTS_ONLY` is gone. Page and server make the same reserve of skeletons from the champions,

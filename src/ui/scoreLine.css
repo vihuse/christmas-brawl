@@ -1,0 +1,19 @@
+/* Small, in the corner at the top right, clear of the thumbs. */
+.score-line {
+  position: absolute;
+  right: calc(12px + env(safe-area-inset-right));
+  top: calc(8px + env(safe-area-inset-top));
+  display: flex;
+  gap: 12px;
+  padding: 4px 10px;
+  border-radius: 10px;
+  background: #241f3899;
+  color: #fff;
+  font-size: clamp(12px, 3.6vh, 16px);
+  line-height: 1.35;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.score-line[hidden] { display: none; }
+.score-line small { font-size: 0.8em; opacity: 0.75; }
+.score-line b { color: #ffd23f; }

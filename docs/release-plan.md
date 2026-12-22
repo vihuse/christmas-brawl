@@ -14,7 +14,7 @@ commit per point, a deploy to `main` after each step. `release` is not touched u
   - Assist: others of the killer's team who hurt it in that time; in a free-for-all, every other player who did.
   - Skeletons count for their owner. Killing one is no kill.
 - [ ] In the match, small at the top: my K/D/A, and how many players (free-for-all) or teams are left. No deaths in a free-for-all.
-- [ ] End screen: big "Victory!", "2nd place" and so on, with my champion and my mates. Below, a table by place: face, name, kills, deaths, assists,
+- [x] End screen: big "Victory!", "2nd place" and so on, with my champion and my mates. Below, a table by place: face, name, kills, deaths, assists,
   damage, healing. My row marked, a star for the best. It fits 8 players on a 20:9 phone. fps numbers only with debug on. Pictures for the user.
 
 ## Step 3. New champion, key `trapper`, shown as "Trapper" until the user gives a name

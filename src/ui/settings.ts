@@ -86,6 +86,8 @@ export class Settings {
     };
     set('debug', `Debug numbers: ${this.debug ? 'on' : 'off'}`);
     set('fullscreen', document.fullscreenElement ? 'Leave fullscreen' : 'Fullscreen');
+    // The numbers of the result screen look at it.
+    document.body.classList.toggle('debug', this.debug);
     this.actions.debug(this.debug);
   }
 }
