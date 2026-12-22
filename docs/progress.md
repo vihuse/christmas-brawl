@@ -3,6 +3,11 @@
 One entry per milestone, newest first. How things work now is in `CLAUDE.md`.
 Everything before M7 is in [progress-old.md](progress-old.md).
 
+## Skeletons rise towards the enemy (2026-12-22)
+- In front of him they were in his way when he ran, and useless when he ran away. Now they rise between him and the nearest enemy that his team sees, 1.4 away instead of 1.1, so that they do not touch him.
+- They step out of his way whatever they do, also in a fight. Pushing is only for when there is no room.
+- 840 bot matches all ended, the longest after 8:08 (3 v 3 at random), four of them after more than 5 minutes, before this change three.
+
 ## Shooters keep warriors away (2026-12-22)
 - Share of the time that a shooter was closer than 4 to a Gregor, of the time that it saw one within 9. 2 v 2, 150 matches each, same seeds before and after:
 

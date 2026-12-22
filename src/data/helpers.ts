@@ -26,8 +26,12 @@ export const SKELETON: UnitKind = { player: false, holds: true, charges: false, 
 
 /** What skeletons do. Distances in units, times in seconds. */
 export const GUARD = {
-  /** They rise this far in front of their player, middle to middle. Both bodies together are 0.95. */
-  riseAt: 1.1,
+  /** They rise this far from their player, middle to middle, towards the nearest enemy. Both bodies together are 0.95, so more than that does not touch. */
+  riseAt: 1.4,
+  /** Never in his way: if he runs towards that enemy, they rise this many degrees to the side of where he runs. */
+  riseBeside: 60,
+  /** They step out of his way when he runs at them and is this close. */
+  makeWay: 3,
   /** Nothing hurts a new one for this long, also if it attacks. It still stops shots. 0: no shield. */
   shield: 1,
   /** While their player lives they attack only enemies this close to him. Infinity: they always hunt. Without him they hunt anyway. */

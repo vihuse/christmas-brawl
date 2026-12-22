@@ -381,32 +381,75 @@ describe('The Necromancer', () => {
     }
   });
 
-  it('has them rise close in front of him, wherever he faces, side by side', () => {
-    const { world, me } = start();
-    for (let i = 0; i < 8; i++) {
-      put(me, 0, -14);
-      me.facing = (i * Math.PI) / 4;
-      const [first, second] = [raise(world, me, most)!, raise(world, me, most)!];
-      const ahead = (u: Unit) => (u.x - me.x) * Math.sin(me.facing) + (u.z - me.z) * Math.cos(me.facing);
-      expect(ahead(first)).toBeCloseTo(GUARD.riseAt);
-      expect(Math.hypot(first.x - me.x, first.z - me.z)).toBeCloseTo(GUARD.riseAt);
-      expect(ahead(second)).toBeGreaterThan(0.5);
-      expect(Math.hypot(second.x - first.x, second.z - first.z)).toBeLessThan(1.3);
-      for (const u of world.units) if (u.owner === me.id && u.alive) world.damage(u, 1e9);
-    }
-  });
+  describe('has them rise', () => {
+    const at = (angle: number, distance: number) => ({ x: Math.sin(angle) * distance, z: -13 + Math.cos(angle) * distance });
+    /** Where one rises, as seen from him: how far away, and the angle from `way` in degrees. */
+    const rise = (s: ReturnType<typeof start>, way: number) => {
+      const guard = raise(s.world, s.me, most)!;
+      const x = guard.x - s.me.x;
+      const z = guard.z - s.me.z;
+      const off = Math.atan2(x, z) - way;
+      return { guard, distance: Math.hypot(x, z), turn: (Math.atan2(Math.sin(off), Math.cos(off)) * 180) / Math.PI };
+    };
+    /** He stands or runs at a place with room all around. */
+    const field = (heading: number | null, enemyAt: { x: number; z: number } | null) => {
+      const s = start();
+      put(s.me, 0, -13);
+      s.me.facing = heading ?? 0;
+      s.me.heading = heading;
+      if (enemyAt) put(s.enemy, enemyAt.x, enemyAt.z);
+      else s.world.units.splice(s.world.units.indexOf(s.enemy), 1);
+      return s;
+    };
 
-  it('takes the shot that comes next', () => {
-    const { world, me, enemy, run } = start();
-    run(4);
-    put(me, 0, -14);
-    put(enemy, 6, -14);
-    me.facing = Math.PI / 2;
-    const guard = raise(world, me)!;
-    world.fire(enemy, CHAMPIONS.archer.basic, { x: -1, z: 0 });
-    run(0.6);
-    expect(guard.alive).toBe(false);
-    expect(me.hp).toBe(me.def.hp);
+    it('between him and the nearest enemy, without touching him', () => {
+      for (const angle of [-1.4, -0.7, 0, 0.7, 1.4]) {
+        const s = field(null, at(angle, 6));
+        const { distance, turn, guard } = rise(s, angle);
+        expect(turn).toBeCloseTo(0);
+        expect(distance).toBeCloseTo(GUARD.riseAt);
+        expect(distance).toBeGreaterThan(s.me.def.radius + guard.def.radius + 0.2);
+        // The next one beside the first.
+        const second = rise(s, angle);
+        expect(Math.abs(second.turn)).toBeLessThan(70);
+      }
+    });
+
+    it('behind him when he runs away from the enemy', () => {
+      const s = field(Math.PI / 2, at(-Math.PI / 2, 6));
+      expect(Math.abs(rise(s, Math.PI / 2).turn)).toBeCloseTo(180);
+    });
+
+    it('diagonally ahead when he runs at the enemy, on the side of that one, and never in his way', () => {
+      for (const off of [-40, -10, 10, 40]) {
+        const s = field(Math.PI / 2, at(Math.PI / 2 + (off * Math.PI) / 180, 6));
+        expect(rise(s, Math.PI / 2).turn).toBeCloseTo(Math.sign(off) * GUARD.riseBeside);
+        for (let i = 0; i < 2; i++) {
+          const { guard } = rise(s, Math.PI / 2);
+          if (guard.x > s.me.x) expect(Math.abs(guard.z - s.me.z)).toBeGreaterThanOrEqual(s.me.def.radius + guard.def.radius);
+        }
+      }
+    });
+
+    it('beside him when he sees no enemy, one on each side', () => {
+      for (const heading of [null, 0.5]) {
+        const s = field(heading, null);
+        const turns = [rise(s, heading ?? 0).turn, rise(s, heading ?? 0).turn].sort((a, b) => a - b);
+        expect(turns[0]).toBeCloseTo(-90);
+        expect(turns[1]).toBeCloseTo(90);
+      }
+    });
+
+    it('where it takes the shot that comes next, also while he runs away', () => {
+      const s = field(null, { x: 6, z: -13 });
+      for (let i = 0; i < 4 / STEP; i++) s.world.step(new Map());
+      for (let i = 0; i < 5; i++) s.world.step(new Map([[s.me.id, { ...IDLE, move: { x: -1, z: 0 } }]]));
+      const { guard } = rise(s, 0);
+      s.world.fire(s.enemy, CHAMPIONS.archer.basic, { x: -1, z: 0 });
+      s.run(0.6, { ...IDLE, move: { x: -1, z: 0 } });
+      expect(guard.alive).toBe(false);
+      expect(s.me.hp).toBe(s.me.def.hp);
+    });
   });
 
   it('finds the nearest free spot at a wall, and never locks him in', () => {

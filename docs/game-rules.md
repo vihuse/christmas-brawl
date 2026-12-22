@@ -94,10 +94,12 @@ The rules that always count are in `CLAUDE.md`. Change this file when you change
   From then on the unit comes back whatever happens, and its team is not out.
   `src/render/spawnMarks.ts` draws the circle.
 - Helpers (`src/data/helpers.ts`) are units that nobody plays: skeletons now. `World.all` has the players first, then all helpers of the match; `World.players` only the
-  first. A helper in reserve is dead and not in `World.units`. `World.summon` puts one close in front of its owner (`GUARD.riseAt`), or on the nearest free spot to that, and gives an `appear` event, `World.bringIn` puts one anywhere.
+  first. A helper in reserve is dead and not in `World.units`. `World.summon` puts one near its owner and gives an `appear` event, `World.bringIn` puts one anywhere.
+  `World.riseSpot` chooses the place, `GUARD.riseAt` from him: towards the nearest enemy that his team sees, so behind him when he runs away. If he runs towards that enemy, `GUARD.riseBeside` degrees
+  to the side of his way. Without an enemy in sight, beside him. Without room there, the nearest free spot that is not in his way (`Unit.heading`).
   With too many alive the oldest falls for the new one. `Match` makes the reserve, one more than the special allows, so that both have a body.
-  - `src/sim/skeletonBrain.ts` moves them. Each does the first of these that applies: attack the weakest enemy within `GUARD.distance` (10) of him; help with the box that he began
-    (`Unit.box`, only if `helpsWithBoxes`); stay in his bush and keep still; follow him side by side while he runs, and step aside if he runs at them; wander around him with stops,
+  - `src/sim/skeletonBrain.ts` moves them. Each does the first of these that applies: step out of his way if he runs at them (`GUARD.makeWay`), attacking meanwhile; attack the weakest enemy within `GUARD.distance` (10) of him; help with the box that he began
+    (`Unit.box`, only if `helpsWithBoxes`); stay in his bush and keep still; follow him side by side while he runs; wander around him with stops,
     never all at once. Once he is dead they hunt the nearest enemy anywhere. They keep away from a barrel that the next hit sets off, but not in a fight. Values are in `GUARD`.
   - Nothing hurts a new one for `GUARD.shield` (1 s), also if it attacks: a `shield` status that `World.summon` gives. It stops shots meanwhile. Swings go through it, as through every unit.
   - A team is out without living players and skeletons. Without players its skeletons fall after `LAST_STAND` (10 s); `World.lastStand` has the seconds left, for the line
@@ -163,7 +165,7 @@ Stats and skills are data (hp, speed, radius, model, tint, scale, basic, skill)
      Those of different enemies do add up.
 
 5. NECROMANCER: Skeleton Mage in purple, with hat and staff.
-   Basic: a slow ball of light, medium range, 3 ammo. Special: raises a skeleton close in front of him, where it takes the next shot, charged by 3 basic hits on players. Not aimed: a tap. Up to 3 live, a new one
+   Basic: a slow ball of light, medium range, 3 ammo. Special: raises a skeleton between him and the nearest enemy, never in his way, charged by 3 basic hits on players. Not aimed: a tap. Up to 3 live, a new one
    replaces the oldest. A hit by a skeleton on a player counts as a third of his own (`specialHitCharge`), not while he is dead. Hits on skeletons charge nothing. They fight on after his death.
    - Only against bots until M9.2 step 2: `BOTS_ONLY` in `src/data/picks.ts`.
 

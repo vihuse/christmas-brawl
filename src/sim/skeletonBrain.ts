@@ -105,7 +105,9 @@ export class SkeletonBrain {
     this.pace = 1;
 
     let way: Vec2 | null;
-    if (this.target) way = this.chase(me, this.target, world);
+    const aside = master && runs ? this.makeWay(me, master, world) : null;
+    if (aside) way = aside;
+    else if (this.target) way = this.chase(me, this.target, world);
     else if (!master) way = this.hunt(me, world);
     else if (box) way = this.goToBox(me, box, world);
     else if (master.bush) way = this.hide(me, master.bush, world);
@@ -199,18 +201,22 @@ export class SkeletonBrain {
     return this.steering.towards(me, spot, world);
   }
 
+  /** Out of the way of a player who runs at it, whatever it was doing. Null: it is not in the way, or there is no room. */
+  private makeWay(me: Unit, master: Unit, world: BotView): Vec2 | null {
+    const ahead = direction({ x: 0, z: 0 }, this.pull);
+    const from = { x: me.x - master.x, z: me.z - master.z };
+    const before = from.x * ahead.x + from.z * ahead.z;
+    const beside = from.x * ahead.z - from.z * ahead.x;
+    if (before <= 0 || before > GUARD.makeWay || Math.abs(beside) >= ROOM) return null;
+    const side = beside < 0 ? -1 : 1;
+    const isFree = (d: Vec2) => world.paths.clear(me, { x: me.x + d.x * ROOM, z: me.z + d.z * ROOM }, me.def.radius * BODY_FIT);
+    return [side, -side].map((s) => ({ x: ahead.z * s, z: -ahead.x * s })).find(isFree) ?? null;
+  }
+
   /** Behind a player who runs, each at its own place, so that they are spread out. */
   private follow(me: Unit, master: Unit, world: BotView): Vec2 | null {
     const { pull } = this;
     const ahead = direction({ x: 0, z: 0 }, pull);
-    const from = { x: me.x - master.x, z: me.z - master.z };
-    const before = from.x * ahead.x + from.z * ahead.z;
-    const beside = from.x * ahead.z - from.z * ahead.x;
-    // In the way: aside.
-    if (before > 0 && before < 3 && Math.abs(beside) < ROOM) {
-      const side = beside < 0 ? -1 : 1;
-      return { x: ahead.z * side, z: -ahead.x * side };
-    }
     const place = turned(ahead, PLACES[this.rank(me, world) % PLACES.length]);
     const spot = { x: master.x + place.x * GUARD.behind, z: master.z + place.z * GUARD.behind };
     if (!world.paths.clear(master, spot, me.def.radius) || !world.paths.clear(me, spot, me.def.radius * BODY_FIT)) {

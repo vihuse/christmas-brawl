@@ -157,6 +157,20 @@ describe('SkeletonBrain', () => {
     expect(from - me.z).toBeGreaterThan(2 * me.def.speed * 0.8);
   });
 
+  it('steps out of the way of its player, also in a fight', () => {
+    for (const fighting of [false, true]) {
+      const { run, me, enemy, guards } = stage(OPEN, 3);
+      put(me, 0, -10);
+      guards.forEach((g, i) => put(g, (i - 1) * 0.95, -7.5));
+      if (fighting) put(enemy, 0, 0);
+      else enemy.hp = 0;
+      const from = me.z;
+      // The one in the middle has to get past the others or be pushed a little.
+      run(1.2, () => {}, { ...IDLE, move: { x: 0, z: 1 } });
+      expect(me.z - from, fighting ? 'fighting' : 'alone').toBeGreaterThan(1.2 * me.def.speed * 0.8);
+    }
+  });
+
   it('wanders close around a player who stands, with stops, and never all at once', () => {
     const { run, me, enemy, guards } = stage(OPEN, 3);
     enemy.hp = 0;

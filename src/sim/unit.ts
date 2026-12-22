@@ -74,6 +74,8 @@ export class Unit {
   hp: number;
   /** Radians around y; 0 faces +z. */
   facing: number;
+  /** Where it runs, in the same radians, also while it faces an enemy. Null while it stands. */
+  heading: number | null = null;
   /** Run speed as a share of full speed; negative while stepping backwards. */
   gait = 0;
   /** Direction of the current or last attack. Fixed once the attack starts. */
@@ -203,7 +205,7 @@ export class Unit {
   /** Back from the dead: as at the start of the match, but without charge. */
   respawn(at: Vec2, facing: number): void {
     const { hp, basic } = this.def;
-    Object.assign(this, { x: at.x, z: at.z, facing, hp, gait: 0, deadTime: 0, calmFor: 0, revealed: 0 });
+    Object.assign(this, { x: at.x, z: at.z, facing, hp, gait: 0, heading: null, deadTime: 0, calmFor: 0, revealed: 0 });
     this.attack.load({ ammo: basic.ammo?.max ?? 0, recharge: 0, cooldown: 0, windup: 0 });
   }
 
@@ -309,6 +311,7 @@ export class Unit {
     this.x = to.x;
     this.z = to.z;
 
+    this.heading = amount > 0 ? Math.atan2(dir.x, dir.z) : null;
     const { focus } = this;
     const face = focus ? focus.dir : amount > 0 ? dir : aim;
     if (face) {

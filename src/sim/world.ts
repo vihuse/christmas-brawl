@@ -16,7 +16,7 @@ import { Projectiles, type OnHit, type Projectile } from './projectiles';
 import { seededRandom } from './random';
 import { castSkill, type SkillApi } from './skills';
 import { TICK } from './status';
-import type { Locate } from './targeting';
+import { canSee, type Locate } from './targeting';
 import { CORPSE_TIME, IDLE, Unit, type Intent, type Team } from './unit';
 
 /**
@@ -71,7 +71,7 @@ export type WorldView = Pick<World, 'map' | 'arena' | 'solids' | 'units' | 'all'
   locate?: Locate;
 };
 
-/** A place near a unit: the angle from where it faces, and how far away. */
+/** A place near a unit: the angle from where it faces or from another direction, and how far away. */
 interface Place {
   turn: number;
   distance: number;
@@ -80,8 +80,8 @@ interface Place {
 /** For a team mate that comes back: behind it first, then the sides, then in front. */
 const BESIDE: readonly Place[] = [4, 3, 5, 2, 6, 1, 7, 0].map((turn) => ({ turn: (turn * Math.PI) / 4, distance: RESPAWN.distance }));
 
-/** For a helper: close in front, then all around, those nearest to that place first. */
-const BEFORE: readonly Place[] = [0, 0.5, 1.1]
+/** For a helper: straight in the direction that is asked for, then all around, those nearest to that place first. */
+const TOWARDS: readonly Place[] = [0, 0.5, 1.1]
   .flatMap((more) => Array.from({ length: 24 }, (_, i) => ({ turn: ((i % 2 ? i + 1 : -i) * Math.PI) / 24, distance: GUARD.riseAt + more })))
   .map((place) => ({ place, off: Math.hypot(Math.sin(place.turn) * place.distance, Math.cos(place.turn) * place.distance - GUARD.riseAt) }))
   .sort((a, b) => a.off - b.off)
@@ -241,7 +241,7 @@ export class World implements SkillApi {
   }
 
   /**
-   * Brings a helper of a unit out of the reserve, close in front of it, where it takes the next shot. If none is left there, the body of a dead one gets up.
+   * Brings a helper of a unit out of the reserve, between it and the nearest enemy, see `riseSpot`. If none is left there, the body of a dead one gets up.
    * @param most how many the unit may have. The oldest falls for the new one
    * @returns null if all of them live already
    */
@@ -251,7 +251,9 @@ export class World implements SkillApi {
     const living = own.filter((u) => u.alive).sort((a, b) => this.came.get(a)! - this.came.get(b)!);
     if (helper && living.length >= most) this.fall(living[0]);
     if (helper) {
-      this.bringIn(helper, this.spotBefore(owner, helper.def.radius), owner.facing);
+      const enemy = this.nearestEnemy(owner);
+      const facing = enemy ? Math.atan2(enemy.x - owner.x, enemy.z - owner.z) : owner.facing;
+      this.bringIn(helper, this.riseSpot(owner, enemy && facing, helper.def.radius), facing);
       if (GUARD.shield > 0) helper.addStatus({ kind: 'shield', time: GUARD.shield, amount: 1 });
     }
     return helper ?? null;
@@ -440,24 +442,56 @@ export class World implements SkillApi {
 
   /** A free place next to a unit, behind it if possible. Never on the other side of a wall. */
   private spotBeside(mate: Unit, radius: number): Vec2 {
-    return this.firstFree(mate, radius, BESIDE);
+    // Squeezed in: running pushes them apart.
+    return this.firstFree(mate, radius, BESIDE, mate.facing) ?? { x: mate.x + 0.1, z: mate.z };
   }
 
-  /** The place close in front of a unit, or the nearest free one to it. */
-  private spotBefore(owner: Unit, radius: number): Vec2 {
-    return this.firstFree(owner, radius, BEFORE);
+  /** The nearest one that its team sees. */
+  private nearestEnemy(unit: Unit): Unit | null {
+    let nearest: Unit | null = null;
+    let least = Infinity;
+    for (const u of this.units) {
+      const distance = Math.hypot(u.x - unit.x, u.z - unit.z);
+      if (u.team === unit.team || !u.alive || distance >= least || !canSee(unit.team, u, this.units)) continue;
+      least = distance;
+      nearest = u;
+    }
+    return nearest;
   }
 
-  /** The first free place of a list around a unit. */
-  private firstFree(mate: Unit, radius: number, places: readonly Place[]): Vec2 {
+  /**
+   * Where a helper rises: towards the enemy, so behind an owner who runs away. Diagonally ahead of one who runs
+   * towards the enemy, and beside one who sees none. If there is no room, the nearest free place, but not in the way of the owner.
+   * @param enemy the direction of the nearest enemy, null if there is none
+   */
+  private riseSpot(owner: Unit, enemy: number | null, radius: number): Vec2 {
+    const { heading } = owner;
+    const ahead = heading ?? owner.facing;
+    let sides = [ahead + Math.PI / 2, ahead - Math.PI / 2];
+    if (enemy !== null) {
+      sides = [enemy];
+      const off = heading === null ? Math.PI : Math.atan2(Math.sin(enemy - ahead), Math.cos(enemy - ahead));
+      const beside = (GUARD.riseBeside * Math.PI) / 180;
+      if (Math.abs(off) < beside) sides = off < 0 ? [ahead - beside, ahead + beside] : [ahead + beside, ahead - beside];
+    }
+    const isInWay = (a: number, distance: number) => heading !== null && Math.cos(a - heading) > 0 && Math.abs(Math.sin(a - heading)) * distance < owner.def.radius + radius;
+    for (const side of sides) {
+      const spot = this.firstFree(owner, radius, TOWARDS.slice(0, 1), side, isInWay);
+      if (spot) return spot;
+    }
+    return this.firstFree(owner, radius, TOWARDS, sides[0], isInWay) ?? this.firstFree(owner, radius, TOWARDS, sides[0]) ?? { x: owner.x + 0.1, z: owner.z };
+  }
+
+  /** The first free place of a list around a unit. @param from the direction that the places are counted from */
+  private firstFree(mate: Unit, radius: number, places: readonly Place[], from: number, isBad?: (angle: number, distance: number) => boolean): Vec2 | null {
     for (const { turn, distance } of places) {
-      const a = mate.facing + turn;
+      const a = from + turn;
+      if (isBad?.(a, distance)) continue;
       const spot = { x: mate.x + Math.sin(a) * distance, z: mate.z + Math.cos(a) * distance };
       const free = [...this.spots.values()].every((s) => Math.hypot(s.x - spot.x, s.z - spot.z) > 2 * radius) && this.units.every((u) => u === mate || !u.alive || Math.hypot(u.x - spot.x, u.z - spot.z) > u.def.radius + radius);
       if (free && this.paths.clear(mate, spot, radius)) return spot;
     }
-    // Squeezed in: running pushes them apart.
-    return { x: mate.x + 0.1, z: mate.z };
+    return null;
   }
 
   private stepStatus(unit: Unit, dt: number): void {
