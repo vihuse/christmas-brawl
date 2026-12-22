@@ -8,6 +8,7 @@ import type { Plan } from './botPlan';
 import type { ArenaMap } from './map';
 import { matchNames } from './names';
 import { seededRandom } from './random';
+import { SkeletonBrain } from './skeletonBrain';
 import type { Intent, Team } from './unit';
 import { World, type HelperSlot, type SimEvent, type WorldExtras } from './world';
 
@@ -26,6 +27,8 @@ export class Match {
   /** By unit id. They stay for the whole match, also when a bot plays on for someone. */
   readonly names: readonly string[];
   private readonly bots = new Map<number, Bot>();
+  /** Of the helpers, also of those in reserve. */
+  private readonly brains: readonly SkeletonBrain[];
 
   /**
    * Boxes are there in every real match; only tests and the balance tool leave them out.
@@ -57,6 +60,7 @@ export class Match {
     // One more than can live at once, so that one can still fall while the next one rises.
     const helpers: HelperSlot[] = skeletons ? slots.flatMap(({ team }, owner) => Array<HelperSlot>(MOST_SKELETONS + 1).fill({ team, owner, def: SKELETON_DEF, kind: SKELETON })) : [];
     this.world = new World(map, slots.map(({ team, champion }) => ({ team, def: CHAMPIONS[champion] })), { boxes, helpers, ...extras }, seed);
+    this.brains = this.world.all.slice(slots.length).map((u) => new SkeletonBrain(u.id));
     for (const unit of this.world.players) unit.protect();
     if (skeletons) for (const unit of this.world.players) for (let i = 0; i < MOST_SKELETONS; i++) this.world.summon(unit);
     this.people = people.map((p) => slots.findIndex((s) => s.person === p));
@@ -80,16 +84,16 @@ export class Match {
 
   /**
    * @param intents of the people, by unit id. Bots add their own.
-   * @param onBot sees what every bot decided, for tests and debugging
+   * @param onBot sees what every bot and helper decided, for tests and debugging
    */
   step(intents: ReadonlyMap<number, Intent>, onBot?: (unitId: number, intent: Intent) => void): SimEvent[] {
     const all = new Map(intents);
     // All bots look at the same moment, before anyone moves.
     if (!this.world.over) {
-      for (const bot of this.bots.values()) {
-        const intent = bot.think(this.world);
-        onBot?.(bot.unitId, intent);
-        all.set(bot.unitId, intent);
+      for (const mind of [...this.bots.values(), ...this.brains]) {
+        const intent = mind.think(this.world);
+        onBot?.(mind.unitId, intent);
+        all.set(mind.unitId, intent);
       }
     }
     return this.world.step(all);

@@ -23,6 +23,15 @@ export const SKELETON: UnitKind = { player: false, holds: true, charges: false, 
 /** How many skeletons one unit can have at a time. */
 export const MOST_SKELETONS = 3;
 
+/** What skeletons do, in units. */
+export const GUARD = {
+  /** While their player lives they attack only enemies this close to him. Infinity: they always hunt. Without him they hunt anyway. */
+  distance: 10,
+  /** Otherwise they come this close to him, and follow once he is further away than `leaveAt`. */
+  stopAt: 2.2,
+  leaveAt: 3.5,
+};
+
 /** The values mean the same as in champions.ts. */
 export const SKELETON_DEF: UnitDef = {
   name: 'Skeleton',
