@@ -14,8 +14,11 @@ import { dressUnit, plainLook } from './unitMaterial';
 const BACKGROUND = 0x2c2644;
 /** Seconds between two pictures. Enough for them, and half the work for a phone. */
 const FRAME = 1 / 30;
-/** What a window shows at least, in units, around this height. More of them only if its shape asks for it. */
-const SHOWN = { width: 1.85, height: 2.42, middle: 1.14 };
+/**
+ * What a window shows at least, in units, around this height. More of them only if its shape asks for it.
+ * The hat of the Necromancer is the tallest and widest, also in his attack: it needs all of this. Weapons may stick out at the sides.
+ */
+const SHOWN = { width: 2, height: 2.78, middle: 1.32 };
 const DISTANCE = 7;
 /** Pictures of the faces, for places too small for a live model. */
 const FACE = { size: 96, fov: 11, height: 1.5, color: 0x6f64a8 };

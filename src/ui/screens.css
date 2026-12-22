@@ -79,7 +79,8 @@
 /* The button for the settings is in the corner beside it. */
 .screen .home-top { display: flex; align-items: center; gap: clamp(10px, 2vw, 24px); padding-right: 52px; }
 .screen .home-top h1 { margin-right: auto; font-size: clamp(22px, min(8.5vh, 3.6vw), 44px); white-space: nowrap; }
-.screen .home .champion i { height: clamp(112px, 34vh, 330px); }
+.screen .home .champion { padding: 2px 2px 3px; }
+.screen .home .champion i { height: clamp(108px, 35.5vh, 345px); }
 .screen .numbers { width: 100%; border-collapse: collapse; font-size: clamp(12.5px, 3.7vh, 17px); line-height: 1.2; text-align: left; }
 .screen .numbers :is(th, td) { padding: clamp(1px, 0.5vh, 5px) 8px; border-bottom: 1px solid #ffffff26; vertical-align: top; }
 .screen .numbers tr:last-child > * { border-bottom: 0; }

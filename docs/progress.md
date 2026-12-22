@@ -3,6 +3,10 @@
 One entry per milestone, newest first. How things work now is in `CLAUDE.md`.
 Everything before M7 is in [progress-old.md](progress-old.md).
 
+## A quieter lobby (2026-12-22)
+- The switches with "On" and "Off" were too busy. A place that is on has a small × in its corner, one that is off is a grey dashed outline with a +. The rules are the same.
+- Champions in the menus: the frame fits the tallest hat, that of the Necromancer, also in his attack. Before, three heads were cut off at home.
+
 ## MissingNo after the first test (2026-12-22)
 - Skeletons rise 1.1 in front of him instead of 2.2 behind, to take the next shot (`GUARD.riseAt`). Without space there, the nearest free spot to it. Team mates still come back behind.
 - A hit of a skeleton on a player charges a third of a hit, not while he is dead. The user had decided "none" before, to keep him from summoning without end.
