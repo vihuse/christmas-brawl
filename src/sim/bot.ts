@@ -1,7 +1,7 @@
 // A computer player. It sees what a person in its place would see and returns an
 // Intent, like the touch controls do. It has no other way to act on the World.
 import { BOXES, type DropKind } from '../data/arena';
-import { AMBUSH, BOT, CAUTIOUS, CHARACTERS, ESCAPE, FLANK, HEALING, HUNT, NATURE, OLD_CHARACTERS, PLANS, TEAM, type Character, type Choice } from '../data/bots';
+import { AMBUSH, BOT, CAUTIOUS, CHARACTERS, ESCAPE, FLANK, HEALING, HELPERS, HUNT, NATURE, OLD_CHARACTERS, PLANS, TEAM, type Character, type Choice } from '../data/bots';
 import { aimReach } from '../data/types';
 import type { Area, Crate } from './arena';
 import { canHit, Escape, inSight } from './botEscape';
@@ -155,7 +155,7 @@ export class Bot {
     this.updateRetreat(me);
     const helped = this.plan === 'help' && this.planner!.mate?.alive ? this.planner!.mate : null;
     const enemy = this.look(me, helped ?? me, world);
-    const plan = this.planner?.step(me, enemy?.unit ?? null, world.units);
+    const plan = this.planner?.step(me, enemy?.unit.kind.player ? enemy.unit : null, world.units);
     const intent = plan === 'retreat' || plan === 'hide' ? this.leave(me, enemy, plan, world) : this.engage(me, enemy, helped, world);
     if (me.casting) return intent;
     const circle = this.healingCircle(me, world);
@@ -182,7 +182,7 @@ export class Bot {
       const at = { x: friend.x + way.x * lean, z: friend.z + way.z * lean };
       if (apart(at, me) > castRange || this.setsOff(at, radius, friends, world)) continue;
       const isIn = (u: Unit) => apart(u, at) <= radius * 0.8;
-      let sum = enemies.filter(isIn).length * HEALING.enemy;
+      let sum = enemies.filter(isIn).reduce((n, u) => n + u.kind.counts, 0) * HEALING.enemy;
       for (const u of friends.filter(isIn)) sum += Math.min(1, (u.def.hp - u.hp) / most) + (u.hp < u.def.hp * this.lowHp ? HEALING.low : 0);
       if (sum < worth) continue;
       worth = sum;
@@ -265,7 +265,8 @@ export class Bot {
   /** In trouble: does what `Escape` picks, always on the move. Still shoots at whoever is close behind. */
   private leave(me: Unit, enemy: Target | null, plan: Plan, world: BotView): Intent {
     this.hideout = null;
-    const threats = world.units.filter((u) => u.team !== me.team && u.alive && canSee(me.team, u, world.units));
+    // It does not run from skeletons, only from one that has reached it.
+    const threats = world.units.filter((u) => u.team !== me.team && u.alive && (u.kind.player || apart(u, me) <= HELPERS.near) && canSee(me.team, u, world.units));
     const mates = this.planner!.mates.filter((m) => m.alive);
     const stop = this.escape.step({ me, threats, alone: plan === 'hide', mates, world, time: this.clock });
     const { spot, box, choice } = this.escape;
@@ -446,21 +447,24 @@ export class Bot {
     return { ...IDLE, attack: true, aim: direction(me, crate) };
   }
 
-  /** Picks the enemy in sight that is nearest to it, or to the mate it helps. Null if there is none. */
+  /**
+   * Picks the enemy in sight that is nearest to it, or to the mate it helps. Null if there is none. Players
+   * come first, but it hits a skeleton that is right in front of it.
+   */
   private look(me: Unit, near: Vec2, world: BotView): Target | null {
     let nearest: Unit | null = null;
     let best = Infinity;
     for (const u of world.units) {
       if (u.team === me.team || !u.alive || !canSee(me.team, u, world.units)) continue;
       // Stays with its target unless another one is clearly closer.
-      const distance = Math.hypot(u.x - near.x, u.z - near.z) * (u === this.target?.unit ? 0.75 : 1);
+      const distance = Math.hypot(u.x - near.x, u.z - near.z) * (u === this.target?.unit ? 0.75 : 1) + (u.kind.player ? 0 : apart(u, me) <= HELPERS.near ? HELPERS.closer : 100);
       if (distance >= best) continue;
       best = distance;
       nearest = u;
     }
     if (!nearest) {
       // Goes to check the place where the enemy disappeared.
-      if (this.target?.unit.alive) {
+      if (this.target?.unit.alive && this.target.unit.kind.player) {
         this.goal = this.target.at;
         this.chasing = true;
         if (this.planner) {
@@ -497,7 +501,8 @@ export class Bot {
     // Nothing gets through a spawn shield, and attacking would end its own.
     if (target.seenFor < BOT.reaction || enemy.status.has('spawnShield')) return intent;
 
-    if (skill && me.skillReady) {
+    // A special is too good for a skeleton.
+    if (skill && me.skillReady && enemy.kind.player) {
       const { effect } = skill;
       if (effect.kind === 'self') {
         const closes = basic.kind === 'melee' && distance <= BOT.closeGap;
@@ -601,7 +606,7 @@ export class Bot {
     const share = me.hp / me.def.hp;
     if (share < this.lowHp) return false;
     if (share >= HUNT.goodHp) return true;
-    const near = world.units.filter((u) => u.alive && apart(u, me) <= PLANS.nearby && canSee(me.team, u, world.units));
+    const near = world.units.filter((u) => u.alive && u.kind.player && apart(u, me) <= PLANS.nearby && canSee(me.team, u, world.units));
     const friends = near.filter((u) => u.team === me.team).length;
     return friends > Math.max(1, near.length - friends);
   }

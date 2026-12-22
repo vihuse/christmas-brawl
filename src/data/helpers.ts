@@ -15,10 +15,12 @@ export interface UnitKind {
   usesThings: boolean;
   /** Sees enemies in a bush from near, for its whole team. */
   findsHidden: boolean;
+  /** How much of a player it is for a bot that counts friends and enemies. */
+  counts: number;
 }
 
-export const PLAYER: UnitKind = { player: true, holds: true, charges: true, usesThings: true, findsHidden: true };
-export const SKELETON: UnitKind = { player: false, holds: true, charges: false, usesThings: false, findsHidden: false };
+export const PLAYER: UnitKind = { player: true, holds: true, charges: true, usesThings: true, findsHidden: true, counts: 1 };
+export const SKELETON: UnitKind = { player: false, holds: true, charges: false, usesThings: false, findsHidden: false, counts: 0.1 };
 
 /** How many skeletons one unit can have at a time. */
 export const MOST_SKELETONS = 3;

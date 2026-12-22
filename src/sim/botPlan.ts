@@ -1,6 +1,6 @@
 // What a bot wants for the next few seconds. It keeps a plan, so that it does not hesitate; how it
 // walks and shoots meanwhile is in bot.ts.
-import { PLANS, TEAM, type Character } from '../data/bots';
+import { HELPERS, PLANS, TEAM, type Character } from '../data/bots';
 import type { Vec2 } from './collision';
 import type { Random } from './random';
 import { canSee } from './targeting';
@@ -51,13 +51,15 @@ export class Planner {
   private aheadFor = 0;
   /** The enemy it ran from. Once that one is dead, the next fight is a new one. */
   private ranFrom: Unit | null = null;
+  /** How much the enemy's helpers around it count more than those of its team, if it is worth a thought. */
+  private helpers = 0;
 
   /** @param patience how long it stays away and how much it heals, 1 is usual */
   constructor(private readonly character: Character, private readonly lowHp: number, private readonly patience: number, private readonly random: Random) {}
 
-  /** Call once per step while the bot lives. */
+  /** Call once per step while the bot lives. @param target the player it is after. A skeleton is no reason for a plan */
   step(me: Unit, target: Unit | null, units: World['units']): Plan {
-    for (const u of units) if (u.team === me.team && u !== me && !this.mates.includes(u)) this.mates.push(u);
+    for (const u of units) if (u.kind.player && u.team === me.team && u !== me && !this.mates.includes(u)) this.mates.push(u);
     const living = this.mates.reduce((n, m) => n + (m.alive ? 1 : 0), 0);
     // In a frenzy it is strongest when it is hurt, so it fights on until that is over.
     const low = share(me) < this.lowHp && !me.status.has('frenzy');
@@ -89,7 +91,10 @@ export class Planner {
     this.wasLow = low || (this.wasLow && share(me) < this.lowHp + 0.2);
     if (weak) this.finishing = target;
     else if (target && target === this.finishing) this.finishing = null;
-    if (big || this.left <= 0) this.decide({ me, target, seen: units.filter((u) => this.lastSeen.get(u)?.ago === 0) }, low, weak);
+    if (big || this.left <= 0) {
+      this.helpers = this.helpersNear(me, units);
+      this.decide({ me, target, seen: units.filter((u) => this.lastSeen.get(u)?.ago === 0) }, low, weak);
+    }
     return this.plan;
   }
 
@@ -155,7 +160,7 @@ export class Planner {
 
   private remember(me: Unit, units: World['units']): void {
     for (const u of units) {
-      if (u.team === me.team) continue;
+      if (u.team === me.team || !u.kind.player) continue;
       let last = this.lastSeen.get(u);
       if (!u.alive) {
         if (last) this.lastSeen.delete(u);
@@ -185,6 +190,16 @@ export class Planner {
     return Math.max(0, ...teams.values());
   }
 
+  /** Skeletons only matter if there are many. */
+  private helpersNear(me: Unit, units: World['units']): number {
+    let sum = 0;
+    for (const u of units) {
+      if (u.kind.player || !u.alive || apart(u, me) > PLANS.nearby || !canSee(me.team, u, units)) continue;
+      sum += u.team === me.team ? -u.kind.counts : u.kind.counts;
+    }
+    return sum > HELPERS.ignored + 1e-6 ? sum - HELPERS.ignored : 0;
+  }
+
   private isWeak(me: Unit, enemy: Unit): boolean {
     return share(enemy) <= PLANS.almostDead && apart(me, enemy) <= PLANS.nearby;
   }
@@ -197,7 +212,7 @@ export class Planner {
     if (!this.mates.length) return false;
     const friends = 1 + this.mates.filter((m) => m.alive && apart(m, me) <= TEAM.help).length;
     const enemies = seen.filter((u) => apart(u, me) <= PLANS.nearby).length;
-    if (enemies && this.enemiesNear(me, friends) > friends) return true;
+    if (enemies && this.enemiesNear(me, friends) + this.helpers > friends) return true;
     // Where it hides it sees nobody. It stays there until the mate is back.
     return this.plan === 'hide' && enemies === 0 && this.planFor < PLANS.hideTime && this.mates.some((m) => !m.alive);
   }

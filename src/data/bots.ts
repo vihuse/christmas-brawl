@@ -129,6 +129,16 @@ export const ESCAPE = {
   weave: 30,
 };
 
+/** What bots do about helpers such as skeletons. How much each kind counts is in `helpers.ts`. */
+export const HELPERS = {
+  /** Closer than this a skeleton is in the way, and they hit it. Otherwise they go for players, if they see one. */
+  near: 3,
+  /** Of two that are near, they take the player, unless a skeleton is this much closer. */
+  closer: 1.5,
+  /** Up to this much more in helpers around is nothing to hide from: three skeletons of one player. */
+  ignored: 0.3,
+};
+
 /** How bots play together, in teams only. They know who is alive, as everyone does, and where their team last saw each enemy. */
 export const TEAM = {
   /**
