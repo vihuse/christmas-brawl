@@ -3,6 +3,15 @@
 One entry per milestone, newest first. How things work now is in `CLAUDE.md`.
 Everything before M7 is in [progress-old.md](progress-old.md).
 
+## M9.2, step 1: skeletons that only stand there (2026-12-22)
+- Finding 5 of [review.md](review.md): a unit is a player or a helper, and one table says what counts. Helpers wait in a reserve from the start.
+- The user decided that skeletons fight on after the death of their player, 10 s without any player in the team, and that they are solid.
+  A player pushes the own ones aside at half speed, because nobody of the team could kill them.
+- 150 matches without skeletons in all setups are identical to before. 310 bot matches with them all ended, the longest after 4:05 (3 v 3). They take about
+  half a minute longer, partly because bots still hide from skeletons: step 4.
+- Solid skeletons would jerk online: 18 to 21% of the snapshots would correct the own unit visibly. If the page also moves the pushed ones, 0.2 to 1%. The numbers are in [m9-plan.md](m9-plan.md).
+- The first visit downloads about 0.3 MB more, the skeleton.
+
 ## Review, step 2: a smaller download (2026-12-22)
 - Findings 3 and 10 of [review.md](review.md). The first visit downloads 2.83 MB instead of 8.45, the next ones almost nothing.
 - Only the 19 clips that the manifest names are in `public/assets`, in one file. Skeletons and the effect pictures are loaded only for `?assets`.

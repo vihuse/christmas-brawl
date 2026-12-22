@@ -18,7 +18,7 @@ export function canSee(team: Team, target: Unit, units: readonly Unit[]): boolea
   if (target.unseen) return false;
   if (target.team === team || !target.bush || !target.alive || target.revealed > 0) return true;
   for (const u of units) {
-    if (u.team === team && u.alive && Math.hypot(target.x - u.x, target.z - u.z) <= REVEAL_DISTANCE) return true;
+    if (u.team === team && u.alive && u.kind.findsHidden && Math.hypot(target.x - u.x, target.z - u.z) <= REVEAL_DISTANCE) return true;
   }
   return false;
 }

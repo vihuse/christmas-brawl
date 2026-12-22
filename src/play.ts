@@ -16,7 +16,7 @@ export interface Play {
   /** The player's unit. The same object for the whole match. */
   readonly me: Unit;
   readonly online: boolean;
-  /** The team of every unit that the match began with. */
+  /** The team of every player's unit. */
   readonly slots: readonly Team[];
   /** What every unit is called, by its id. */
   readonly names: readonly string[];
@@ -45,8 +45,8 @@ export class OfflinePlay implements Play {
   };
 
   constructor(private readonly match: Match, private readonly hooks: PlayHooks) {
-    this.me = match.world.units[match.people[0]];
-    this.slots = match.world.units.map((u) => u.team);
+    this.me = match.world.all[match.people[0]];
+    this.slots = match.world.players.map((u) => u.team);
     this.names = match.names;
   }
 

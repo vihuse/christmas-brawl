@@ -85,6 +85,8 @@ export class Animator {
   private readonly upper = new Layer();
   private base = '';
   private actionLeft = 0;
+  /** Seconds left of a whole-body clip, such as rising out of the floor. */
+  private wholeLeft = 0;
 
   constructor(
     private readonly lib: AssetLibrary,
@@ -100,6 +102,7 @@ export class Animator {
    * @param pose clip the upper body loops instead, such as blocking
    */
   loop(name: string, speed = 1, pose?: string): void {
+    if (this.wholeLeft > 0) return;
     const legs = this.part(name, 'lower');
     const arms = pose ? this.part(pose, 'action') : this.part(name, 'upper');
     if (name !== this.base) {
@@ -116,6 +119,7 @@ export class Animator {
 
   /** One-shot upper-body clip: attack or hit. Restarts if it is already playing. */
   act(name: string, from = 0, speed = 1, maxTime = Infinity): void {
+    if (this.wholeLeft > 0) this.restart();
     const action = this.part(name, 'action');
     action.reset().setLoop(THREE.LoopOnce, 1);
     action.clampWhenFinished = true;
@@ -126,8 +130,16 @@ export class Animator {
     this.actionLeft = Math.min((action.getClip().duration - from) / speed - FADE, maxTime);
   }
 
+  /** Whole-body clip that plays once, unless an attack comes. Then idle and run go on. */
+  whole(name: string): void {
+    this.finish(name);
+    this.actionLeft = 0;
+    this.wholeLeft = getClip(this.lib, name).duration;
+  }
+
   /** Final whole-body clip that freezes on its last pose. */
   finish(name: string): void {
+    this.wholeLeft = 0;
     this.inst.mixer.stopAllAction();
     this.lower.clear();
     this.upper.clear();
@@ -143,10 +155,11 @@ export class Animator {
     this.lower.clear();
     this.upper.clear();
     this.base = '';
-    this.actionLeft = 0;
+    this.actionLeft = this.wholeLeft = 0;
   }
 
   update(dt: number): void {
+    if (this.wholeLeft > 0 && (this.wholeLeft -= dt) <= 0) this.restart();
     this.actionLeft = Math.max(0, this.actionLeft - dt);
     this.lower.update(dt);
     this.upper.update(dt);

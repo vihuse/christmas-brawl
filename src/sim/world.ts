@@ -1,11 +1,12 @@
 // The whole game state and its rules. Intents go in, new state and events come
 // out, one fixed step at a time. Nothing in src/sim may touch three.js, the DOM,
 // or input devices: the same code has to run on a server later.
+import type { UnitKind } from '../data/helpers';
 import type { Extras } from '../data/modes';
-import { RESPAWN } from '../data/rules';
+import { LAST_STAND, RESPAWN } from '../data/rules';
 import type { Shot, StatusEffect, StatusKind, UnitDef } from '../data/types';
 import { Arena, type Area, type ArenaEvent, type Field } from './arena';
-import type { Box, Vec2 } from './collision';
+import type { Box, Circle, Vec2 } from './collision';
 import { meleeHits } from './combat';
 import { Crates } from './crates';
 import { Meteors } from './meteors';
@@ -32,6 +33,13 @@ export interface Slot {
   def: UnitDef;
 }
 
+/** A unit that nobody plays. It waits in reserve until something brings it in, so that numbers of units never change in a match. */
+export interface HelperSlot extends Slot {
+  kind: UnitKind;
+  /** Id of the unit that it belongs to. */
+  owner?: number;
+}
+
 /** Things that happened in a step. `unit` is a unit id. */
 export type SimEvent = UnitEvent | ArenaEvent;
 
@@ -52,12 +60,14 @@ export type UnitEvent =
   | { type: 'respawnSoon'; unit: number; team: Team; at: Vec2 }
   /** Back beside a team mate. */
   | { type: 'respawn'; unit: number }
+  /** A helper came out of the reserve. */
+  | { type: 'appear'; unit: number }
   /** A shot touched a unit. A hit follows. `shot` is the id of the projectile and `by` its shooter. */
   | { type: 'shotHit'; unit: number; heavy: boolean; dir: Vec2; shot: number; by: number }
   | { type: 'status'; unit: number; kind: StatusKind };
 
 /** What is needed to draw a match and to aim in it. Offline the World itself, online a copy of the server's. */
-export type WorldView = Pick<World, 'map' | 'arena' | 'solids' | 'units' | 'all' | 'projectiles' | 'places' | 'resultFor'> & {
+export type WorldView = Pick<World, 'map' | 'arena' | 'solids' | 'units' | 'all' | 'projectiles' | 'places' | 'resultFor' | 'lastStand'> & {
   locate?: Locate;
 };
 
@@ -72,6 +82,7 @@ export const isArenaEvent = (e: SimEvent): e is ArenaEvent => !('unit' in e);
 /** What a World is made with. Everything is off where nothing is said, for tests of one thing. */
 export interface WorldExtras extends Extras {
   boxes?: boolean;
+  helpers?: readonly HelperSlot[];
 }
 
 export class World implements SkillApi {
@@ -84,25 +95,33 @@ export class World implements SkillApi {
   readonly paths: PathFinder;
   /** Without the dead, once their body is gone. */
   units: Unit[];
-  /** Everyone by id, the dead too. */
+  /** Everyone by id, the dead and those in reserve too. */
   readonly all: readonly Unit[];
-  /** The dead without a body. They may come back. */
+  /** The first of them: those with a place in a team. The rest are helpers. */
+  readonly players: readonly Unit[];
+  /** Dead players without a body. They may come back. */
   private readonly fallen: Unit[] = [];
   /** Where those who are about to come back will stand, by unit id. Nothing stops them any more, so their team is not out. */
   private readonly spots = new Map<number, Vec2 & { facing: number }>();
   /** Final place of each team that is out or has won. Several firsts are a draw. */
   readonly places = new Map<Team, number>();
+  /** How long the helpers of a team have fought on without a living player. */
+  private readonly standing = new Map<Team, number>();
   private readonly shots = new Projectiles();
   private readonly crates: Crates | null = null;
   private readonly meteors: Meteors | null = null;
   private nextArea = 1;
+  /** Since the last step. */
   private events: SimEvent[] = [];
+  /** Whom the unit that moves bumps into, and those of them that it cannot push. Reused. */
+  private readonly others: Circle[] = [];
+  private readonly firm: Circle[] = [];
 
   /**
-   * Unit ids follow the order of the slots, from 0.
+   * Unit ids follow the order of the slots, from 0, and then that of the helpers.
    * @param seed for what happens by chance. It does not change the rest of the match
    */
-  constructor(map: ArenaMap, slots: readonly Slot[], { boxes, meteors }: WorldExtras = {}, seed = 1) {
+  constructor(map: ArenaMap, slots: readonly Slot[], { boxes, meteors, helpers = [] }: WorldExtras = {}, seed = 1) {
     this.arena = new Arena(map);
     this.map = this.arena.map;
     this.solids = this.arena.solids;
@@ -117,9 +136,19 @@ export class World implements SkillApi {
       const facing = away > 0 ? { x: -spawn.x / away, z: -spawn.z / away } : { x: 0, z: 1 };
       return new Unit(id, def, team, spawn, facing);
     });
-    this.all = [...this.units];
+    this.players = [...this.units];
+    this.all = [
+      ...this.players,
+      ...helpers.map(({ team, def, kind, owner }, i) => {
+        const unit = new Unit(slots.length + i, def, team, { x: 0, z: 0 }, { x: 0, z: 1 }, kind, owner);
+        unit.hp = 0;
+        return unit;
+      }),
+    ];
     if (boxes) this.crates = new Crates(this, seededRandom(seed + 1));
     if (meteors) this.meteors = new Meteors(this, seededRandom(seed + 2));
+    // The first boxes are in the arena already.
+    this.events = [];
   }
 
   get projectiles() {
@@ -139,13 +168,18 @@ export class World implements SkillApi {
     return [...this.places.values()].includes(1);
   }
 
+  /** Seconds that the helpers of a team still have after its last player fell, or null if none of that is so. Nobody of the team comes back then. */
+  lastStand(team: Team): number | null {
+    const time = this.standing.get(team);
+    return time === undefined || this.resultFor(team) !== 'playing' ? null : LAST_STAND - time;
+  }
+
   /** @param intents by unit id; units without one do nothing */
   step(intents: ReadonlyMap<number, Intent>): SimEvent[] {
     const dt = STEP;
-    this.events = [];
     for (const unit of this.units) {
-      const others = this.units.filter((u) => u !== unit && u.alive).map((u) => u.body);
-      const did = unit.step(intents.get(unit.id) ?? IDLE, this.solids, others, dt);
+      const pushes = this.lookAround(unit);
+      const did = unit.step(intents.get(unit.id) ?? IDLE, this.solids, this.others, dt, pushes ? this.firm : this.others);
       unit.bush = bushAt(this.map, unit);
       if (did.attackStarted) this.events.push({ type: 'attack', unit: unit.id });
       if (did.attackLanded) this.strike(unit);
@@ -160,14 +194,44 @@ export class World implements SkillApi {
     this.crates?.step(dt);
     this.meteors?.step(dt);
     this.stepAreas(dt);
+    this.stepLastStands(dt);
     this.rankTeams();
     this.bringBack(dt);
     this.units = this.units.filter((u) => {
       if (u.deadTime < CORPSE_TIME) return true;
-      this.fallen.push(u);
+      if (u.kind.player) this.fallen.push(u);
       return false;
     });
-    return this.events;
+    const { events } = this;
+    this.events = [];
+    return events;
+  }
+
+  /** Fills `others` and `firm`. A player pushes the helpers of its own team, which it cannot kill. @returns whether there are any */
+  private lookAround(unit: Unit): boolean {
+    const { others, firm } = this;
+    others.length = firm.length = 0;
+    for (const u of this.units) {
+      if (u === unit || !u.alive) continue;
+      others.push(u.body);
+      if (!unit.kind.player || u.kind.player || u.team !== unit.team) firm.push(u.body);
+    }
+    return firm.length < others.length;
+  }
+
+  /** Brings a helper of a unit out of the reserve, beside it. @returns null if none is left there */
+  summon(owner: Unit): Unit | null {
+    const helper = this.all.find((u) => u.owner === owner.id && !this.units.includes(u));
+    if (helper) this.bringIn(helper, this.spotBeside(owner, helper.def.radius), owner.facing);
+    return helper ?? null;
+  }
+
+  /** Puts a helper from the reserve on the map. */
+  bringIn(helper: Unit, at: Vec2, facing: number): void {
+    helper.respawn(at, facing);
+    helper.bush = bushAt(this.map, helper);
+    this.units.push(helper);
+    this.events.push({ type: 'appear', unit: helper.id });
   }
 
   fire(from: Unit, shot: Shot, dir: Vec2): void {
@@ -195,10 +259,12 @@ export class World implements SkillApi {
       target.reveal();
     }
     this.events.push({ type: 'hit', unit: target.id, amount: taken });
-    if (!target.alive) {
-      target.die();
-      this.events.push({ type: 'death', unit: target.id, by: from?.id });
-    }
+    if (!target.alive) this.fall(target, from);
+  }
+
+  private fall(unit: Unit, by?: Unit): void {
+    unit.die();
+    this.events.push({ type: 'death', unit: unit.id, by: by?.id });
   }
 
   /** Breaks the rocks and bushes whose middle is in a circle. Walls never break. */
@@ -254,8 +320,8 @@ export class World implements SkillApi {
     this.crates?.blast(area);
   }
 
-  /** Where living units stand, or will in a moment. */
-  get standing(): Vec2[] {
+  /** Where living units are, or will be in a moment. */
+  get occupied(): Vec2[] {
     return [...this.units.filter((u) => u.alive), ...this.spots.values()];
   }
 
@@ -265,9 +331,27 @@ export class World implements SkillApi {
     this.events.push(e);
   }
 
+  /** A living player, or one that comes back in a moment. */
+  private hasPlayer(team: Team): boolean {
+    return this.players.some((u) => u.team === team && (u.alive || this.spots.has(u.id)));
+  }
+
+  /** Helpers without a living player fall after a while, or a match could go on for ever. */
+  private stepLastStands(dt: number): void {
+    if (this.over || this.all.length === this.players.length) return;
+    const teams = new Set(this.units.filter((u) => u.alive && !u.kind.player && u.kind.holds && !this.hasPlayer(u.team)).map((u) => u.team));
+    for (const team of teams) {
+      const time = (this.standing.get(team) ?? 0) + dt;
+      this.standing.set(team, time);
+      if (time < LAST_STAND - 1e-6) continue;
+      for (const u of this.units) if (u.team === team && u.alive) this.fall(u);
+    }
+  }
+
   private rankTeams(): void {
-    const alive = new Set(this.all.filter((u) => u.alive || this.spots.has(u.id)).map((u) => u.team));
-    for (const { team } of this.units) {
+    const alive = new Set(this.all.filter((u) => (u.alive && u.kind.holds) || this.spots.has(u.id)).map((u) => u.team));
+    // Only teams of players have a place, not that of a boss.
+    for (const { team } of this.players) {
       // Teams that fall in the same step share a place.
       if (!alive.has(team) && !this.places.has(team)) this.places.set(team, alive.size + 1);
     }
@@ -305,13 +389,13 @@ export class World implements SkillApi {
     }
   }
 
-  /** The living team mate nearest to where a unit fell. */
+  /** The living team mate nearest to where a unit fell. Helpers bring nobody back. */
   private nearestMate(unit: Unit): Unit | null {
     let mate: Unit | null = null;
     let best = Infinity;
     for (const u of this.units) {
       const distance = Math.hypot(u.x - unit.x, u.z - unit.z);
-      if (u.team !== unit.team || !u.alive || distance >= best) continue;
+      if (u.team !== unit.team || !u.kind.player || !u.alive || distance >= best) continue;
       best = distance;
       mate = u;
     }
@@ -346,8 +430,9 @@ export class World implements SkillApi {
       if (target.team === attacker.team || !target.alive) continue;
       if (!meleeHits(attacker, attacker.attackDir, target.body, attack, this.solids)) continue;
       this.damage(target, attack.damage * attacker.status.power, attacker);
-      attacker.charge();
+      if (target.kind.charges) attacker.charge();
     }
+    if (!attacker.kind.usesThings) return;
     for (const crate of [...this.arena.crates]) {
       const others = this.solids.filter((s) => s !== crate);
       if (!meleeHits(attacker, attacker.attackDir, { x: crate.x, z: crate.z, r: crate.hx }, attack, others)) continue;
@@ -359,7 +444,7 @@ export class World implements SkillApi {
     const from = this.units.find((u) => u.id === owner);
     this.events.push({ type: 'shotHit', unit: target.id, heavy: shot.heavy ?? false, dir, shot: id, by: owner });
     this.damage(target, shot.damage * (from?.status.power ?? 1), from);
-    if (from) from.charge(shot === from.def.basic ? 1 : (from.def.skill?.specialHitCharge ?? 0));
+    if (from && target.kind.charges) from.charge(shot === from.def.basic ? 1 : (from.def.skill?.specialHitCharge ?? 0));
     if (shot.onHit) this.applyStatus(target, shot.onHit, from);
   };
 
@@ -367,7 +452,7 @@ export class World implements SkillApi {
     unit: this.onShotHit,
     solid: (box, { owner }) => {
       const crate = this.arena.crates.find((c) => c === box);
-      if (crate) this.crates?.hit(crate, owner);
+      if (crate && this.all[owner].kind.usesThings) this.crates?.hit(crate, owner);
     },
   };
 }

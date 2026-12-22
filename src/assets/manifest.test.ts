@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { CHARACTERS, CLIPS_FILE, ENEMIES, FOREST, usedClips, VFX, WEAPONS, type CharacterAsset } from './manifest';
+import { CHARACTERS, CLIPS_FILE, ENEMIES, FOREST, HELPERS, usedClips, VFX, WEAPONS, type CharacterAsset } from './manifest';
 
 const clipFiles = import.meta.glob('/public/assets/animations/*', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
 const files = import.meta.glob('/public/assets/**/*', { query: '?url', import: 'default' });
 const sources = import.meta.glob(['/src/**/*.ts', '!/src/**/*.test.ts'], { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
 const list = import.meta.glob('/docs/assets.md', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
 
-const assets: CharacterAsset[] = [...Object.values(CHARACTERS), ...Object.values(ENEMIES)];
+const assets: CharacterAsset[] = [...Object.values(CHARACTERS), ...Object.values(HELPERS), ...Object.values(ENEMIES)];
 
 /** The names of the clips in our GLB file. Its list of contents is plain text, before the numbers. */
 const clipsIn = (glb: string) => [...glb.matchAll(/"name":"([^"]+)","samplers"/g)].map((m) => m[1]);

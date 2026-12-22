@@ -1,5 +1,6 @@
 // One match: who plays in which team, with bots in the places nobody took.
 import { CHAMPIONS, type ChampionKey } from '../data/champions';
+import { MOST_SKELETONS, SKELETON, SKELETON_DEF } from '../data/helpers';
 import type { TeamList } from '../data/modes';
 import { CHAMPION_KEYS, type ChampionPick } from '../data/picks';
 import { Bot } from './bot';
@@ -8,7 +9,7 @@ import type { ArenaMap } from './map';
 import { matchNames } from './names';
 import { seededRandom } from './random';
 import type { Intent, Team } from './unit';
-import { World, type SimEvent, type WorldExtras } from './world';
+import { World, type HelperSlot, type SimEvent, type WorldExtras } from './world';
 
 /** A person in the match. Teams count from 1. */
 export interface Person {
@@ -30,7 +31,7 @@ export class Match {
    * Boxes are there in every real match; only tests and the balance tool leave them out.
    * The same seed and the same Intents always give the same match.
    */
-  constructor(map: ArenaMap, { teams, bots, boxes = true, ...extras }: TeamList & WorldExtras, people: readonly Person[], private readonly seed: number) {
+  constructor(map: ArenaMap, { teams, bots, boxes = true, skeletons, ...extras }: TeamList & WorldExtras, people: readonly Person[], private readonly seed: number) {
     const random = seededRandom(seed);
     const waiting = [...people];
     const slots = teams.flatMap((size, i) => {
@@ -53,8 +54,11 @@ export class Match {
       });
     });
     if (waiting.length) throw new Error(`No place for ${waiting.length} of the players`);
-    this.world = new World(map, slots.map(({ team, champion }) => ({ team, def: CHAMPIONS[champion] })), { boxes, ...extras }, seed);
-    for (const unit of this.world.units) unit.protect();
+    // One more than can live at once, so that one can still fall while the next one rises.
+    const helpers: HelperSlot[] = skeletons ? slots.flatMap(({ team }, owner) => Array<HelperSlot>(MOST_SKELETONS + 1).fill({ team, owner, def: SKELETON_DEF, kind: SKELETON })) : [];
+    this.world = new World(map, slots.map(({ team, champion }) => ({ team, def: CHAMPIONS[champion] })), { boxes, helpers, ...extras }, seed);
+    for (const unit of this.world.players) unit.protect();
+    if (skeletons) for (const unit of this.world.players) for (let i = 0; i < MOST_SKELETONS; i++) this.world.summon(unit);
     this.people = people.map((p) => slots.findIndex((s) => s.person === p));
     // Random numbers of their own, so that names change nothing else in the match.
     this.names = matchNames(slots.map((s) => (s.person ? (s.person.name ?? 'Player') : null)), seededRandom(seed + 3));

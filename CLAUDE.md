@@ -27,11 +27,12 @@ Before you work on one of these, read its file. Change it too when you change ho
   devices**; ghost matches are still to be tested.
 - **M8.1 built**, changed after the user's tests: boxes, meteors, bots with plans. **The user tests it and tunes
   `src/data/arena.ts` by playing**: never tune it from bot matches. Meteors are an experiment that may go.
-- **M9.1 built**: Barbarian and Healer. **The user tests them and tunes their values.** M9.2 (Necromancer and Shadow) is planned, not built: wait for
-  the user's OK, and the decision about the Shadow.
-- **Review done** ([docs/review.md](docs/review.md)): findings 1, 2, 3, 7, 8 and 10 are built, **the user tests them on the phone**. 4, 5 and 6 come before or with the
-  first skeleton, 9 before the next online feature.
-- **Next:** M9.2, M8.2 (rare effects), M10 (boss, bigger map). Target: about 2 minutes per match with real players, tuned by the
+- **M9.1 built**: Barbarian and Healer. **The user tests them and tunes their values.**
+- **M9.2, step 1 of 6 built** ([docs/m9-plan.md](docs/m9-plan.md)): helpers in the rules, skeletons that only stand there, a test switch in the lobby. **The user
+  tests it on the phone.** Nothing goes to `release` before step 5 takes the switch out. The Shadow comes later, its special is undecided.
+- **Review done** ([docs/review.md](docs/review.md)): findings 1, 2, 3, 7, 8 and 10 are built, **the user tests them on the phone**. 5 is built with
+  M9.2 step 1. 4 and 6 come with its steps 2 and 4.
+- **Next:** finding 9 in its own session, once the user has tested locking the phone and coming back. Then M9.2 step 2. Then M8.2 (rare effects), M10 (boss, bigger map). Target: about 2 minutes per match with real players, tuned by the
   user from real matches. Bot matches only find crashes and endless matches.
 - The public site is behind `main`: `release` still has the Archer at 140 HP.
 
@@ -87,6 +88,7 @@ Vite + TypeScript + three.js.
   same `Unit.step`, and draws the others 100 ms late. `server/` is only a thin adapter around `src/net`, one Durable Object per room.
 - `lobby.ts` has the rules for who plays where. The server's room and the game against bots share it. Teams of 2 and 3 are always full and
   equal: bots fill them. The host only sets up teams, bots and switches such as meteors (`EXTRAS` in `modes.ts`).
+  Rooms with friends ignore the skeletons until M9.2 step 2.
 - A player is the secret key of their device, and the same key gets the same place back. A bot plays for who leaves or is silent for 3 s.
 - A match starts 3 s after everyone who is there is ready. Nobody waits longer than 15 s for a hidden page; its player keeps the place, and the host role for 60 s. It ends when everyone there has a result, or after 60 s in which no person did
   anything. A room lasts until 10 minutes after the last sign of life of a person.
@@ -116,6 +118,9 @@ Vite + TypeScript + three.js.
 - The last team standing wins. In teams the dead come back after 10 s beside a living mate. A team is out
   when all are dead at once and no respawn circle is there yet. `spawnShield` protects for 3 s, until the unit attacks. Values are in `src/data/rules.ts`, kinds of
   match in `modes.ts`. Teams are numbers.
+- A unit is a player or a helper (skeleton, later clone and boss). `UnitKind` in `src/data/helpers.ts` says what counts: ask it, never "is this a skeleton?".
+  Helpers wait in a reserve from the start (`World.summon`), so numbers of units never change. Once all players of a team are dead, its skeletons
+  have `LAST_STAND` seconds. Its own team can push them aside (`PUSH`).
 - Give `applyStatus` a source for anything that deals damage over time.
 - A skill is data plus one function per effect kind in `src/sim/skills.ts`. Add a kind there for new sorts of skill.
 

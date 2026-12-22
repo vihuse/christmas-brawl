@@ -94,6 +94,9 @@ export class UnitView {
       this.smooth.reset(this.unit);
       this.popLeft = POP_TIME;
       this.look.uFlash.value = 1;
+    } else if (event.type === 'appear') {
+      this.animator.whole(animName(asset, 'spawn'));
+      this.smooth.reset(this.unit);
     }
   }
 

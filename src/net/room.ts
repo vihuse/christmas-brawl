@@ -566,7 +566,8 @@ export class Room {
     if (this.match) this.end();
     const people = this.players.map(({ team, champion, name }) => ({ team, champion, name }));
     this.lostMatch = null;
-    const match = new Match(this.map, this.lobby.game, people, Math.floor(this.random() * 2 ** 31));
+    // No skeletons yet: `messages.ts` does not know units that nobody plays.
+    const match = new Match(this.map, { ...this.lobby.game, skeletons: false }, people, Math.floor(this.random() * 2 ** 31));
     this.match = match;
     this.matchId++;
     this.tick = 0;

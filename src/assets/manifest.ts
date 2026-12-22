@@ -173,6 +173,15 @@ export const CHARACTERS = {
 } satisfies Record<string, CharacterAsset>;
 export type CharacterKey = keyof typeof CHARACTERS;
 
+/** Units that nobody plays. */
+export const HELPERS = {
+  skeleton: {
+    url: `${folder('enemies')}/Skeleton_Minion.glb`,
+    attachments: [{ weapon: 'skeletonBlade', bone: BONES.handRight }],
+    basic: 'melee_1h',
+  },
+} satisfies Record<string, CharacterAsset>;
+
 /** Not in the game yet: only `?assets` loads them. */
 export const ENEMIES = {
   skeletonWarrior: {

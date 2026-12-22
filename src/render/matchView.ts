@@ -117,9 +117,10 @@ export class MatchView {
     this.marks.clear();
     this.crates.clear();
     this.hold.clear();
-    for (const unit of world.units) this.add(unit);
+    // Helpers in reserve too: making a view during the match would stutter.
+    for (const unit of world.all) if (!unit.kind.player || world.units.includes(unit)) this.add(unit);
     this.mates.length = 0;
-    for (const unit of world.all) if (unit.team === me.team && unit !== me) this.mates.push({ unit, at: unit });
+    for (const unit of world.all) if (unit.team === me.team && unit !== me && unit.kind.player) this.mates.push({ unit, at: unit });
     // Who comes back into a match may still wait for their respawn.
     this.mine = this.units.find((v) => v.unit === me) ?? this.add(me);
     this.followed = this.mine;
@@ -164,7 +165,7 @@ export class MatchView {
       if (!seen) continue;
       const healed = unit.alive && unit.hp < unit.def.hp && world.arena.areas.some((a) => a.field?.team === unit.team && Math.hypot(a.x - unit.x, a.z - unit.z) <= a.radius);
       vfx.status(unit, view.pose, healed);
-      if (unit.alive) this.shown.push(this.bars[i]);
+      if (unit.alive && unit.kind.player) this.shown.push(this.bars[i]);
     }
     this.projectiles.update(alpha);
     const { arena } = world;
@@ -184,7 +185,7 @@ export class MatchView {
     this.atBody = this.followed.unit.alive ? 0 : this.atBody + dt;
     if (me.alive) this.watch(this.mine);
     else if (this.atBody >= CAMERA.stayAtBody) {
-      const mate = this.units.find((v) => v.unit.team === this.team && v.unit.alive);
+      const mate = this.units.find((v) => v.unit.team === this.team && v.unit.alive && v.unit.kind.player);
       if (mate) this.watch(mate);
     }
     const { pose, unit } = this.followed;
@@ -265,11 +266,11 @@ export class MatchView {
       if (!e.heavy || Math.hypot(pose.x - x, pose.z - z) > IMPACT_RANGE) return;
       this.view.shake();
       this.hitStop = HIT_STOP;
-    } else if (e.type === 'hit' && canSee(this.team, unit, this.world.units)) {
+    } else if (e.type === 'hit' && unit.kind.player && canSee(this.team, unit, this.world.units)) {
       this.hits.push({ at: { x: pose.x, z: pose.z }, scale, amount: e.amount, own });
     } else if (e.type === 'death') {
       this.vfx.death(pose, scale, teamColor(unit.team, this.team));
-    } else if (e.type === 'respawn' && !unit.unseen && canSee(this.team, unit, this.world.units)) {
+    } else if ((e.type === 'respawn' || e.type === 'appear') && !unit.unseen && canSee(this.team, unit, this.world.units)) {
       this.vfx.spawn(unit, scale, teamColor(unit.team, this.team));
     }
   }

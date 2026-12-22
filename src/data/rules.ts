@@ -25,5 +25,14 @@ export const RESPAWN = {
   distance: 2.2,
 };
 
+/**
+ * Seconds that the skeletons of a team fight on after its last player died. Then they fall and the team is out, so that
+ * no match goes on for ever. While a mate lives they stay until something kills them.
+ */
+export const LAST_STAND = 10;
+
+/** A unit that skeletons of its own team stop pushes them away and gets on with this share of its speed, so that they can never lock it in. */
+export const PUSH = 0.5;
+
 /** Seconds without any damage or harmful status at the start and after coming back. Attacking ends it at once. */
 export const SPAWN_SHIELD = 3;

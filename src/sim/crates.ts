@@ -35,7 +35,7 @@ export class Crates {
     const { world } = this;
     for (const { id, kind, x, z } of [...world.arena.drops]) {
       const at = { x, z };
-      const near = world.units.filter((u) => u.alive && distance(u, at) <= BOXES.pickUpDistance);
+      const near = world.units.filter((u) => u.alive && u.kind.usesThings && distance(u, at) <= BOXES.pickUpDistance);
       if (!near.length) continue;
       const unit = near.reduce((a, b) => (distance(b, at) < distance(a, at) ? b : a));
       world.change({ type: 'taken', drop: id, kind, at });
@@ -99,7 +99,7 @@ export class Crates {
   private isFree(at: Vec2): boolean {
     const { arena } = this.world;
     const taken = [...arena.crates, ...arena.drops].some((c) => distance(c, at) < 1);
-    return !taken && this.world.standing.every((u) => distance(u, at) >= BOXES.awayFromUnits);
+    return !taken && this.world.occupied.every((u) => distance(u, at) >= BOXES.awayFromUnits);
   }
 
   /** First the boxes, then the barrels. Both are mirrored, as far as the number allows, so that nobody has more of them near. */

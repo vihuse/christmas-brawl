@@ -5,7 +5,7 @@
 // Run `npm run copy-clips` after the manifest names a new clip. A test fails until then.
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { CHARACTERS, ENEMIES, usedClips } from '../src/assets/manifest.ts';
+import { CHARACTERS, ENEMIES, HELPERS, usedClips } from '../src/assets/manifest.ts';
 
 const FROM = 'assets_raw/KayKit_Character_Animations_1.1/Animations/gltf/Rig_Medium';
 const TO = 'public/assets/animations';
@@ -44,7 +44,7 @@ function chunk(kind: string, data: Buffer, pad: number): Buffer {
   return Buffer.concat([head, body]);
 }
 
-const wanted = usedClips([...Object.values(CHARACTERS), ...Object.values(ENEMIES)]);
+const wanted = usedClips([...Object.values(CHARACTERS), ...Object.values(HELPERS), ...Object.values(ENEMIES)]);
 const found = new Set<string>();
 const accessors: Accessor[] = [];
 const bufferViews: object[] = [];

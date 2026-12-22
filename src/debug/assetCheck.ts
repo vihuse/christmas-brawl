@@ -7,6 +7,7 @@ import {
   COMBAT,
   DEFAULT_ANIMS,
   ENEMIES,
+  HELPERS,
   animName,
   type AnimKey,
   type AnimStep,
@@ -46,7 +47,7 @@ export function startAssetCheck(
   ground.receiveShadow = true;
   scene.add(ground);
 
-  const entries: [string, CharacterAsset][] = [...Object.entries(CHARACTERS), ...Object.entries(ENEMIES)];
+  const entries: [string, CharacterAsset][] = [...Object.entries(CHARACTERS), ...Object.entries(HELPERS), ...Object.entries(ENEMIES)];
   const units = entries.map(([name, asset], i) => {
     const inst = instantiateCharacter(lib, asset);
     inst.root.position.x = (i - (entries.length - 1) / 2) * 2.2;

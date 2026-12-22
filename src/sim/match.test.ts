@@ -3,7 +3,7 @@ import { BOXES } from '../data/arena';
 import { AMBUSH, BOT, CAUTIOUS, NATURE, type Character } from '../data/bots';
 import { CHAMPIONS, type ChampionKey } from '../data/champions';
 import { arena01 } from '../data/maps/arena01';
-import { ALL_EXTRAS, fullTeams, matchName, placesFor, TEAM_SIZES } from '../data/modes';
+import { FIRST_EXTRAS, fullTeams, matchName, placesFor, TEAM_SIZES } from '../data/modes';
 import { Bot } from './bot';
 import { canHit } from './botEscape';
 import { FixedClock } from './clock';
@@ -71,7 +71,7 @@ describe('Match', () => {
   });
 
   it('always ends when bots play each other', () => {
-    for (const extras of [{}, ALL_EXTRAS]) {
+    for (const extras of [{}, FIRST_EXTRAS]) {
       for (const mode of SETUPS) {
         for (let seed = 1; seed <= 15; seed++) {
           const match = new Match(map, { ...mode, ...extras }, [], seed);
@@ -87,7 +87,7 @@ describe('Match', () => {
   it('has bots that stay with their plans', () => {
     for (const mode of SETUPS) {
       for (let seed = 1; seed <= 6; seed++) {
-        const match = new Match(map, { ...mode, ...ALL_EXTRAS }, [], seed);
+        const match = new Match(map, { ...mode, ...FIRST_EXTRAS }, [], seed);
         const bots = match.world.units.map((unit) => ({ unit, plan: 'fight', since: 0, changes: [] as number[] }));
         for (let time = 0; !match.world.over && time < 120; time += STEP) {
           match.step(new Map());
@@ -106,7 +106,7 @@ describe('Match', () => {
   it('has bots that never stand around', () => {
     for (const mode of SETUPS) {
       for (let seed = 1; seed <= 6; seed++) {
-        const match = new Match(map, { ...mode, ...ALL_EXTRAS }, [], seed);
+        const match = new Match(map, { ...mode, ...FIRST_EXTRAS }, [], seed);
         const { world } = match;
         const bots = world.all.map(({ x, z }) => ({ stood: 0, here: 0, x, z }));
         for (let time = 0; !world.over && time < 90; time += STEP) {
@@ -307,7 +307,7 @@ describe('Bot', () => {
   });
   it('does not shake in whole matches either', () => {
     for (let seed = 1; seed <= 20; seed++) {
-      const match = new Match(map, { teams: seed % 2 ? FFA.teams : [3, 3], ...ALL_EXTRAS }, [], seed);
+      const match = new Match(map, { teams: seed % 2 ? FFA.teams : [3, 3], ...FIRST_EXTRAS }, [], seed);
       const meters = match.world.units.map(zigzagMeter);
       for (let i = 0; i < 60 / STEP && !match.world.over; i++) {
         match.step(new Map(), (id, intent) => meters[id].add(intent));

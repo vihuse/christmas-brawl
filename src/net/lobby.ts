@@ -4,7 +4,7 @@
 //    out of the match, and from the third on it disappears.
 //  - Teams of 2 or 3: bots fill every place without a person, so teams always have the same size.
 //    Whole teams come and go.
-import { ALL_EXTRAS, extrasOf, fitSetup, fullTeams, isSetup, MOST_PLACES, type Extras, type Setup, type TeamList, type TeamSize } from '../data/modes';
+import { FIRST_EXTRAS, extrasOf, fitSetup, fullTeams, isSetup, MOST_PLACES, type Extras, type Setup, type TeamList, type TeamSize } from '../data/modes';
 import type { ChampionPick } from '../data/picks';
 import type { Team } from '../sim/unit';
 
@@ -17,7 +17,7 @@ export interface LobbyPlan extends Setup, Extras {
 export const randomBots = (counts: readonly number[]): ChampionPick[][] => counts.map((n) => Array<ChampionPick>(n).fill('random'));
 
 /** The first time: a free-for-all of 4 with bots. */
-export const FIRST_PLAN: LobbyPlan = { places: 4, teamSize: 1, bots: randomBots([0, 1, 1, 1]), ...ALL_EXTRAS };
+export const FIRST_PLAN: LobbyPlan = { places: 4, teamSize: 1, bots: randomBots([0, 1, 1, 1]), ...FIRST_EXTRAS };
 
 export class Lobby<M extends { team: Team }> {
   private setup: Setup;

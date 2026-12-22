@@ -6,6 +6,7 @@ import {
   CLIPS_FILE,
   ENEMIES,
   FOREST,
+  HELPERS,
   VFX,
   WEAPONS,
   usedClips,
@@ -46,12 +47,15 @@ export interface AssetLibrary {
   merged: Map<CharacterAsset, THREE.Object3D>;
 }
 
+/** What the game uses. */
+const PRESENT: readonly CharacterAsset[] = [...Object.values(CHARACTERS), ...Object.values(HELPERS)];
+const held = (assets: readonly CharacterAsset[]) => assets.flatMap((a) => a.attachments.map((at) => at.weapon));
 /** What only future units use. */
-const LATER: ReadonlySet<string> = new Set(Object.values(ENEMIES).flatMap((e) => e.attachments.map((a) => a.weapon)));
+const LATER: ReadonlySet<string> = new Set(held(Object.values(ENEMIES)).filter((w) => !held(PRESENT).includes(w)));
 
 /** @param all also what the game does not use yet, for `?assets` */
 export async function loadAssets(onProgress?: (done: number, total: number) => void, all = false): Promise<AssetLibrary> {
-  const characters: CharacterAsset[] = [...Object.values(CHARACTERS), ...(all ? Object.values(ENEMIES) : [])];
+  const characters: CharacterAsset[] = [...PRESENT, ...(all ? Object.values(ENEMIES) : [])];
   const characterUrls = [...new Set(characters.flatMap((c) => (c.borrows ? [c.url, c.borrows.url] : [c.url])))];
   const weaponEntries = (Object.entries(WEAPONS) as [WeaponKey, string][]).filter(([key]) => all || !LATER.has(key));
   const forestEntries = Object.entries(FOREST) as [ForestKey, string][];

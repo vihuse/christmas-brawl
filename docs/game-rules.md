@@ -43,6 +43,7 @@ The rules that always count are in `CLAUDE.md`. Change this file when you change
   boxes, drops, explosions, meteors and the bush rule are in `src/data/arena.ts`.
 - `World.solids` merges walls and rocks into few boxes; crates stay apart in it.
 - Meteors always do 60 damage; only the time between them gets shorter. They are a switch in the plan (`EXTRAS` in `modes.ts`), for the host, on by default. Boxes are always there.
+- "Skeletons (test, vs bots)" is another switch, off by default, until the Necromancer is there: everyone starts with 3. Rooms with friends ignore it.
 - `canSee` in `src/sim/targeting.ts` is the only visibility rule: a bush hides a unit from
   other teams unless one of them is within 2.5 units or it attacked or took damage in the last second (`Unit.reveal`).
   Drawing, auto-aim and bots all use it. A team shares what it sees.
@@ -87,6 +88,13 @@ The rules that always count are in `CLAUDE.md`. Change this file when you change
 - `RESPAWN.telegraph` (1 s) before it the place is chosen and fixed, and a `respawnSoon` event tells everyone, enemies too.
   From then on the unit comes back whatever happens, and its team is not out.
   `src/render/spawnMarks.ts` draws the circle.
+- Helpers (`src/data/helpers.ts`) are units that nobody plays: skeletons now. `World.all` has the players first, then all helpers of the match; `World.players` only the
+  first. A helper in reserve is dead and not in `World.units`. `World.summon` puts one beside its owner and gives an `appear` event, `World.bringIn` puts one anywhere.
+  - A team is out without living players and skeletons. Without players its skeletons fall after `LAST_STAND` (10 s); `World.lastStand` has the seconds left, for the line
+    at the top. They bring nobody back. Two teams that are gone in the same step share the place, so it can be a draw.
+  - They are solid. A player whose way they block pushes skeletons of the own team aside, at `PUSH` of its speed (`Unit.move`). Enemies cannot.
+  - Hits on them charge nothing. They take no drops, break no boxes and find nobody in bushes. A tap aims at them like at everyone.
+  - They have no spawn shield, name, HP bar, damage number or face, and the camera never follows one.
 - `spawnShield` is a status of 3 s at the start and after a respawn: no damage, no harmful status. `Unit.step` ends it when an
   attack or the special starts. `Match` gives it, not `World`, so most tests are without it.
   `World.places` has the order.

@@ -7,7 +7,10 @@ get in its way. The current milestones are in `CLAUDE.md`.
 **Target: about 2 minutes per match with real players.** A shrinking zone may take the place of the meteors, if they do not work out.
 - **M8.1: boxes and meteors, bots with plans.** Built, the user tests it. See [m8-plan.md](m8-plan.md).
 - **M8.2: rare effects that hit everyone**: all tiny, all giant, lightning.
-- **M9: new champions**, in two batches, see below. The plan for the first is [m9-plan.md](m9-plan.md), waiting for an OK.
+- **M9: new champions**, in two batches, see below. The plan for the first is [m9-plan.md](m9-plan.md). M9.1 is built, and
+  step 1 of M9.2 (skeletons that only stand there, against bots).
+- **Between step 1 and step 2 of M9.2: finding 9 of [review.md](review.md)**, tests for reconnecting. In its own session, once the user has tested
+  locking the phone and coming back.
 - **After the first champions: a lane mode**, see below.
 - **M10: boss and a bigger map**, the big one of the two sizes below. Then the **map editor** in the menu, which writes the ASCII format (the lobby already has a
   place for the choice of map), and the **online players list**: the name from the home screen, busy if in a match, and
@@ -34,7 +37,7 @@ Damage that grows during a match, longer respawns, a collapsing arena, a longer 
 ### Shared systems
 Build each once, for everything that needs it:
 - **Areas on the floor:** meteors, traps, healing, explosions.
-- **Extra units:** minions, clones, the boss. Today every unit is a place in a team, so this is new.
+- **Extra units:** minions, clones, the boss. They are helpers (`src/data/helpers.ts`), since M9.2.
 
 ## Direction: its own game (decided 2026-12-18)
 - It should stop feeling like a Brawl Stars clone. New modes and champions come from the user's own ideas.

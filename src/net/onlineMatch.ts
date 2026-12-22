@@ -153,6 +153,8 @@ export class OnlineMatch implements Play {
       all: base.all,
       places: base.places,
       resultFor: (team) => base.resultFor(team),
+      // The server has no skeletons yet.
+      lastStand: () => null,
       locate: (unit) => this.locate(unit),
       get projectiles() {
         return shots.live;

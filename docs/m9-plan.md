@@ -1,8 +1,8 @@
 # M9: the first four champions
 
 **M9.1 is built: Barbarian ("L4k3met0") and Healer ("Judini").** How they work is in [game-rules.md](game-rules.md), their values in
-`src/data/champions.ts`. The Necromancer is M9.2, planned at the end of this file, and waits
-for the user's OK. The Shadow comes after him. The ideas are from [roadmap.md](roadmap.md), the numbers are first
+`src/data/champions.ts`. The Necromancer is M9.2, planned at the end of this file:
+step 1 is built, the rest waits for the user's tests. The Shadow comes after him. The ideas are from [roadmap.md](roadmap.md), the numbers are first
 guesses to tune by playing.
 
 ![From near, and from the game camera](img/m9-lineup.png)
@@ -25,7 +25,7 @@ All have 3 shots or swings, as now.
 
 ## The specials
 - **Necromancer, "MissingNo"**: keep the purple hat, as in the lineup. Each special brings 1 skeleton, at most 3, a new one replaces the oldest.
-  They stay until killed, die in 1 hit, attack the nearest enemy, and wander near him if nobody is there. Charged by 3 hits.
+  They stay until killed and die in 1 hit. Whom they attack, and what they do when he dies, is decided in M9.2 below. Charged by 3 hits.
 - **Healer, Healing Circle.** Aimed, up to 7 away, radius 3, for 5 s. Team mates and the Healer get 18 HP per second, enemies lose 14 per second.
 - **Shadow**: still open. Idea A: 2 clones that move and throw like a bot, gone in 1 hit. Idea B: 1 clone, and Shadow is invisible for 1.5 s.
 - **Barbarian, Frenzy.** 4 s of faster running and attacks: 20% more, 40% while below 50% HP. Only these two levels, and it changes live.
@@ -36,16 +36,18 @@ Each with what is proposed, if the user has no other wish.
 1. **Looks:** Barbarian and Healer built as proposed, the Necromancer keeps the purple hat. Open: The Shadow has the same body and hood as the Archer, in black and with daggers. Proposed: keep.
 2. **Skeletons:** decided, see above.
 3. **Do hits on skeletons charge a special?** Decided: no. For clones it is open, proposed: no.
-4. **Do hits by skeletons charge the Necromancer?** Open, see A in the plan for M9.2.
+4. **Do hits by skeletons charge the Necromancer?** Decided: no.
 5. **Healer alone:** the circle also heals the Healer, so that it works in duels and free-for-alls. Decided: yes.
 6. **Clones:** is a hit on one harmless for who attacks, and are their daggers harmless? Proposed: yes, only a trick.
 7. **Frenzy:** decided: live, two levels.
 8. **Order:** decided: M9.1 Barbarian and Healer, M9.2 Necromancer, then the Shadow.
 
-# M9.2: the Necromancer (plan of 2026-12-22, waits for the user's OK)
+# M9.2: the Necromancer (plan of 2026-12-22, decided by the user)
+
+**Step 1 is built, the user tests it.** Then finding 9, then step 2.
 
 First what findings 4, 5 and 6 of [review.md](review.md) ask for, then "MissingNo" and his skeletons. The Shadow comes later, the boss with M10, but
-what is built here has to carry both. No code is written yet.
+what is built here has to carry both.
 
 ## The idea: helpers
 A unit is a **player** or a **helper**. Skeletons, clones and the boss are helpers.
@@ -61,11 +63,13 @@ one goes back to the reserve.
 
 | | Player | Skeleton | Clone (later) | Boss (later) |
 | --- | --- | --- | --- | --- |
-| Keeps its team alive, comes back by itself, others come back beside it | yes | no | no | no |
-| A hit on it charges a special | yes | **no** (decided) | open | open |
+| Comes back by itself, others come back beside it | yes | no | no | no |
+| Its team is not out while it lives | yes | yes, 10 s at most once all players of the team are dead | proposed: no | no |
+| A hit on it charges a special | yes | **no** | open | open |
 | Breaks boxes and barrels, picks things up | yes | no | no | open |
-| Pushes others away | yes | no, see D | yes, or it gives itself away | yes |
-| Finds enemies in bushes | yes | no, see F | open | open |
+| Solid for everyone, and stops enemy shots | yes | yes | yes, or it gives itself away | yes |
+| Its own team can push it aside | no | yes | yes | has no team |
+| Finds enemies in bushes | yes | no | open | open |
 | Has a face at the edge, and the camera can go to it after a death | yes | no | no | no |
 | Counts for bots as | 1 player | much less | 1 for enemies, 0 for its team | more than 1 |
 
@@ -79,38 +83,63 @@ one goes back to the reserve.
   place in `room.ts`. That place comes in step 2, the shuffling with the Shadow.
 - **Boss:** a helper without an owner, in a team that is not in the ranking. Its size is a question for M10: many ways on today's map are one tile wide.
 
+The table is `UnitKind` in `src/data/helpers.ts`. It has the rows that step 1 needs.
+
+### Solid skeletons online
+**Yes, they would cause a problem, and it can be solved in step 2.** The page moves the own unit ahead of the server, 0.1 to 0.3 s, against the places
+that others had in the last snapshot. Champions are solid too, but one touches them rarely. The own skeletons are always near, and they move when they
+are pushed, which the page would not know. Measured with a player who runs around at random for 20 minutes with 3 skeletons behind them. "Visible" is a
+correction of more than 0.05 units:
+
+| What the page knows | 0.13 s ahead | 0.27 s ahead |
+| --- | --- | --- |
+| No skeletons at all | 0.1% of the snapshots visible | 0.2% |
+| Skeletons are solid, no more | 18% | 21% |
+| Also that the own unit can push them | 2.2% | 7.1% |
+| Also moves the pushed ones itself | **0.2%** | **1.0%** |
+
+So step 2 has to build the last row: the page also moves the skeletons that the own unit pushes, with the same rule as the server. Enemy skeletons cannot be pushed, so they are
+like enemy champions today. This is a calculation with a simple brain for the skeletons. The phone has the last word.
+
 ## Steps
 Each one ends with tests, build, a push to `main`, and the server if it changed. **Then I stop until you have tested it.**
 
-Steps 1 to 4 need skeletons before the Necromancer exists. For that there is a **test switch in the lobby**, "Skeletons (test)", next to Meteors and off by
+**Order:** step 1, then the user tests it, also locking the phone and coming back. Then **finding 9 of [review.md](review.md)** (reconnecting gets a class of its own, with
+tests), alone and in its own session. Then step 2, which changes the same part of the code.
+
+Steps 1 to 4 need skeletons before the Necromancer exists. For that there is a **test switch in the lobby**, "Skeletons (test, vs bots)", next to Meteors and off by
 default: everyone starts with 3 skeletons. Step 5 removes it, and nothing goes to `release` before that.
 
-### 1. Skeletons that only stand there, against bots
+### 1. Skeletons that only stand there, against bots (built)
 - **Built:** the kinds of units and the reserve (finding 5). The skeleton as in the lineup, with a ring, but without name, HP bar or damage numbers. It rises
-  out of the floor with `Spawn_Ground`, which is already in the game.
-- **Tests:** one for each line of finding 5: a skeleton does not keep a team alive, does not bring back its master, does not come back itself,
-  charges nothing, and needs no spawn tile. The same with a made-up clone and boss. Without skeletons, matches with the same seeds must be
+  out of the floor with `Spawn_Ground`, which is already in the game. Also the 10 s after the last
+  player of a team died (`LAST_STAND`), and that players can push their own skeletons (`PUSH`), both in `src/data/rules.ts`.
+- **Tests:** one for each line of finding 5: a skeleton does not bring back its master, does not come back itself, charges nothing,
+  and needs no spawn tile. It keeps its team in for 10 s without players, as long as it lives with a mate, wins if the last enemy dies, and both teams gone in one
+  step are a draw. It stops enemies and their shots, not those of its team. No champion can be locked in by three that push back, in a corner or a passage. The same with a made-up clone and boss. Without skeletons, matches with the same seeds must be
   identical to those before this step.
 - **You test:**
   - A skeleton dies in one hit, and your special does not charge.
-  - You die: the match ends as it should, also with skeletons left.
+  - You die in a free-for-all: your skeletons stay for 10 s, with a countdown at the top, then you are out. Kill an enemy: the same for theirs.
+  - Run into your own skeletons, also in a corner: they are solid, but you get through, slower. Those of enemies stop you.
   - 2 v 2: only your mate has a face at the edge, and the camera goes to your mate, never to a skeleton.
   - **On the phone, free-for-all of 8 with the switch on.** These are 24 skeletons, the worst case. "Copy" on the result screen has the numbers. If it is too
     slow, we know it before the rest is built. Then: no shadows for skeletons, a simpler model, or 2 instead of 3 in big matches.
 
 ### 2. The same with friends
-- **Built:** finding 4. The start message lists the reserve, so that who comes back into a match has it too. `PROTOCOL` goes up to 11: server and page go out
+- **Built:** finding 4. The start message lists the reserve, so that who comes back into a match has it too. The own unit is predicted with
+  skeletons that it pushes, see above. The seconds of `LAST_STAND` are shown online too. `PROTOCOL` goes up to 11: server and page go out
   together, and open pages have to reload.
 - **Tests:** a skeleton appears and dies in the middle of a match, in sight and in a bush, and while a player is away. Nothing about a skeleton that a team
-  cannot see is in its messages.
+  cannot see is in its messages. A player who pushes their skeletons with a slow line gets about as few corrections as one without.
 - **You test:** phone and PC in one room with the switch on. Reload the page in the middle of a match, lock the phone and come back. Running
-  through your own skeletons must feel as smooth as without them.
+  among your own skeletons and pushing them must feel as smooth as without them.
 
 ### 3. Skeletons that fight
-- **Built:** the brain. It attacks the nearest enemy that its team sees, enemy skeletons too, goes around rocks, and wanders near its master if nobody is
-  there. It runs out of circles on the floor, as bots do.
-- **Tests:** they never get stuck, do not shake, stay within their distance, and use only what their team sees.
-- **You test:** do they feel alive and useful, are they in your way, is it fair to fight against them? Against bots and online.
+- **Built:** the brain. While he lives, it attacks the enemy with the lowest HP within 10 units of him, otherwise it comes back to him. When he is dead, it hunts
+  the nearest enemy anywhere. The distance is a value, and without a limit it means "always hunting". It never sees into bushes, waits in his with him, and goes around rocks. It runs out of circles on the floor, as bots do.
+- **Tests:** they never get stuck, do not shake, stay within their distance while he lives, hunt when he is dead, and use only what their team sees.
+- **You test:** do they feel alive and useful, are they in your way, is it fun to watch them after your death, is it fair to fight against them? Against bots and online.
 
 ### 4. Bots that are not afraid of them
 - **Built:** finding 6. Skeletons count little when a bot counts enemies and friends. Bots prefer players as targets, but hit a skeleton that is right in front
@@ -121,8 +150,9 @@ default: everyone starts with 3 skeletons. Step 5 removes it, and nothing goes t
 
 ### 5. The Necromancer
 - **Built:** MissingNo with purple hat and staff, his slow bolt, the special with its icon, his card, his face. The hat is a loose part, so
-  `mergeCharacter` has to learn to take it along. The test switch goes. Bots can already pick him and use the special when fewer than 3 skeletons live.
-- **Tests:** never more than 3, a new one replaces the oldest, only his own hits on players charge, 3 of them.
+  `mergeCharacter` has to learn to take it along. The test switch goes. One value says whether a tap prefers players over skeletons; it starts with "no",
+  the nearest enemy. Bots can already pick him and use the special when fewer than 3 skeletons live.
+- **Tests:** never more than 3, a new one replaces the oldest, only his own hits on players charge, 3 of them. The tap with both settings of the value.
 - **You test:** him, in all modes, and against him with each champion. Pictures from the game camera come with the step.
 
 ### 6. Bots that play him well, and the end
@@ -130,18 +160,18 @@ default: everyone starts with 3 skeletons. Step 5 removes it, and nothing goes t
 - **Tests:** a sweep of hundreds of matches, also with 8 Necromancers. It only looks for crashes and endless matches, not for balance.
 - **You test:** a free-for-all of 8 Necromancers on the phone, once more for speed. Then you tune the values.
 
-## Decisions for the user
-Hits **on** skeletons charge nothing: decided. "OK" to all proposals is enough as an answer.
+## Decisions
+All made by the user on 2026-12-22. Hits **on** skeletons charge nothing.
 
-| | Question | Proposed | Needed for |
-| --- | --- | --- | --- |
-| A | Do hits **by** skeletons charge him? | No, or he would summon without end. | 5 |
-| B | He dies. What happens to his skeletons? | They fall with him. "Until killed" could also mean that they fight on, but then a team that is out would still hurt others. | 1 |
-| C | How far do they go for an enemy? | Up to 10 units from him, about the range of the Archer. Otherwise they run across the whole map. | 3 |
-| D | Are they in the way? | Everyone runs through them, or he would get stuck among his own, and online it would jerk. But they **stop shots**, except those that pierce. | 1 |
-| E | Does a tap aim at them? | Yes, at the nearest enemy, as now. So they really protect him, and who wants to hit him has to aim by hand. | 1 |
-| F | Skeletons and bushes? | They do not find enemies in bushes. If he is in one without an enemy near, they wait in it with him, so that they do not give him away. | 3 |
-| G | Does he aim the special? | No: a tap, and the skeleton rises beside him. Aimed would be stronger, but one more thing to do on a phone. | 5 |
-| H | First values of a skeleton | 1 HP, 8 damage once per second, reach 1.6, speed 4.6. All champions are faster, so one can run from them. Three of them do 24 per second. | 3 |
+| | Question | Decided |
+| --- | --- | --- |
+| A | Do hits **by** skeletons charge him? | No, or he would summon without end. |
+| B | He dies. What happens to his skeletons? | They fight on. A team is out only without living players and skeletons, and if its skeletons kill the last enemy, it wins. Once all its players are dead they have 10 s, a value. While a mate lives, they stay until killed. They bring nobody back. Both teams gone in the same step: a draw. |
+| C | How far do they go for an enemy? | While he lives: the enemy with the lowest HP within 10 units of him, otherwise back to him. When he is dead: the nearest enemy anywhere. The distance is a value. |
+| D | Are they in the way? | Solid for everyone, also for him, like champions, and they stop enemy shots. Their own team shoots past them. He can always push his way out, and so can his team mates, who cannot kill them either. |
+| E | Does a tap aim at them? | Yes, at the nearest enemy, as now. From step 5 one value can make it prefer players. |
+| F | Skeletons and bushes? | They do not find enemies in bushes. If he is in one without an enemy near, they wait in it with him. |
+| G | Does he aim the special? | No: a tap, and the skeleton rises beside him. |
+| H | First values of a skeleton | 1 HP, 8 damage once per second, reach 1.6, speed 4.6. |
 
 One result of "1 hit": a Healer's circle kills every enemy skeleton in it after half a second.
