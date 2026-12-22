@@ -84,6 +84,8 @@ export class Bot {
   private readonly steering = new Steering();
   /** For circles on the floor, which come on top of what it does. One for both would turn to and fro between the two. */
   private readonly toCircle = new Steering();
+  /** When `toCircle` was last used, by its own clock. */
+  private circledAt = -Infinity;
   /** The circle it goes around, on which side, and until when at least. */
   private skirt = { area: 0, side: 0, until: 0 };
   /** A melee unit that is close enough stays around the enemy until that one gets away again. */
@@ -205,7 +207,14 @@ export class Bot {
     });
     if (!circle) return null;
     const move = apart(me, circle) < circle.radius * 0.7 ? this.around(me, circle, circle.radius * 0.4, world) : this.toCircle.towards(me, circle, world);
-    return { ...intent, move: this.toCircle.move(me, move ?? direction(me, circle), world) };
+    return { ...intent, move: this.circleMove(me, move ?? direction(me, circle), world) };
+  }
+
+  /** Every direction because of a circle. It starts from the way it is walking, not from what it did at the last circle. */
+  private circleMove(me: Unit, wanted: Vec2 | null, world: BotView): Vec2 {
+    if (this.clock - this.circledAt > 1.5 * STEP) this.toCircle.takeOver(this.steering);
+    this.circledAt = this.clock;
+    return this.toCircle.move(me, wanted, world);
   }
 
   /** Whether a circle is nothing to stay out of: it heals, or it is worth it to follow an enemy into it. */
@@ -334,7 +343,7 @@ export class Bot {
     const areas = world.arena.areas.filter((a) => !(a.field && heals) && !this.ignores(me, a));
     const inside = areas.find((a) => apart(a, me) < a.radius + CLEAR_OF);
     this.inDanger = inside ? this.inDanger + STEP : 0;
-    if (inside) return this.inDanger < BOT.reaction ? intent : { ...intent, move: this.toCircle.move(me, this.away(me, inside, world), world) };
+    if (inside) return this.inDanger < BOT.reaction ? intent : { ...intent, move: this.circleMove(me, this.away(me, inside, world), world) };
     const ahead = { x: me.x + intent.move.x * CLEAR_OF, z: me.z + intent.move.z * CLEAR_OF };
     const met = areas.find((a) => apart(a, ahead) < a.radius + CLEAR_OF);
     // It goes on around it for a moment, or it would turn to and fro at its edge.
@@ -348,9 +357,9 @@ export class Bot {
     const side = before === circle ? this.skirt.side : wanted;
     if (met) this.skirt = { area: circle.id, side, until: this.clock + SKIRT_TIME };
     const around = [side, -side].map((a) => turned(out, a)).find((d) => this.isFree(me, d, world));
-    if (around) return { ...intent, move: this.toCircle.move(me, around, world) };
-    // One that lasts is too long to wait for.
-    return circle.field ? intent : { ...intent, move: { x: 0, z: 0 } };
+    if (around) return { ...intent, move: this.circleMove(me, around, world) };
+    // One that lasts is too long to wait for. With the same steering as around it, or it would shake in a corner, where a way around comes and goes.
+    return { ...intent, move: circle.field ? this.circleMove(me, intent.move, world) : { x: 0, z: 0 } };
   }
 
   /** The direction away from a place, past what is in the way. Null in a dead end. */

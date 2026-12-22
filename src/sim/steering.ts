@@ -50,6 +50,13 @@ export class Steering {
     return direction(me, this.waypoint ?? goal);
   }
 
+  /** Goes on from where another one is heading. */
+  takeOver({ heading }: Steering): void {
+    this.heading = heading;
+    this.chosen = null;
+    this.keepLeft = this.pathLeft = 0;
+  }
+
   /** Call once per step with the direction the bot wants, or null to stand still. */
   move(me: Unit, wanted: Vec2 | null, world: BotView): Vec2 {
     this.keepLeft -= STEP;
