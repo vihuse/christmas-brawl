@@ -12,14 +12,17 @@ const SPHERE_MARGIN = 1.5;
 
 /**
  * Makes one skinned mesh out of a character's body parts and weapons, so that a
- * unit is one draw call instead of about ten. Weapons follow a single bone.
+ * unit is one draw call instead of about ten. Weapons follow a single bone, and so do
+ * loose parts that hang on one, such as a hat.
  * Works because all parts and weapons of a character use the same texture.
  */
 export function mergeCharacter(root: THREE.Object3D, weapons: readonly HeldWeapon[]): void {
   root.updateMatrixWorld(true);
   const parts: THREE.SkinnedMesh[] = [];
+  const loose: THREE.Mesh[] = [];
   root.traverse((o) => {
     if ((o as THREE.SkinnedMesh).isSkinnedMesh) parts.push(o as THREE.SkinnedMesh);
+    else if ((o as THREE.Mesh).isMesh) loose.push(o as THREE.Mesh);
   });
   const [first] = parts;
   const { skeleton } = first;
@@ -30,8 +33,16 @@ export function mergeCharacter(root: THREE.Object3D, weapons: readonly HeldWeapo
     const hand = skeleton.boneInverses[index].clone().invert();
     model.updateMatrixWorld(true);
     model.traverse((o) => {
-      if ((o as THREE.Mesh).isMesh) geometries.push(heldBy(index, hand, o as THREE.Mesh, first.geometry));
+      if ((o as THREE.Mesh).isMesh) geometries.push(heldBy(index, hand.clone().multiply(o.matrixWorld), o as THREE.Mesh, first.geometry));
     });
+  }
+  for (const part of loose) {
+    let bone = part.parent;
+    while (bone && !(bone as THREE.Bone).isBone) bone = bone.parent;
+    const index = skeleton.bones.indexOf(bone as THREE.Bone);
+    if (index < 0) throw new Error(`"${part.name}" hangs on no bone that moves the body`);
+    const place = skeleton.boneInverses[index].clone().invert().multiply(bone!.matrixWorld.clone().invert()).multiply(part.matrixWorld);
+    geometries.push(heldBy(index, place, part, first.geometry));
   }
 
   const geometry = mergeGeometries(geometries);
@@ -43,12 +54,12 @@ export function mergeCharacter(root: THREE.Object3D, weapons: readonly HeldWeapo
   merged.boundingSphere = geometry.boundingSphere!.clone();
   merged.boundingSphere.radius *= SPHERE_MARGIN;
   first.parent!.add(merged);
-  for (const part of parts) part.removeFromParent();
+  for (const part of [...parts, ...loose]) part.removeFromParent();
 }
 
-/** A weapon's geometry in the body's space, moved by one bone only. */
-function heldBy(bone: number, hand: THREE.Matrix4, mesh: THREE.Mesh, body: THREE.BufferGeometry): THREE.BufferGeometry {
-  const geometry = mesh.geometry.clone().applyMatrix4(hand.clone().multiply(mesh.matrixWorld));
+/** A geometry in the body's space, moved by one bone only. @param place from its own space to that of the body */
+function heldBy(bone: number, place: THREE.Matrix4, mesh: THREE.Mesh, body: THREE.BufferGeometry): THREE.BufferGeometry {
+  const geometry = mesh.geometry.clone().applyMatrix4(place);
   const { count } = geometry.attributes.position;
   for (const [name, value] of [['skinIndex', bone], ['skinWeight', 1]] as const) {
     // The same number type as the body has, or the two cannot be merged.

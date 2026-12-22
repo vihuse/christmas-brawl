@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { arena01 } from '../data/maps/arena01';
 import { TEAM_SIZES, teamsOf } from '../data/modes';
-import { CHAMPION_KEYS } from '../data/picks';
+import { CHAMPION_KEYS, ONLINE_KEYS } from '../data/picks';
 import { parseMap } from '../sim/map';
 import { botsPlan, type LobbyPlan } from './lobby';
 import { PROTOCOL, type Goodbye, type RoomMessage, type ServerMessage, type Snapshot, type StartMessage } from './messages';
@@ -227,6 +227,37 @@ describe('Room: what everyone picks', () => {
     expect(a.start!.slots).toEqual(b.start!.slots);
     // The next match is a surprise again.
     expect(a.room.players[0].champion).toBe('random');
+  });
+
+  it('has no Necromancer as soon as two are there, neither for people nor for bots', () => {
+    const rig = new Rig();
+    const a = rig.connect('Ana', FULL_PAIRS);
+    a.say({ t: 'pick', champion: 'necromancer' });
+    a.say({ t: 'botPick', team: 2, nth: 0, champion: 'necromancer' });
+    // Alone the match runs on the device, so everything goes.
+    expect(a.room.players[0].champion).toBe('necromancer');
+    expect(a.room.plan.bots[1]).toEqual(['necromancer', 'random']);
+    const b = rig.connect('Bo');
+    expect(a.room.players[0].champion).toBe('random');
+    expect(a.room.plan.bots[1]).toEqual(['random', 'random']);
+    a.say({ t: 'pick', champion: 'tank' });
+    a.say({ t: 'pick', champion: 'necromancer' });
+    b.say({ t: 'pick', champion: 'necromancer' });
+    a.say({ t: 'botPick', team: 2, nth: 0, champion: 'necromancer' });
+    a.say({ t: 'plan', plan: { ...a.room.plan, bots: a.room.plan.bots.map((p) => p.map(() => 'necromancer')) } });
+    expect(a.room.players.map((p) => p.champion)).toEqual(['tank', 'archer']);
+    expect(a.room.plan.bots.flat()).not.toContain('necromancer');
+  });
+
+  it('never gives a Necromancer for random', () => {
+    for (let i = 0; i < 12; i++) {
+      const rig = new Rig();
+      const a = rig.connect('Ana', FULL_PAIRS);
+      const b = rig.connect('Bo');
+      for (const p of [a, b]) p.say({ t: 'pick', champion: 'random' });
+      rig.go(a, b);
+      for (const { champion } of a.start!.slots) expect(ONLINE_KEYS).toContain(champion);
+    }
   });
 });
 

@@ -158,10 +158,18 @@ export class Bot {
     const plan = this.planner?.step(me, enemy?.unit.kind.player ? enemy.unit : null, world.units);
     const intent = plan === 'retreat' || plan === 'hide' ? this.leave(me, enemy, plan, world) : this.engage(me, enemy, helped, world);
     if (me.casting) return intent;
+    if (this.needsHelpers(me, world)) return { ...intent, attack: false, skill: true };
     const circle = this.healingCircle(me, world);
     if (circle) return { ...intent, attack: false, skill: true, ...circle };
     const heals = this.goHeal(me, intent, world);
     return this.stayOutOfCircles(me, heals ?? this.giveWay(me, intent, world), heals !== null, world);
+  }
+
+  /** Brings a skeleton whenever it can, unless that would only replace one. */
+  private needsHelpers(me: Unit, world: BotView): boolean {
+    const effect = me.def.skill?.effect;
+    if (effect?.kind !== 'summon' || !me.skillReady || me.status.has('spawnShield')) return false;
+    return world.units.filter((u) => u.owner === me.id && u.alive).length < effect.most;
   }
 
   /** Where its own circle that heals is worth it: on a team mate or itself, moved a little towards the enemy, so that it hurts them too. */

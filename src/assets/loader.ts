@@ -170,6 +170,7 @@ function repaint(lib: AssetLibrary, { borrows, dyes }: CharacterAsset, root: THR
   const body: THREE.SkinnedMesh[] = [];
   const held: THREE.Mesh[] = [];
   root.traverse((o) => void ((o as THREE.SkinnedMesh).isSkinnedMesh && body.push(o as THREE.SkinnedMesh)));
+  root.traverse((o) => void ((o as THREE.Mesh).isMesh && !(o as THREE.SkinnedMesh).isSkinnedMesh && held.push(o as THREE.Mesh)));
   for (const w of weapons) w.traverse((o) => void ((o as THREE.Mesh).isMesh && held.push(o as THREE.Mesh)));
   const [first] = body;
   const others = (borrows?.parts ?? []).map((n) => lib.models.get(borrows!.url)!.scene.getObjectByName(n) as THREE.SkinnedMesh);

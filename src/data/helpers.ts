@@ -22,9 +22,6 @@ export interface UnitKind {
 export const PLAYER: UnitKind = { player: true, holds: true, charges: true, usesThings: true, findsHidden: true, counts: 1 };
 export const SKELETON: UnitKind = { player: false, holds: true, charges: false, usesThings: false, findsHidden: false, counts: 0.1 };
 
-/** How many skeletons one unit can have at a time. */
-export const MOST_SKELETONS = 3;
-
 /** What skeletons do, in units. */
 export const GUARD = {
   /** While their player lives they attack only enemies this close to him. Infinity: they always hunt. Without him they hunt anyway. */

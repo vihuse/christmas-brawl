@@ -7,6 +7,7 @@ const ICONS: Record<SkillDef['icon'], string> = {
   shield: '<path d="M24 6 40 12v12c0 10-7 15-16 18C15 39 8 34 8 24V12z"/>',
   // A plus in a circle.
   heal: '<circle cx="24" cy="24" r="18"/><path d="M24 15v18M15 24h18"/>',
+  skull: '<path d="M24 5c10 0 17 7 17 16 0 6-3 10-7 12v8H14v-8c-4-2-7-6-7-12C7 12 14 5 24 5zM21 41v-5M27 41v-5"/><circle cx="17.5" cy="22" r="2.5"/><circle cx="30.5" cy="22" r="2.5"/>',
   // Two crossed axes.
   fury: '<path d="M12 41 34 12M36 41 14 12M29 9c5-3 10-1 13 4l-9 8zM19 9C14 6 9 8 6 13l9 8z"/>',
 };

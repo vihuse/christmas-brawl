@@ -105,6 +105,9 @@ export class World implements SkillApi {
   private readonly spots = new Map<number, Vec2 & { facing: number }>();
   /** Final place of each team that is out or has won. Several firsts are a draw. */
   readonly places = new Map<Team, number>();
+  /** When each helper came, as a number that only grows. */
+  private readonly came = new Map<Unit, number>();
+  private comings = 0;
   /** How long the helpers of a team have fought on without a living player. */
   private readonly standing = new Map<Team, number>();
   private readonly shots = new Projectiles();
@@ -221,9 +224,16 @@ export class World implements SkillApi {
     return firm.length < others.length;
   }
 
-  /** Brings a helper of a unit out of the reserve, beside it. @returns null if none is left there */
-  summon(owner: Unit): Unit | null {
-    const helper = this.all.find((u) => u.owner === owner.id && !this.units.includes(u));
+  /**
+   * Brings a helper of a unit out of the reserve, beside it. If none is left there, the body of a dead one gets up.
+   * @param most how many the unit may have. The oldest falls for the new one
+   * @returns null if all of them live already
+   */
+  summon(owner: Unit, most = Infinity): Unit | null {
+    const own = this.all.filter((u) => u.owner === owner.id);
+    const helper = own.find((u) => !this.units.includes(u)) ?? own.filter((u) => !u.alive).sort((a, b) => b.deadTime - a.deadTime)[0];
+    const living = own.filter((u) => u.alive).sort((a, b) => this.came.get(a)! - this.came.get(b)!);
+    if (helper && living.length >= most) this.fall(living[0]);
     if (helper) this.bringIn(helper, this.spotBeside(owner, helper.def.radius), owner.facing);
     return helper ?? null;
   }
@@ -232,7 +242,8 @@ export class World implements SkillApi {
   bringIn(helper: Unit, at: Vec2, facing: number): void {
     helper.respawn(at, facing);
     helper.bush = bushAt(this.map, helper);
-    this.units.push(helper);
+    if (!this.units.includes(helper)) this.units.push(helper);
+    this.came.set(helper, this.comings++);
     this.events.push({ type: 'appear', unit: helper.id });
   }
 

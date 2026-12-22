@@ -13,7 +13,7 @@
 //  - a match that a bug stops, or a restart of the server, ends without a result. The room goes on
 import { CHAMPIONS, type ChampionKey } from '../data/champions';
 import { matchName } from '../data/modes';
-import type { ChampionPick } from '../data/picks';
+import { mayPlayOnline, ONLINE_KEYS, type ChampionPick } from '../data/picks';
 import type { UnitDef } from '../data/types';
 import { canSee } from '../sim/targeting';
 import type { ArenaMap } from '../sim/map';
@@ -447,13 +447,13 @@ export class Room {
         if (message.p !== undefined) this.send(player, { t: 'pong', id: message.p });
         return;
       case 'pick':
-        player.champion = message.champion;
+        if (this.mayPick(message.champion)) player.champion = message.champion;
         return this.tell();
       case 'team':
         if (this.lobby.move(player, message.team)) this.startAt = null;
         return this.tell();
       case 'botPick':
-        if (isHost) this.lobby.pickBot(message.team, message.nth, message.champion);
+        if (isHost && this.mayPick(message.champion)) this.lobby.pickBot(message.team, message.nth, message.champion);
         return this.tell();
       case 'turn':
       case 'plan':
@@ -560,14 +560,26 @@ export class Room {
     return here.some((p) => !p.guest) && here.every((p) => p.ready) && !this.busy;
   }
 
+  /** Someone alone here plays on their device, where every champion works. */
+  private mayPick(champion: ChampionPick): boolean {
+    return this.players.length < 2 || mayPlayOnline(champion);
+  }
+
+  /** Random in place of every champion that cannot be played here. */
+  private dropPicks(): void {
+    for (const p of this.players) if (!mayPlayOnline(p.champion)) p.champion = 'random';
+    this.lobby.dropPicks(mayPlayOnline);
+  }
+
   private start(): void {
     for (const p of this.players) p.ready = false;
     this.startAt = null;
     if (this.match) this.end();
+    this.dropPicks();
     const people = this.players.map(({ team, champion, name }) => ({ team, champion, name }));
     this.lostMatch = null;
-    // No skeletons yet: `messages.ts` does not know units that nobody plays.
-    const match = new Match(this.map, { ...this.lobby.game, skeletons: false }, people, Math.floor(this.random() * 2 ** 31));
+    // No Necromancer yet: `messages.ts` does not know units that nobody plays.
+    const match = new Match(this.map, { ...this.lobby.game, champions: ONLINE_KEYS }, people, Math.floor(this.random() * 2 ** 31));
     this.match = match;
     this.matchId++;
     this.tick = 0;
@@ -642,6 +654,7 @@ export class Room {
 
   /** Tells everyone who is in the room. */
   private tell(): void {
+    if (this.players.length > 1) this.dropPicks();
     const now = this.now();
     if (!this.allReady) this.startAt = null;
     else this.startAt ??= now + COUNTDOWN;

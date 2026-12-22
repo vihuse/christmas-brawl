@@ -34,5 +34,11 @@ export const LAST_STAND = 10;
 /** A unit that skeletons of its own team stop pushes them away and gets on with this share of its speed, so that they can never lock it in. */
 export const PUSH = 0.5;
 
+/** Who a tap aims at. */
+export const TAP = {
+  /** false: the nearest enemy, whoever it is. true: a skeleton only if no player is in sight. */
+  prefersPlayers: false,
+};
+
 /** Seconds without any damage or harmful status at the start and after coming back. Attacking ends it at once. */
 export const SPAWN_SHIELD = 3;

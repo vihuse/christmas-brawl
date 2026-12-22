@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { BOXES } from '../data/arena';
 import { CHAMPIONS } from '../data/champions';
-import { MOST_SKELETONS, PLAYER, SKELETON, SKELETON_DEF, type UnitKind } from '../data/helpers';
+import { PLAYER, SKELETON, SKELETON_DEF, type UnitKind } from '../data/helpers';
 import { arena01 } from '../data/maps/arena01';
-import { LAST_STAND, RESPAWN } from '../data/rules';
+import { LAST_STAND, RESPAWN, TAP } from '../data/rules';
 import { parseMap } from './map';
 import { Match } from './match';
+import { necromancers } from './necromancers';
 import { autoAim, canSee } from './targeting';
 import { IDLE, type Intent, type Unit } from './unit';
 import { STEP, World, type HelperSlot, type SimEvent } from './world';
@@ -47,10 +48,18 @@ describe('the reserve', () => {
     const skeleton = world.summon(world.all[0])!;
     kill(skeleton);
     run(STEP);
-    // Its body still lies there.
-    expect(world.summon(world.all[0])).toBeNull();
     expect(run(RESPAWN.delay + 1).some((e) => e.type === 'respawn' || e.type === 'respawnSoon' || e.type === 'appear')).toBe(false);
     expect(world.summon(world.all[0])).toBe(skeleton);
+    expect(skeleton.alive).toBe(true);
+  });
+
+  it('makes a body that still lies there get up, if there is nobody else', () => {
+    const { world, run, kill } = stage([1, 2]);
+    const skeleton = world.summon(world.all[0])!;
+    kill(skeleton);
+    run(0.5);
+    expect(world.summon(world.all[0])).toBe(skeleton);
+    expect(world.units.filter((u) => u === skeleton)).toHaveLength(1);
     expect(skeleton.alive).toBe(true);
   });
 });
@@ -310,17 +319,107 @@ describe('other helpers', () => {
   });
 });
 
-describe('a match with the test switch', () => {
-  it('starts with three skeletons for everyone, and ends', { timeout: 60_000 }, () => {
-    const map = parseMap(arena01);
-    for (const teams of [[1, 1], [2, 2], Array<number>(8).fill(1)]) {
-      const match = new Match(map, { teams, skeletons: true }, [], 5);
-      const { world } = match;
-      const players = teams.reduce((a, b) => a + b, 0);
-      expect(world.units.filter((u) => !u.kind.player && u.alive)).toHaveLength(MOST_SKELETONS * players);
-      expect(match.step(new Map()).filter((e) => e.type === 'appear')).toHaveLength(MOST_SKELETONS * players);
-      for (let t = 0; !world.over && t < 900; t += STEP) match.step(new Map());
-      expect(world.over, teams.join(' v ')).toBe(true);
+describe('The Necromancer', () => {
+  const map = parseMap(arena01);
+  const { necromancer } = CHAMPIONS;
+  const { most } = necromancer.skill.effect;
+  /** A person who plays him against a bot that never does anything. */
+  const start = () => {
+    const match = new Match(map, { teams: [1, 1], bots: [[], ['tank']], boxes: false }, [{ team: 1, champion: 'necromancer' }], 1);
+    const { world } = match;
+    const [me, enemy] = world.players;
+    const run = (seconds: number, intent: Intent = IDLE) => {
+      const events: SimEvent[] = [];
+      for (let i = 0; i < Math.round(seconds / STEP); i++) events.push(...world.step(new Map([[me.id, intent]])));
+      return events;
+    };
+    const living = () => world.units.filter((u) => u.owner === me.id && u.alive).map((u) => u.id);
+    return { world, me, enemy, run, living };
+  };
+
+  it('starts without skeletons, and each special brings one, never more than three', () => {
+    const { world, me, run, living } = start();
+    expect(world.all).toHaveLength(2 + most + 1);
+    expect(living()).toEqual([]);
+    const born: number[] = [];
+    for (let i = 1; i <= 8; i++) {
+      me.superCharge = 1;
+      const events = run(0.5, { ...IDLE, skill: true });
+      born.push(...events.filter((e) => e.type === 'appear').map((e) => (e as { unit: number }).unit));
+      expect(born).toHaveLength(i);
+      // The last three to come are those that live, however fast it goes.
+      expect(living().sort()).toEqual(born.slice(-most).sort());
+      expect(me.superCharge).toBe(0);
+    }
+  });
+
+  it('has them beside him', () => {
+    const { world, me, run, living } = start();
+    me.superCharge = 1;
+    run(0.5, { ...IDLE, skill: true });
+    const [id] = living();
+    expect(Math.hypot(world.all[id].x - me.x, world.all[id].z - me.z)).toBeLessThan(RESPAWN.distance + 0.1);
+  });
+
+  it('charges with three of his own hits on players, not with those of skeletons', () => {
+    const { world, me, enemy, run } = start();
+    run(4);
+    const mine = world.summon(me)!;
+    put(me, 0, -7);
+    put(enemy, 0, -2);
+    put(mine, 0, -3.4);
+    for (let i = 0; i < 40; i++) world.step(new Map([[mine.id, shoot(0, 1)]]));
+    expect(enemy.hp).toBeLessThan(enemy.def.hp);
+    expect(me.superCharge).toBe(0);
+    put(mine, 5, -7);
+    let hits = 0;
+    while (me.superCharge < 1 && hits < 9) hits += run(STEP, shoot(0, 1)).filter((e) => e.type === 'shotHit').length;
+    expect(hits).toBe(necromancer.skill.chargeHits);
+  });
+
+  it('is aimed at like everyone by a tap, which can be told to prefer players', () => {
+    const { world, me, enemy, run } = start();
+    // Until the shield of the start is gone.
+    run(4);
+    const guard = world.summon(me)!;
+    put(enemy, 0, -7);
+    put(me, 6, -7);
+    put(guard, 0, -5);
+    expect(autoAim(enemy, world.units, world.solids)!.dir.z).toBeCloseTo(1);
+    TAP.prefersPlayers = true;
+    expect(autoAim(enemy, world.units, world.solids)!.dir.x).toBeCloseTo(1);
+    // Alone it is still a target.
+    world.damage(me, 1e9);
+    expect(autoAim(enemy, world.units, world.solids)!.dir.z).toBeCloseTo(1);
+    TAP.prefersPlayers = false;
+  });
+
+  it('is played by bots, which bring skeletons as soon as they can, but replace none', () => {
+    const match = new Match(map, { teams: [1, 1], bots: [['necromancer'], ['tank']], boxes: false }, [], 2);
+    const { world } = match;
+    const [me] = world.players;
+    let came = 0;
+    let replaced = 0;
+    for (let t = 0; t < 40 && !world.over; t += STEP) {
+      me.superCharge = 1;
+      me.hp = me.def.hp;
+      const before = world.units.filter((u) => u.owner === me.id && u.alive).length;
+      for (const e of match.step(new Map())) {
+        if (e.type === 'appear') came++;
+        if (e.type === 'death' && before === most && e.by === undefined) replaced++;
+      }
+    }
+    expect(came).toBeGreaterThanOrEqual(most);
+    expect(replaced).toBe(0);
+  });
+
+  it('gives matches that end, also when everyone is one', { timeout: 60_000 }, () => {
+    for (const teams of [[1, 1], [2, 2], [3, 3], Array<number>(8).fill(1)]) {
+      for (let seed = 1; seed <= 4; seed++) {
+        const match = necromancers(map, teams, seed);
+        for (let t = 0; !match.world.over && t < 900; t += STEP) match.step(new Map());
+        expect(match.world.over, `${teams.join(' v ')}, seed ${seed}`).toBe(true);
+      }
     }
   });
 });

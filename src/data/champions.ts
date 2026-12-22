@@ -43,6 +43,8 @@ import type { UnitDef } from './types';
  *   effect 'area'    a circle on the floor, with the size of the aim, for `time` seconds. HP per second: `heal` for
  *                    team mates and the unit itself, `damage` for enemies. They come every half second, in halves.
  *                    Boxes and barrels in it get `boxHits` hits, once, as the circle appears
+ *   effect 'summon'  `count` skeletons rise beside the unit. It has `most` at a time: a new one replaces the oldest.
+ *                    Their own values are in helpers.ts
  *
  * Statuses: time in seconds. amount is a share from 0 to 1 for shield (damage
  * blocked, 1 = immune; stun and other statuses still work), slow (speed lost), haste (move speed gained) and frenzy (move and
@@ -192,6 +194,37 @@ export const CHAMPIONS = {
       windup: 0.2,
       aim: { kind: 'circle', castRange: 7, radius: 3, tapOnSelf: true },
       effect: { kind: 'area', time: 5, heal: 18, damage: 14, boxHits: 1 },
+    },
+  },
+  necromancer: {
+    name: 'MissingNo',
+    asset: CHARACTERS.necromancer,
+    hp: 150,
+    speed: 4.9,
+    radius: 0.5,
+    scale: 1,
+    basic: {
+      kind: 'projectile',
+      damage: 18,
+      range: 9,
+      speed: 11,
+      radius: 0.3,
+      light: true,
+      windup: 0.12,
+      cooldown: 0.35,
+      animFrom: 0.02,
+      animSpeed: 1.5,
+      ammo: { max: 3, rechargeTime: 1.1 },
+    },
+    skill: {
+      name: 'Skeletons',
+      icon: 'skull',
+      chargeHits: 3,
+      specialHitCharge: 0,
+      windup: 0.3,
+      aim: { kind: 'self', radius: 1.6 },
+      // The skeletons themselves are in helpers.ts.
+      effect: { kind: 'summon', count: 1, most: 3 },
     },
   },
 } satisfies Record<string, UnitDef>;

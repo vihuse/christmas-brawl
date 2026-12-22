@@ -116,6 +116,7 @@ export const WEAPONS = {
   knightSword: `${folder('weapons')}/sword_1handed.gltf`,
   barbarianAxe: `${folder('weapons')}/axe_1handed.gltf`,
   spellbook: `${folder('weapons')}/spellbook_open.gltf`,
+  skeletonStaff: `${folder('weapons')}/Skeleton_Staff.gltf`,
   skeletonBlade: `${folder('weapons')}/Skeleton_Blade.gltf`,
   skeletonShield: `${folder('weapons')}/Skeleton_Shield_Small_A.gltf`,
   skeletonCrossbow: `${folder('weapons')}/Skeleton_Crossbow.gltf`,
@@ -167,6 +168,15 @@ export const CHARACTERS = {
       { from: 290, to: 6, strongerThan: 0.35, hue: 145, strength: 0.6, light: [0.95, 0, 1] },
       { from: 6, to: 30, strongerThan: 0.25, darkerThan: 0.55, hue: 145, strength: 0.55, light: [0.85, 0, 1] },
     ],
+    basic: 'spellcast_shoot',
+    skill: 'spellcast_area',
+  },
+  /** Necromancer champion. His hat is a loose part on the bone of the head. */
+  necromancer: {
+    url: `${folder('enemies')}/Skeleton_Mage.glb`,
+    attachments: [{ weapon: 'skeletonStaff', bone: BONES.handRight }],
+    // Dark red clothes become purple.
+    dyes: [{ from: 285, to: 4, strongerThan: 0.2, hue: 276, strength: 0.62, light: [1, 0.04, 0.6] }],
     basic: 'spellcast_shoot',
     skill: 'spellcast_area',
   },

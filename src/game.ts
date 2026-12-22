@@ -3,7 +3,7 @@ import type { AssetLibrary } from './assets/loader';
 import { CHAMPIONS, type ChampionKey } from './data/champions';
 import { arena01 } from './data/maps/arena01';
 import { extrasOf, FIRST_EXTRAS, matchName, type Setup } from './data/modes';
-import { isPick, type ChampionPick } from './data/picks';
+import { isPick, mayPlayOnline, type ChampionPick } from './data/picks';
 import { RESPAWN } from './data/rules';
 import { Controls } from './input/controls';
 import { onGameKey } from './input/gameKeys';
@@ -158,6 +158,8 @@ export class Game {
   /** What the ready button said last. */
   private counted = '';
   private champion: ChampionPick = pickedChampion() ?? 'archer';
+  /** What the player had picked before friends came, if it cannot be played with them. */
+  private botsOnly: ChampionPick | null = null;
   private play: Play;
   private readonly report = new MatchReport();
   /** Sizes of the teams of this match, without empty ones. */
@@ -298,6 +300,7 @@ export class Game {
     this.numbers.clear();
     this.controls.play(null);
     this.setPhase('menu');
+    if (this.botsOnly) this.pick(this.botsOnly);
     const code = lastRoom();
     this.screens.menu({
       name: storage.get('name') ?? '',
@@ -314,6 +317,7 @@ export class Game {
 
   private pick(champion: ChampionPick): void {
     this.champion = champion;
+    this.botsOnly = null;
     storage.set('champion', champion);
     if (this.room) this.online?.pick(champion);
   }
@@ -506,7 +510,13 @@ export class Game {
       this.rememberRoom();
       this.friends = room.players.length > 1;
       const me = room.players.find((p) => p.id === room.you);
+      if (this.friends && !mayPlayOnline(this.champion)) {
+        this.botsOnly = this.champion;
+        this.note = `${CHAMPIONS[this.champion as ChampionKey].name} only plays against bots for now.`;
+      }
       if (me?.champion) this.champion = me.champion;
+      // Alone again.
+      if (!this.friends && this.botsOnly) this.pick(this.botsOnly);
       // Not that of a friend who left, and made this player host.
       if (this.changed && room.host === room.you) storage.set('plan', JSON.stringify(room.plan));
       if (me && room.players.length === 1) {

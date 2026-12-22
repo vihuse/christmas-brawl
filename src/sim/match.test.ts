@@ -120,6 +120,8 @@ describe('Match', () => {
         for (let time = 0; !world.over && time < 90; time += STEP) {
           match.step(new Map(), (id, { move }) => {
             const unit = world.all[id];
+            // Skeletons do stand guard. skeletonBrain.test.ts has their limits.
+            if (!unit.kind.player) return;
             const b = bots[id];
             const helpless = !unit.alive || unit.casting || unit.status.has('stun');
             const hittable = () => world.units.some((e) => e.team !== unit.team && e.alive && canSee(unit.team, e, world.units) && canHit(e, unit, world));
@@ -316,7 +318,7 @@ describe('Bot', () => {
   it('does not shake in whole matches either', () => {
     for (let seed = 1; seed <= 20; seed++) {
       const match = new Match(map, { teams: seed % 2 ? FFA.teams : [3, 3], ...FIRST_EXTRAS }, [], seed);
-      const meters = match.world.units.map(zigzagMeter);
+      const meters = match.world.all.map(zigzagMeter);
       for (let i = 0; i < 60 / STEP && !match.world.over; i++) {
         match.step(new Map(), (id, intent) => meters[id].add(intent));
       }

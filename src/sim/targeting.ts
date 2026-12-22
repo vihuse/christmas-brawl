@@ -1,4 +1,5 @@
 import { BOXES } from '../data/arena';
+import { TAP } from '../data/rules';
 import type { Arena } from './arena';
 import { segmentHitsBox, type Box, type Vec2 } from './collision';
 import type { Team, Unit } from './unit';
@@ -34,7 +35,7 @@ const asDrawn: Locate = (unit) => unit;
 
 /**
  * The nearest visible enemy, or null if there is none.
- * Enemies behind a rock or wall are picked only if no other is in the open.
+ * Enemies behind a rock or wall are picked only if no other is in the open. `TAP` may put players before skeletons.
  */
 export function autoAim(from: Unit, units: readonly Unit[], solids: readonly Box[], locate = asDrawn): AutoAimTarget | null {
   let best: AutoAimTarget | null = null;
@@ -47,7 +48,7 @@ export function autoAim(from: Unit, units: readonly Unit[], solids: readonly Box
     const dist = Math.hypot(dx, dz);
     if (dist > AUTO_AIM_RANGE || dist < 1e-6) continue;
     const blocked = solids.some((s) => segmentHitsBox(from, at, s) !== null);
-    const score = dist + (blocked ? AUTO_AIM_RANGE : 0);
+    const score = dist + (blocked ? AUTO_AIM_RANGE : 0) + (TAP.prefersPlayers && !u.kind.player ? 2 * AUTO_AIM_RANGE : 0);
     if (score >= bestScore) continue;
     bestScore = score;
     best = { dir: { x: dx / dist, z: dz / dist }, distance: dist };

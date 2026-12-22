@@ -1,8 +1,9 @@
 // One match: who plays in which team, with bots in the places nobody took.
 import { CHAMPIONS, type ChampionKey } from '../data/champions';
-import { MOST_SKELETONS, SKELETON, SKELETON_DEF } from '../data/helpers';
+import { SKELETON, SKELETON_DEF } from '../data/helpers';
 import type { TeamList } from '../data/modes';
 import { CHAMPION_KEYS, type ChampionPick } from '../data/picks';
+import type { UnitDef } from '../data/types';
 import { Bot } from './bot';
 import type { Plan } from './botPlan';
 import type { ArenaMap } from './map';
@@ -32,9 +33,10 @@ export class Match {
 
   /**
    * Boxes are there in every real match; only tests and the balance tool leave them out.
+   * `champions` are those that random may give, all if nothing is said.
    * The same seed and the same Intents always give the same match.
    */
-  constructor(map: ArenaMap, { teams, bots, boxes = true, skeletons, ...extras }: TeamList & WorldExtras, people: readonly Person[], private readonly seed: number) {
+  constructor(map: ArenaMap, { teams, bots, boxes = true, champions = CHAMPION_KEYS, ...extras }: TeamList & WorldExtras & { champions?: readonly ChampionKey[] }, people: readonly Person[], private readonly seed: number) {
     const random = seededRandom(seed);
     const waiting = [...people];
     const slots = teams.flatMap((size, i) => {
@@ -49,8 +51,8 @@ export class Match {
       return places.map(({ person, pick }) => {
         if (pick !== 'random') return { team, champion: pick, person };
         // A surprise for a person is any champion. Bots take one that their team does not have yet.
-        const free = person ? [] : CHAMPION_KEYS.filter((k) => !taken.includes(k));
-        const options = free.length ? free : CHAMPION_KEYS;
+        const free = person ? [] : champions.filter((k) => !taken.includes(k));
+        const options = free.length ? free : champions;
         const champion: ChampionKey = options[Math.floor(random() * options.length)];
         taken.push(champion);
         return { team, champion, person };
@@ -58,11 +60,13 @@ export class Match {
     });
     if (waiting.length) throw new Error(`No place for ${waiting.length} of the players`);
     // One more than can live at once, so that one can still fall while the next one rises.
-    const helpers: HelperSlot[] = skeletons ? slots.flatMap(({ team }, owner) => Array<HelperSlot>(MOST_SKELETONS + 1).fill({ team, owner, def: SKELETON_DEF, kind: SKELETON })) : [];
+    const helpers = slots.flatMap(({ team, champion }, owner) => {
+      const effect = (CHAMPIONS[champion] as UnitDef).skill?.effect;
+      return Array<HelperSlot>(effect?.kind === 'summon' ? effect.most + 1 : 0).fill({ team, owner, def: SKELETON_DEF, kind: SKELETON });
+    });
     this.world = new World(map, slots.map(({ team, champion }) => ({ team, def: CHAMPIONS[champion] })), { boxes, helpers, ...extras }, seed);
     this.brains = this.world.all.slice(slots.length).map((u) => new SkeletonBrain(u.id));
     for (const unit of this.world.players) unit.protect();
-    if (skeletons) for (const unit of this.world.players) for (let i = 0; i < MOST_SKELETONS; i++) this.world.summon(unit);
     this.people = people.map((p) => slots.findIndex((s) => s.person === p));
     // Random numbers of their own, so that names change nothing else in the match.
     this.names = matchNames(slots.map((s) => (s.person ? (s.person.name ?? 'Player') : null)), seededRandom(seed + 3));

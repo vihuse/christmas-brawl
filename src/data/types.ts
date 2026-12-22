@@ -102,11 +102,13 @@ export type SkillEffect =
   | { kind: 'shot'; shot: Shot }
   | { kind: 'self'; statuses: readonly StatusEffect[] }
   /** A circle on the floor that lasts. Needs the aim 'circle', which has its size. HP per second: team mates and the unit itself get `heal`, enemies lose `damage`. Each box and barrel in it gets `boxHits` hits once, when it appears. */
-  | { kind: 'area'; time: number; heal: number; damage: number; boxHits: number };
+  | { kind: 'area'; time: number; heal: number; damage: number; boxHits: number }
+  /** Brings `count` skeletons. Of more than `most` the oldest falls. */
+  | { kind: 'summon'; count: number; most: number };
 
 export interface SkillDef {
   name: string;
-  icon: 'arrow' | 'shield' | 'fury' | 'heal';
+  icon: 'arrow' | 'shield' | 'fury' | 'heal' | 'skull';
   /** Enemies to hit with basic attacks to charge it fully. Using it empties the charge. */
   chargeHits: number;
   /** How many basic hits each enemy hit by the skill itself counts as. 0 for none. */

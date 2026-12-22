@@ -5,7 +5,7 @@ import { SKELETON, SKELETON_DEF } from '../data/helpers';
 import { arena01 } from '../data/maps/arena01';
 import { Bot } from './bot';
 import { parseMap } from './map';
-import { Match } from './match';
+import { necromancers } from './necromancers';
 import { IDLE, type Intent, type Unit } from './unit';
 import { STEP, World } from './world';
 
@@ -74,11 +74,13 @@ describe('Bots among skeletons', () => {
   });
 
   it('hide from three skeletons about as rarely as from none', { timeout: 60_000 }, () => {
+    // A team of Necromancers with skeletons, and one that can bring none.
     const hiding = (skeletons: boolean) => {
       let hides = 0;
       let all = 0;
       for (let seed = 1; seed <= 30; seed++) {
-        const match = new Match(map, { teams: [2, 2], skeletons }, [], seed);
+        const match = necromancers(map, [2, 2], seed, {}, skeletons ? 3 : 0);
+        if (!skeletons) match.world.summon = () => null;
         for (let t = 0; !match.world.over && t < 60; t += STEP) {
           match.step(new Map());
           for (const u of match.world.players) {

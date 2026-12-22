@@ -1,6 +1,6 @@
 import { CHAMPIONS } from '../data/champions';
 import { EXTRA_KEYS, EXTRAS, type ExtraKey, teamsOf, TEAM_SIZES, type TeamSize } from '../data/modes';
-import { CHAMPION_KEYS, PICKS, type ChampionPick } from '../data/picks';
+import { CHAMPION_KEYS, mayPlayOnline, PICKS, type ChampionPick } from '../data/picks';
 import { Lobby } from '../net/lobby';
 import { NAME, type RoomMessage } from '../net/messages';
 import { teamColor } from '../render/teamColors';
@@ -202,6 +202,7 @@ export class Screens {
     const lobby = new Lobby(plan, players.map((p) => ({ ...p })));
     const me = players.find((p) => p.id === you)!;
     const isHost = you === host;
+    const friends = players.length > 1;
     const { teamSize } = plan;
     const inTeams = teamSize > 1;
     const sizes = TEAM_SIZES.map((size) => {
@@ -242,9 +243,9 @@ export class Screens {
       ? '<button class="main return">Back to the match</button>'
       : `<button class="main ready${ready.on ? ' on' : ''}">${escape(ready.label)}</button>`;
     const hint = `${note} ${busy ? 'A match is on. You play in the next one.' : ready.hint}`.trim();
-    const friends = code && !lobby.isFull ? `<button class="pill share">${canShare() ? 'Invite' : 'Copy link'}</button>` : '';
+    const invite = code && !lobby.isFull ? `<button class="pill share">${canShare() ? 'Invite' : 'Copy link'}</button>` : '';
 
-    this.show(`<header class="top"><button class="back">‹ ${code ? 'Leave' : 'Menu'}</button><h2>${code ? `Room ${escape(code)}` : 'Against bots'}</h2>${friends}</header>
+    this.show(`<header class="top"><button class="back">‹ ${code ? 'Leave' : 'Menu'}</button><h2>${code ? `Room ${escape(code)}` : 'Against bots'}</h2>${invite}</header>
       <div class="pills">${sizes.join('')}<i class="gap"></i>${extras.join('')}</div>
       <div class="teams size${teamSize}">${teams.join('')}</div>
       <div class="lobby-row">${start}<p class="hint">${escape(hint)}</p></div>`);
@@ -254,20 +255,20 @@ export class Screens {
     this.onTap('.extra', (i) => act.extra(EXTRA_KEYS[i], !plan[EXTRA_KEYS[i]]));
     this.onTap('button.switch', (_, e) => act.turn(teamOf(e), !lobby.isOn(teamOf(e))));
     this.onTap('.join', (_, e) => act.team(teamOf(e)));
-    this.onTap('.me', () => this.pickChampion('Your champion', me.champion ?? 'random', act.pick));
+    this.onTap('.me', () => this.pickChampion('Your champion', me.champion ?? 'random', friends, act.pick));
     this.onTap('button.bot', (_, e) => {
       const team = teamOf(e);
       const nth = Number((e.currentTarget as HTMLElement).dataset.nth);
-      this.pickChampion('Champion of the bot', lobby.picksIn(team)[nth], (pick) => act.pickBot(team, nth, pick));
+      this.pickChampion('Champion of the bot', lobby.picksIn(team)[nth], friends, (pick) => act.pickBot(team, nth, pick));
     });
     this.onTap('.ready', act.ready);
     this.onTap('.return', act.comeBack);
     this.onTap('.share', act.share);
   }
 
-  /** All champions to choose from, over the lobby, until one is tapped. */
-  private pickChampion(title: string, now: ChampionPick, act: (champion: ChampionPick) => void): void {
-    this.show(`<header class="top"><button class="back">‹ Back</button><h2>${title}</h2></header>${championRow(now)}`);
+  /** All champions to choose from, over the lobby, until one is tapped. @param friends some champions cannot play with others yet */
+  private pickChampion(title: string, now: ChampionPick, friends: boolean, act: (champion: ChampionPick) => void): void {
+    this.show(`<header class="top"><button class="back">‹ Back</button><h2>${title}</h2></header>${championRow(now, friends)}`);
     this.picking = true;
     this.onTap('.back', () => this.closePicker());
     this.onPick((champion) => {
@@ -360,10 +361,11 @@ export class Screens {
 }
 
 /** All champions to pick from. Their models are drawn into the empty windows, see ChampionStage. */
-function championRow(picked: ChampionPick): string {
+function championRow(picked: ChampionPick, friends = false): string {
   const all = PICKS.map((pick) => {
     const picture = pick === 'random' ? '<i class="surprise">?</i>' : `<i data-champion="${pick}"></i>`;
-    return `<button class="champion${pick === picked ? ' on' : ''}">${picture}<b>${pickName(pick)}</b></button>`;
+    const no = friends && !mayPlayOnline(pick);
+    return `<button class="champion${pick === picked ? ' on' : ''}" ${no ? 'disabled' : ''}>${picture}${no ? '<em>Only against bots</em>' : ''}<b>${pickName(pick)}</b></button>`;
   });
   return `<div class="champions">${all.join('')}</div>`;
 }

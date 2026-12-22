@@ -3,7 +3,7 @@ import { CHAMPIONS } from '../data/champions';
 import { GUARD, SKELETON, SKELETON_DEF } from '../data/helpers';
 import { arena01 } from '../data/maps/arena01';
 import { parseMap } from './map';
-import { Match } from './match';
+import { necromancers } from './necromancers';
 import { SkeletonBrain } from './skeletonBrain';
 import { IDLE, type Intent, type Unit } from './unit';
 import { STEP, World } from './world';
@@ -145,7 +145,7 @@ describe('SkeletonBrain', () => {
     const map = parseMap(arena01);
     for (const teams of [[1, 1], [1, 1, 1, 1], [3, 3]]) {
       for (let seed = 1; seed <= 5; seed++) {
-        const match = new Match(map, { teams, skeletons: true, meteors: true }, [], seed);
+        const match = necromancers(map, teams, seed, { meteors: true });
         const { world } = match;
         const track = new Map<number, { x: number; z: number; still: number; last: Intent['move'] | null; side: number; swings: number[] }>();
         for (let t = 0; !world.over && t < 90; t += STEP) {
