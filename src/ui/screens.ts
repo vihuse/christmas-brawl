@@ -72,6 +72,8 @@ export interface ResultView {
   next: ReadyButton & { go(): void };
   back: () => void;
   backLabel: string;
+  /** Watches the others: null once the match is over, and undefined if it was over from the start. */
+  watch?: (() => void) | null;
   /** A few lines about the match, only with debug numbers on, and what their Copy button copies. */
   stats: { lines: string[]; copy: () => Promise<boolean> };
 }
@@ -321,7 +323,7 @@ export class Screens {
   }
 
   /** How it went: my champion with my mates, and what everyone did. */
-  result({ title, rows, first, next, back, backLabel, stats }: ResultView): void {
+  result({ title, rows, first, next, back, backLabel, watch, stats }: ResultView): void {
     const lines = stats.lines.length ? stats.lines : null;
     const me = rows.find((r) => r.me)!;
     const mates = rows.filter((r) => r.team === me.team && !r.me);
@@ -329,9 +331,10 @@ export class Screens {
     const fighters = [...mates.slice(0, 1), me, ...mates.slice(1)].map(
       (r) => `<div class="fighter${r.me ? ' me' : ''}"><i data-champion="${r.champion}" ${first ? 'data-attack' : ''}></i><b>${escape(r.name)}</b></div>`,
     );
-    this.show(`<div class="result">
+    this.show(`<div class="result${watch === undefined ? '' : ' with-watch'}">
         <div class="result-side"><h1>${title}</h1>
           <div class="fighters">${fighters.join('')}</div>
+          ${watch === undefined ? '' : `<button class="watch-others"${watch ? '' : ' disabled'}>Watch</button>`}
           <div class="choices"><button class="main ready${next.on ? ' on' : ''}">${escape(next.label)}</button><button class="back">${backLabel}</button></div>
           <p class="hint">${escape(next.hint)}</p>
         </div>
@@ -343,6 +346,7 @@ export class Screens {
       </div>`);
     this.onTap('.main', next.go);
     this.onTap('.back', back);
+    if (watch) this.onTap('.watch-others', watch);
     this.onCopy(stats.copy);
   }
 

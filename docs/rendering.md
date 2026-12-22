@@ -38,6 +38,8 @@ The rules that always count are in `CLAUDE.md`. Change this file when you change
 - `src/ui/scoreLine.ts` at the top right during a match: own kills, deaths (not in a free-for-all, here nor in the end table) and assists, and how many players or teams are left.
 - The result screen is a menu, so the arena is not drawn: my champion and my mates as live models, and a table of everyone (`src/ui/scoreTable.ts`) that goes on while others still
   fight. Eight rows fit on a phone 330 px high, also with debug numbers. The star is for the most `points` (`BEST` in `rules.ts`).
+- "Watch" on the result screen, while others still fight (`Game.goesOn`): the arena again, with `src/ui/watchBar.ts` instead of the controls. The phase stays `result`. The camera follows one living player whom
+  the own team sees (`src/render/watch.ts`), a tap takes the next. If that one goes into a bush it stays where they were seen last, for `CAMERA.stayAtBush`, then takes another. At the end the table comes by itself.
 - With debug numbers on, the result screen also shows the numbers of the whole match (`src/ui/matchReport.ts`) with one Copy
   button: what playtesters send. The last 10 are kept on the device (`src/ui/lastMatches.ts`),
   under "Last matches" in the menu.

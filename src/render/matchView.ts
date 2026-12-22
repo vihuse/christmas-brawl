@@ -21,6 +21,7 @@ import { SpawnMarks } from './spawnMarks';
 import { teamColor } from './teamColors';
 import { TrapViews } from './trapViews';
 import { UnitView } from './unitView';
+import { isWatchable, nextToWatch } from './watch';
 import { Vfx, type IconKind } from './vfx';
 
 /** A unit as drawn this frame, for the HP bars. */
@@ -88,6 +89,14 @@ export class MatchView {
   /** Seconds since the followed unit died. */
   private atBody = 0;
   private mine!: UnitView;
+  /** The player is out and watches the others. */
+  private watching = false;
+  /** They want to see the next one. */
+  private skip = false;
+  /** Seconds since the followed unit went out of sight, while watching. */
+  private lostFor = 0;
+  /** Where it was seen last. The camera must not give away where someone hides. */
+  private readonly lastSeen: Vec2 = { x: 0, z: 0 };
 
   /** @param me the player's unit */
   constructor(
@@ -135,6 +144,8 @@ export class MatchView {
     // Who comes back into a match may still wait for their respawn.
     this.mine = this.units.find((v) => v.unit === me) ?? this.add(me);
     this.followed = this.mine;
+    this.watching = false;
+    this.lostFor = 0;
     this.view.follow(this.followed.pose, { x: 0, y: 0 }, null, Infinity);
   }
 
@@ -202,13 +213,17 @@ export class MatchView {
 
     // A body stays in view for a moment before the camera moves on to a team mate.
     this.atBody = this.followed.unit.alive ? 0 : this.atBody + dt;
-    if (me.alive) this.watch(this.mine);
+    if (this.watching) this.watchOthers(dt);
+    else if (me.alive) this.watch(this.mine);
     else if (this.atBody >= CAMERA.stayAtBody) {
       const mate = this.units.find((v) => v.unit.team === this.team && v.unit.alive && v.unit.kind.player);
       if (mate) this.watch(mate);
     }
-    const { pose, unit } = this.followed;
-    this.arena.update(world.arena, unit.bush && unit.alive ? pose : null, dt);
+    const { unit } = this.followed;
+    const isSeen = this.lostFor === 0 || !unit.alive;
+    const pose = isSeen ? this.followed.pose : this.lastSeen;
+    if (isSeen) Object.assign(this.lastSeen, { x: pose.x, z: pose.z });
+    this.arena.update(world.arena, isSeen && unit.bush && unit.alive ? pose : null, dt);
 
     const aim = me.alive ? aiming : null;
     this.indicator.update(pose, aim, world.solids);
@@ -223,7 +238,40 @@ export class MatchView {
     vfx.draw(this.camera);
   }
 
-  private readonly isTrapSeen = (trap: Trap) => seesTrap(this.team, trap, this.world.units);
+  /** Follows other players from now on, for someone who is out, or not any more. */
+  spectate(on: boolean): void {
+    this.watching = this.skip = on;
+    this.lostFor = 0;
+  }
+
+  /** The next player, while watching. */
+  watchNext(): void {
+    this.skip = true;
+  }
+
+  /** Whom the camera follows, and whether they are out of sight. */
+  get watched(): { unit: Unit; isHidden: boolean } {
+    return { unit: this.followed.unit, isHidden: this.lostFor > 0 && this.followed.unit.alive };
+  }
+
+  /** Stays with a player while they live and can be seen, and a moment longer. */
+  private watchOthers(dt: number): void {
+    const { units } = this.world;
+    const { unit } = this.followed;
+    const isThere = isWatchable(this.team, unit, units);
+    // Seen again, maybe somewhere else.
+    if (isThere && this.lostFor > 0) this.view.change();
+    this.lostFor = isThere ? 0 : this.lostFor + Math.max(dt, 1e-6);
+    if (!this.skip && this.lostFor < (unit.alive ? CAMERA.stayAtBush : CAMERA.stayAtBody)) return;
+    this.skip = false;
+    const next = nextToWatch(this.team, unit.id, units);
+    if (!next) return;
+    this.watch(this.units.find((v) => v.unit === next)!);
+    this.lostFor = 0;
+  }
+
+  /** Who is out sees no traps, so that they cannot tell anyone. */
+  private readonly isTrapSeen = (trap: Trap) => !this.isOut(this.team) && seesTrap(this.team, trap, this.world.units);
 
   private readonly isOut = (team: Team) => this.world.resultFor(team) !== 'playing';
 

@@ -126,6 +126,13 @@
 .screen .fighter.me i { height: clamp(120px, 40vh, 330px); }
 .screen .fighter b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: clamp(12px, 3.6vh, 17px); }
 .screen .fighter.me b { color: #ffd23f; }
+/* While others still play. It leaves its place empty when they are done, so that nothing moves. */
+.screen .watch-others { width: 100%; min-height: clamp(42px, 12vh, 56px); border-radius: 28px; background: #2f7dff; font-size: clamp(15px, 4.8vh, 20px); font-weight: 700; }
+.screen .watch-others:disabled { visibility: hidden; }
+.screen .with-watch .result-side { gap: clamp(4px, 1.6vh, 14px); }
+.screen .with-watch h1 { font-size: clamp(26px, min(10vh, 5.6vw), 60px); }
+.screen .with-watch .fighter i { height: clamp(76px, 25vh, 220px); }
+.screen .with-watch .fighter.me i { height: clamp(92px, 30vh, 280px); }
 .screen .result .choices { gap: 10px; width: 100%; }
 .screen .result .choices button { flex: 1 1 0; min-width: 0; min-height: clamp(46px, 14vh, 64px); padding: 0 6px; font-size: clamp(13px, min(4.4vh, 1.95vw), 20px); white-space: nowrap; }
 .screen .result .choices .main { flex-grow: 1.2; }

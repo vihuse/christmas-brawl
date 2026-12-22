@@ -19,7 +19,7 @@ import { canSee, seesTrap } from '../sim/targeting';
 import type { ArenaMap } from '../sim/map';
 import { Match } from '../sim/match';
 import type { Intent, Unit } from '../sim/unit';
-import { isArenaEvent, STEP, type SimEvent } from '../sim/world';
+import { isArenaEvent, STEP, type SimEvent, type World } from '../sim/world';
 import { ActivityWatch, IDLE_LIMIT } from './idle';
 import { InputQueue } from './inputQueue';
 import { Lobby, type LobbyPlan } from './lobby';
@@ -234,7 +234,7 @@ export class Room {
     for (const player of this.players) {
       const { unit } = player;
       if (!unit || !player.playing || !player.line) continue;
-      for (const e of events) if (mayKnow(unit, e, units)) player.events.push([this.tick, asKnown(unit, e, match.world.all)]);
+      for (const e of events) if (mayKnow(unit, e, units)) player.events.push([this.tick, asKnown(unit, e, match.world)]);
       if (this.tick % SNAPSHOT_EVERY === 0) this.sendSnapshot(player, unit, match);
     }
     if (this.endIn < 0 && (this.decided() || this.tick - this.heard > IDLE_STEPS)) this.endIn = END_STEPS;
@@ -677,7 +677,8 @@ export class Room {
     const scored = JSON.stringify(scores);
     const isNew = scored !== player.scored;
     player.scored = scored;
-    const traps = world.traps.filter((t) => seesTrap(me.team, t, units)).map(({ id, owner, x, z, arming }): WireTrap => [id, owner, round(x), round(z), arming > 0 ? 0 : 1]);
+    // Who is out may watch, and tell others what they see.
+    const traps = (isOut ? [] : world.traps).filter((t) => seesTrap(me.team, t, units)).map(({ id, owner, x, z, arming }): WireTrap => [id, owner, round(x), round(z), arming > 0 ? 0 : 1]);
     const trapped = JSON.stringify(traps);
     const otherTraps = trapped !== player.trapped;
     player.trapped = trapped;
@@ -725,10 +726,10 @@ function mayKnow(me: Unit, event: SimEvent, units: readonly Unit[]): boolean {
   return unit !== undefined && canSee(me.team, unit, units);
 }
 
-/** Everyone may see a trap go off, but only its owner learns about victims whom their team does not see. */
-function asKnown(me: Unit, event: SimEvent, all: readonly Unit[]): SimEvent {
-  if (event.type !== 'trapBlast' || event.unit === me.id) return event;
-  return { ...event, caught: event.caught.filter((id) => canSee(me.team, all[id], all)) };
+/** Everyone may see a trap go off, but only its owner learns about victims whom their team does not see, and not once they are out. */
+function asKnown(me: Unit, event: SimEvent, world: World): SimEvent {
+  if (event.type !== 'trapBlast' || (event.unit === me.id && world.resultFor(me.team) === 'playing')) return event;
+  return { ...event, caught: event.caught.filter((id) => canSee(me.team, world.all[id], world.units)) };
 }
 
 function packUnit({ id, x, z, facing, gait, hp, regenerating, status }: Unit): WireUnit {

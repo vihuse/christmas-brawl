@@ -11,6 +11,8 @@ export const CAMERA = {
   changeTime: 0.3,
   /** Seconds that the player sees their own body before that. */
   stayAtBody: 0.8,
+  /** Who watches after they are out: seconds that the view waits for a player who went into a bush, before it goes to another. */
+  stayAtBush: 3,
   /** Mouse only: how far the view shifts towards the cursor at most, in world units. */
   lookAhead: { x: 2.2, z: 1.8 },
   /** The view centre stays this far from the near and far arena edges, so little outside shows. */

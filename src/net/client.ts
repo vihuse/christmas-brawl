@@ -39,6 +39,8 @@ export class OnlineClient {
   onMatch: (match: OnlineMatch) => void = () => {};
   /** The server closes the line, and it makes no sense to try again at once. */
   onBye: (why: Goodbye) => void = () => {};
+  /** This player is out and watches the others, so a line without snapshots is dead then too. */
+  watching = false;
   private match: OnlineMatch | null = null;
   private startAt: number | null = null;
   private now = 0;
@@ -105,7 +107,7 @@ export class OnlineClient {
   /** In a match, and nothing has come for a while: the line is gone, even if nobody said so. */
   get dead(): boolean {
     const { match } = this;
-    return match !== null && match.world.resultFor(match.me.team) === 'playing' && this.now - this.lastSnapshot > DEAD_AFTER;
+    return match !== null && (this.watching || match.world.resultFor(match.me.team) === 'playing') && this.now - this.lastSnapshot > DEAD_AFTER;
   }
 
   /** Call every frame. @param now seconds, the local clock */

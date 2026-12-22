@@ -914,3 +914,54 @@ describe('Room: who is dead in a team', () => {
     expect(a.snapshot!.me).not.toBeNull();
   });
 });
+
+describe('Room: who is out and watches', () => {
+  it('gets everyone in the open, but nobody in a bush, no traps, and no names of those that one caught', () => {
+    const rig = new Rig();
+    const a = rig.connect('Ana', EMPTY);
+    const [b, c] = [rig.connect('Bo'), rig.connect('Cy')];
+    for (const p of [a, b, c]) p.say({ t: 'pick', champion: 'trapper' });
+    rig.go(a, b, c);
+    const { world } = rig.room.current!;
+    const [mine, hidden, open] = world.players;
+    const { effect } = mine.def.skill!;
+    if (effect.kind !== 'trap') throw new Error('not a trap');
+    for (const u of world.players) u.status.clear();
+    const spot = map.bushes[0].tiles[0];
+    const hold = { x: 0, z: 0 };
+    const play = (seconds: number) => {
+      for (let i = 0; i < seconds * 30; i++) {
+        Object.assign(hidden, spot);
+        Object.assign(open, hold);
+        rig.play(1 / 30, a, b, c);
+      }
+    };
+    // One of mine that already works, one of someone who hides, one that is just put in the open.
+    world.setTrap(Object.assign(Object.create(mine), { x: 5, z: 5 }), effect);
+    world.setTrap(Object.assign(Object.create(mine), { x: 0.5, z: 0 }), effect);
+    play(0.2);
+    world.damage(mine, 1e9);
+    play(0.5);
+    let from = a.got.length;
+    const snapshots = () => a.got.slice(from).filter((m): m is Snapshot => m.t === 'snap');
+    world.setTrap(open, effect);
+    play(3);
+    expect(world.resultFor(mine.team)).toBe('lost');
+    const snaps = snapshots();
+    expect(snaps.length).toBeGreaterThan(30);
+    expect(snaps.every((s) => s.units.some(([id]) => id === open.id))).toBe(true);
+    expect(snaps.flatMap((s) => s.units).filter(([id]) => id === hidden.id)).toEqual([]);
+    expect(snaps.flatMap((s) => s.traps ?? [])).toEqual([]);
+    const blast = snaps.flatMap((s) => s.events).filter(([, e]) => e.type === 'trapBlast');
+    expect(blast).toMatchObject([[expect.any(Number), { unit: mine.id, caught: [open.id] }]]);
+    // The others still play, so there is something to watch.
+    expect(rig.room.playing).toBe(true);
+    // Now someone hidden is caught, but nothing hurts them, so nobody sees them.
+    hidden.addStatus({ kind: 'shield', time: 9, amount: 1 });
+    world.setTrap(Object.assign(Object.create(mine), { ...spot }), effect);
+    from = a.got.length;
+    play(1.5);
+    const later = snapshots().flatMap((s) => s.events).filter(([, e]) => e.type === 'trapBlast');
+    expect(later).toMatchObject([[expect.any(Number), { caught: [] }]]);
+  });
+});

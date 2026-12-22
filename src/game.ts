@@ -32,6 +32,7 @@ import { RespawnCount } from './ui/respawnCount';
 import { ScoreLine } from './ui/scoreLine';
 import { scoreRows } from './ui/scoreTable';
 import { TrapNote } from './ui/trapNote';
+import { WatchBar } from './ui/watchBar';
 import { canShare, placeName, Screens, type LobbyActions, type LobbyView, type ReadyButton } from './ui/screens';
 import { storage } from './ui/storage';
 import { SkillIcon } from './ui/skillIcon';
@@ -154,6 +155,7 @@ export class Game {
   private readonly mateFaces: MateFaces;
   private readonly scoreLine: ScoreLine;
   private readonly trapNote: TrapNote;
+  private readonly watchBar: WatchBar;
   private readonly screens: Screens;
   private phase: Phase = 'menu';
   /** The last setup of this player without friends: where a new room starts from, and the game if the server is away. */
@@ -190,8 +192,16 @@ export class Game {
   private note = '';
   /** The match on the server that this player is in, also while the line is lost. */
   private inside: OnlineMatch | null = null;
-  /** What the result screen shows, to draw it again when someone else becomes host. */
-  private redrawResult: (() => void) | null = null;
+  /** Draws the result screen again if something on it changed, or in any case. */
+  private redrawResult: ((always?: boolean) => void) | null = null;
+  /** This player is out and watches the others, instead of the result screen. */
+  private watching = false;
+  /** What the result screen shows says that there is something to watch. */
+  private canWatch = false;
+  /** Seconds since the match that they watched ended. */
+  private watchedEnd = 0;
+  /** The big words of the result, such as "5th place". */
+  private title = '';
   /** What the table of the result showed last. */
   private scored = '';
   /** Seconds since the table of the result was last looked at. */
@@ -249,10 +259,11 @@ export class Game {
     this.mateFaces = new MateFaces(overlay);
     this.scoreLine = new ScoreLine(overlay);
     this.trapNote = new TrapNote(overlay);
+    this.watchBar = new WatchBar(overlay, { next: () => this.view.watchNext(), table: () => this.toTable() });
     this.screens = new Screens(overlay);
     onGameKey((e) => {
       if (e.repeat || this.phase === 'menu') return;
-      if (e.code === 'KeyR' && this.phase !== 'lobby') this.rematch();
+      if (e.code === 'KeyR' && this.phase !== 'lobby' && !this.watching) this.rematch();
       if (e.code === 'Escape') this.back();
     });
     // Back from another app, or on another network: find out at once whether the line still works.
@@ -302,7 +313,7 @@ export class Game {
 
   /** Where the champions of the menu or the result on the screen go. Null during a match. */
   get menuModels(): readonly HTMLElement[] | null {
-    return this.phase === 'playing' ? null : this.screens.models;
+    return this.phase === 'playing' || this.watching ? null : this.screens.models;
   }
 
   /** @param problem why the player is here, if it was not their choice */
@@ -333,7 +344,8 @@ export class Game {
 
   /** The ✕ and Esc: from a match to the lobby, from there to the menu. */
   back(): void {
-    if (this.phase !== 'lobby') this.toLobby();
+    if (this.watching) this.toTable();
+    else if (this.phase !== 'lobby') this.toLobby();
     else if (!this.screens.closePicker()) this.menu();
   }
 
@@ -720,8 +732,9 @@ export class Game {
     this.view.update(this.events, look, aiming, dt, alpha);
     if (this.view.hitStop) this.frozen = this.view.hitStop;
     const inMatch = this.phase === 'playing';
-    if (inMatch) this.numbers.update(this.view.hits, this.camera, dt);
-    this.hud.update(inMatch ? this.view.shown : NO_UNITS, play.names, this.camera);
+    const isShown = inMatch || this.watching;
+    if (isShown) this.numbers.update(this.view.hits, this.camera, dt);
+    this.hud.update(isShown ? this.view.shown : NO_UNITS, play.names, this.camera);
     this.skillIcon.update(this.phase === 'playing' && play.me.alive ? play.me : null);
     this.countDown();
     const { me, world } = play;
@@ -732,6 +745,7 @@ export class Game {
     this.mateFaces.update(hope ? this.view.mates : NO_MATES, this.camera, frameTime);
     this.scoreLine.update(inMatch ? world.scores[me.id] : null, Math.max(1, this.teams.length - world.places.size), this.teams[0] > 1);
     this.followScores(frameTime);
+    this.followOthers(frameTime);
     this.trapNote.update(inMatch ? this.events : null, me, play.names, frameTime);
     this.updateStatus();
   }
@@ -761,10 +775,51 @@ export class Game {
     if (this.endedFor >= RESULT_DELAY) this.showResult();
   }
 
+  /** Others still fight, and can be watched. On the server a match ends once every person there is out. */
+  private get goesOn(): boolean {
+    const { world, online } = this.play;
+    const room = this.online?.room;
+    return ![...world.places.values()].includes(1) && (!online || (room?.playing === true && room.busy));
+  }
+
+  private watch(): void {
+    if (!this.goesOn) return;
+    this.watching = true;
+    this.watchedEnd = 0;
+    if (this.online) this.online.watching = true;
+    this.screens.hide();
+    this.view.spectate(true);
+  }
+
+  private stopWatching(): void {
+    if (!this.watching) return;
+    this.watching = false;
+    if (this.online) this.online.watching = false;
+    this.numbers.clear();
+    this.view.spectate(false);
+    this.watchBar.update(null);
+  }
+
+  /** From watching back to the result. */
+  private toTable(): void {
+    this.stopWatching();
+    this.redrawResult?.(true);
+  }
+
+  /** Says whom the player watches. After the end, or when the line is lost, the table comes by itself. */
+  private followOthers(dt: number): void {
+    if (!this.watching) return;
+    this.watchedEnd = this.goesOn ? 0 : this.watchedEnd + dt;
+    if (this.watchedEnd >= RESULT_DELAY) return this.toTable();
+    const { unit, isHidden } = this.view.watched;
+    this.watchBar.update(this.title, unit === this.play.me ? '' : this.play.names[unit.id], isHidden);
+  }
+
   /** Others may still fight behind the result: their numbers and places go on. */
   private followScores(dt: number): void {
-    if (this.phase !== 'result' || (this.scoresAge += dt) < SCORES_EVERY) return;
+    if (this.phase !== 'result' || this.watching || (this.scoresAge += dt) < SCORES_EVERY) return;
     this.scoresAge = 0;
+    if (this.goesOn !== this.canWatch) this.redrawResult?.();
     const text = JSON.stringify([this.play.world.scores, [...this.play.world.places]]);
     if (text === this.scored) return;
     this.scored = text;
@@ -777,13 +832,21 @@ export class Game {
     const result = world.resultFor(me.team);
     const place = world.places.get(me.team)!;
     const title = result === 'won' ? 'Victory!' : result === 'draw' ? 'Draw' : this.teams.length > 2 ? `${placeName(place)} place` : 'Defeat';
+    this.title = title;
     this.setPhase('result');
     this.numbers.clear();
     this.controls.play(null);
     const { report } = this;
     const { lines } = report;
     saveMatch({ at: Date.now(), result: `${title} ${matchName(this.teams)}.`, lines: report.allLines });
+    const couldWatch = this.goesOn;
+    /** Everything on it that can change, apart from the table. */
+    const state = () => {
+      const { label, hint } = this.readyButton;
+      return `${label}${hint}${!this.alone && this.online?.room?.busy ? 'The others still play. ' : ''}${this.goesOn}`;
+    };
     const draw = (first = false) => {
+      this.canWatch = this.goesOn;
       const room = this.alone ? null : this.online?.room;
       const others = room?.busy ? 'The others still play. ' : '';
       const { label, on, hint } = this.readyButton;
@@ -794,17 +857,15 @@ export class Game {
         next: { label, on, hint: others + hint, go: () => this.rematch() },
         back: () => this.toLobby(),
         backLabel: this.room ? 'Room' : 'Change game',
+        ...(couldWatch && { watch: this.goesOn ? () => this.watch() : null }),
         stats: { lines, copy: () => copyText(report.text(this.device())) },
       });
-      return label + hint + others;
+      return state();
     };
     let shown = draw(true);
     // Someone is ready, or the others are done: only then, so that a tap on Copy stays visible.
-    this.redrawResult = () => {
-      const room = this.online?.room;
-      const { label, hint } = this.readyButton;
-      const next = label + hint + (!this.alone && room?.busy ? 'The others still play. ' : '');
-      if (next !== shown) shown = draw();
+    this.redrawResult = (always = false) => {
+      if (!this.watching && (always || state() !== shown)) shown = draw();
     };
   }
 
@@ -818,6 +879,7 @@ export class Game {
   }
 
   private setPhase(phase: Phase): void {
+    if (phase !== 'result') this.stopWatching();
     this.phase = phase;
     document.body.classList.toggle('playing', phase === 'playing');
     // Only in the menus may the page reload itself for a new build; in a room it would leave it.

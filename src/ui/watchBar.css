@@ -1,0 +1,51 @@
+/* The whole screen takes taps. The settings button is above it. */
+.watch {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  color: #fff;
+  text-align: center;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+}
+.watch[hidden] { display: none; }
+.watch .bar {
+  position: absolute;
+  top: calc(8px + env(safe-area-inset-top));
+  left: 50%;
+  translate: -50%;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  max-width: 70%;
+  padding: 0 0 0 16px;
+  border-radius: 22px;
+  background: #241f38c0;
+  font-size: clamp(13px, 4vh, 18px);
+  white-space: nowrap;
+}
+.watch b { color: #ffd23f; }
+/* Always as wide, so that the button stays where it is. */
+.watch span { width: 11.5em; overflow: hidden; text-align: left; text-overflow: ellipsis; }
+.watch button {
+  min-width: 88px;
+  min-height: 44px;
+  border: 0;
+  border-radius: 22px;
+  background: #ffd23f;
+  color: #2b2540;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.watch p {
+  position: absolute;
+  bottom: calc(10px + env(safe-area-inset-bottom));
+  left: 0;
+  right: 0;
+  margin: 0;
+  font-size: clamp(12px, 3.6vh, 16px);
+  text-shadow: 0 1px 3px #241f38, 0 0 6px #241f38;
+}
