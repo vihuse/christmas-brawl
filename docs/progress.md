@@ -4,8 +4,8 @@ One entry per milestone, newest first. How things work now is in `CLAUDE.md`.
 Everything before M7 is in [progress-old.md](progress-old.md).
 
 ## Last values before the release (2026-12-23)
-- From the user: Gregor does 22 damage instead of 30, Jatems' traps last 60 s instead of 30. `PROTOCOL` stays 17.
-- 832 bot matches in all setups ended, the longest after 315 s. HikkenDJ wins 60% of 200 bot duels against Gregor now, 46% before; a typical one takes 15 s.
+- From the user: Gregor has 270 HP instead of 290 and does 22 damage instead of 30. Jatems' traps last 60 s instead of 30 and charge with 3 hits instead of 4. `PROTOCOL` stays 17.
+- 896 bot matches in all setups ended, the longest after 431 s, a 3 v 3. HikkenDJ wins 67% of 200 bot duels against Gregor now, 46% before; a typical one takes 14 s.
 
 ## Release, step 6: the last round (2026-12-22)
 - Aimed traps, and who is out stays in the match, see [release-plan.md](release-plan.md). `PROTOCOL` 17.

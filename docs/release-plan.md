@@ -47,7 +47,7 @@ If something here gets risky, the Trapper is left out.
 - [x] Shielded units set a trap off too, but only those without a shield are hurt. The trap itself bites, no more icon over the victims. Bots aim them simply.
 - [x] Who is out stays in the match: the camera goes to the killer or the nearest player, "Results" opens the table. At the end everyone sees the last kill for 2 s, then the table comes.
 - [x] Bot matches and the online test with 6 players again. Page and server are on `main`.
-- [x] Last values from the user, 2026-12-23: Gregor does 22 damage instead of 30, traps last 60 s instead of 30.
+- [x] Last values from the user, 2026-12-23: Gregor has 270 HP instead of 290 and does 22 damage instead of 30, traps last 60 s instead of 30 and charge with 3 hits instead of 4.
 - From here on only bugs are fixed. It waits for "release".
 
 ## The way back
@@ -55,7 +55,8 @@ Page and server have to be from the same row, or players read "There is a new ve
 
 | Version | Page (commit) | Server (version id) | `PROTOCOL` |
 |---|---|---|---|
-| Gregor 22 damage, traps 60 s | `f8776a2` or later | `d0f99c2d-321f-40ef-b3f1-cfa7aa903baa` | 17 |
+| Gregor 270 HP, traps charge with 3 hits | `a6a7c16` or later | `343edd61-74d9-4e89-9e6e-77cb1a813c52` | 17 |
+| Gregor 22 damage, traps 60 s | `f8776a2` or `a0beb91` | `d0f99c2d-321f-40ef-b3f1-cfa7aa903baa` | 17 |
 | Aimed traps, who is out stays in the match | `8f5ad50` or `c63815e` | `18f80684-47c6-432f-9bb3-7adab8daa125` | 17 |
 | Jatems, new traps, Watch | `1be0efe` to `9c67fb5` | `cf808599-0432-48c0-8b8d-a0111d0f9c64` | 16 |
 | With the first Trapper, no Watch | `4fab771` or `d2f9fc2` | `1338abdf-7523-434c-a123-4325ac81a222` | 15 |
