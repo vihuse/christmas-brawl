@@ -11,6 +11,7 @@
     "test": "vitest run",
     "balance": "node scripts/balance.mjs",
     "inspect-assets": "node --experimental-strip-types scripts/inspect-assets.ts assets_raw > docs/assets.md",
+    "copy-clips": "node --experimental-strip-types scripts/copy-clips.ts",
     "dev:server": "wrangler dev",
     "deploy:server": "wrangler deploy",
     "check:server": "wrangler types server/worker-configuration.d.ts && tsc -p server",

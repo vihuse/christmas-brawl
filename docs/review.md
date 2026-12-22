@@ -10,14 +10,14 @@ built page in the desktop browser with a slowed-down network. All of that is rem
 |---|---|---|---|
 | 1 | A locked phone in the room makes friends wait 1 to 2 minutes | small | **done** |
 | 2 | One file that fails to load stops the game for good, without a message | small | **done** |
-| 3 | 8.5 MB to download, 3.0 MB would do | medium | now |
+| 3 | 8.5 MB to download, 3.0 MB would do | medium | **done** |
 | 4 | The page crashes on a unit that was not there at the start | medium | before the first skeleton |
 | 5 | The rules take every unit for a player | medium | before the first skeleton |
 | 6 | Bots fear skeletons as much as players | medium | with the first skeleton |
 | 7 | One error on the server freezes a room for good | small | **done** |
 | 8 | A server restart ends a match without a word | small | **done** |
 | 9 | Reconnecting has no tests on the side of the page | medium | before the next online feature |
-| 10 | Every visit asks the server again about all files | small | with 3 |
+| 10 | Every visit asks the server again about all files | small | **done** |
 
 ## 1. A locked phone in the room makes friends wait 1 to 2 minutes
 **Done on 2026-12-22**, with a change by the user: after 15 s hidden, a player no longer blocks the others, but keeps their place, and the host role for
@@ -46,6 +46,9 @@ built page in the desktop browser with a slowed-down network. All of that is rem
 - **Size:** small.
 
 ## 3. 8.5 MB to download, 3.0 MB would do
+**Done on 2026-12-22.** The first visit now downloads **2.83 MB** (measured as below: 3.9 s instead of 8.4 s). `npm run copy-clips` writes the 19 clips into one
+file of 0.5 MB; all their tracks are identical to the originals. A test fails if a clip is named in the code but not copied.
+
 - **Problem:** yes, models that the game does not use yet are loaded too.
 
   | What | Now | Needed |
@@ -151,6 +154,9 @@ The page already checked the line after 4 s without a snapshot (`OnlineClient.de
 - **Size:** medium.
 
 ## 10. Every visit asks the server again about all files
+**Done on 2026-12-22.** A second visit makes 2 small requests instead of 66. Each folder of files has a hash of its content in its name, so a changed file
+always has a new address, and the page itself is still asked for every time.
+
 - **Problem:** the files are in the cache of the phone, but Netlify tells the browser to ask each time whether they are still good
   (`max-age=0, must-revalidate`, read from the test site).
 - **Proof:** a second visit made **66 requests, 64 of them answered "not changed"**. With 80 ms delay that took 1.2 s for almost no data. On a slow
@@ -183,7 +189,7 @@ The page already checked the line after 4 s without a snapshot (`OnlineClient.de
 - Loading time on mobile data.
 
 ## Suggested order
-1. Findings 1, 2, 7 and 8: small, and friends notice them.
-2. Findings 3 and 10 together.
+1. Findings 1, 2, 7 and 8: small, and friends notice them. **Done.**
+2. Findings 3 and 10 together. **Done.**
 3. Finding 9.
 4. Findings 4, 5 and 6 as the first step of the work on skeletons, not before.

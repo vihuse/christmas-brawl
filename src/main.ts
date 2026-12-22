@@ -98,7 +98,7 @@ function localServer(): LocalServer | undefined {
 
 async function start() {
   keepUpdated();
-  const lib = await loadAssets((d, t) => setStatus(`Loading assets: ${d}/${t}`));
+  const lib = await loadAssets((d, t) => setStatus(`Loading assets: ${d}/${t}`), params.has('assets'));
   let view: { camera: THREE.PerspectiveCamera; update: (dt: number) => void };
   let shell: MobileShell | undefined;
   let game: Game | undefined;

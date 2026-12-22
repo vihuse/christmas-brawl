@@ -29,6 +29,8 @@ Before you work on one of these, read its file. Change it too when you change ho
   `src/data/arena.ts` by playing**: never tune it from bot matches. Meteors are an experiment that may go.
 - **M9.1 built**: Barbarian and Healer. **The user tests them and tunes their values.** M9.2 (Necromancer and Shadow) is planned, not built: wait for
   the user's OK, and the decision about the Shadow.
+- **Review done** ([docs/review.md](docs/review.md)): findings 1, 2, 3, 7, 8 and 10 are built, **the user tests them on the phone**. 4, 5 and 6 come before or with the
+  first skeleton, 9 before the next online feature.
 - **Next:** M9.2, M8.2 (rare effects), M10 (boss, bigger map). Target: about 2 minutes per match with real players, tuned by the
   user from real matches. Bot matches only find crashes and endless matches.
 - The public site is behind `main`: `release` still has the Archer at 140 HP.
@@ -52,6 +54,7 @@ Before you work on one of these, read its file. Change it too when you change ho
 Vite + TypeScript + three.js.
 - `npm run dev` to play, `npm run dev:phone` to also open it from a phone on the same Wi-Fi. `npm test`, `npm run build`.
 - `npm run balance` plays 200 Archer against Tank bot duels; `npm run balance tank.hp=290` also tries that change, `a=1+b=2` two at once.
+- `npm run copy-clips` copies the animation clips that the manifest names out of `assets_raw/`.
 - `npm run dev:server` runs the room server here, `npm run check:server` type-checks it, `npm run deploy:server` publishes it.
 - `npm run fake-player CODE` joins a room with a bot, over the real server.
 - On Windows, stopping `dev:server` leaves `workerd.exe` running, and stopping `fake-player` its node process: end those by process id.
@@ -160,4 +163,7 @@ Vite + TypeScript + three.js.
 - KayKit Adventurers, Skeletons, Character Animations and Forest Nature Pack; Kenney Particle Pack and Brackeys VFX Bundle.
 - Never guess file or clip names; use `docs/assets.md` and `src/assets/manifest.ts`. If something does not exist in the packs, say so and propose
   the closest substitute.
+- After a new clip in the manifest run `npm run copy-clips`: only named clips are in `public/assets`, and a test fails until then.
+- Browsers keep `/assets/` for a year. A build adds a hash to each folder of `public/assets` (`scripts/assetFolders.ts`): put files into folders,
+  name them only through `manifest.ts`, and add no other path to `public/_headers`.
 - `docs/assets.md` is generated: edit `docs/assets-notes.md`, then run `npm run inspect-assets`.

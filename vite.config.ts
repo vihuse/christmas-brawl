@@ -1,4 +1,5 @@
 import { defineConfig, type Plugin } from 'vite';
+import { assetFolders } from './scripts/assetFolders.ts';
 
 /**
  * Names this build, such as "5d6f585 17 Dec 21:05" (Netlify gives the commit). The page shows it
@@ -21,5 +22,5 @@ export default defineConfig({
   // three.js alone is over the default 500 kB warning limit.
   build: { chunkSizeWarningLimit: 900 },
   define: { __BUILD__: JSON.stringify(BUILD) },
-  plugins: [versionFile],
+  plugins: [versionFile, assetFolders()],
 });

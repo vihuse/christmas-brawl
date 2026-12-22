@@ -2,7 +2,7 @@
 
 | Spec asked for | What the packs have | Used |
 |---|---|---|
-| KayKit Adventurers with animations | Characters ship without clips. Clips live in shared `Rig_Medium_*.glb` files. | Clips are loaded once and played on every Rig_Medium character (same 23 bone names). |
+| KayKit Adventurers with animations | Characters ship without clips. Clips live in shared `Rig_Medium_*.glb` files. | The clips that the manifest names are copied into `public/assets/animations/clips.glb` (`npm run copy-clips`), loaded once and played on every Rig_Medium character (same 23 bone names). |
 | Attack and skill animations | KayKit Character Animations 1.1 has `CombatMelee` and `CombatRanged` sets. | See the combat mapping below. |
 | Archer: rogue, hooded, crossbow | `Rogue_Hooded.glb`, `crossbow_2handed.gltf`, bolt `arrow_crossbow.gltf`. | 2-handed crossbow on `handslot.r`, to match the 2H ranged clips. |
 | Knight with a shield | Knight.glb has no shield mesh; shields are separate props. | `shield_badge_color` on `handslot.l`, `sword_1handed` on `handslot.r`. |

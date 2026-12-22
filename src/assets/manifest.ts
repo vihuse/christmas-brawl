@@ -5,6 +5,11 @@
 /** Relative to the page, so the game also works in a subfolder of a website. */
 // The server (Cloudflare) has no Vite and no BASE_URL, and uses only the names.
 const BASE = `${import.meta.env?.BASE_URL ?? './'}assets`;
+/** The names that a build gives the folders, see scripts/assetFolders.ts. Not there anywhere else. */
+declare const __ASSET_FOLDERS__: Record<string, string> | undefined;
+const FOLDERS = typeof __ASSET_FOLDERS__ === 'undefined' ? {} : __ASSET_FOLDERS__;
+/** The address of a folder of public/assets. */
+const folder = (name: string) => `${BASE}/${FOLDERS[name] ?? name}`;
 
 /** Gives some colours of a picture another one. Hues in degrees, the rest from 0 to 1. */
 export interface Dye {
@@ -24,17 +29,10 @@ export interface Dye {
 export type AnimKey = 'idle' | 'run' | 'walk' | 'hit' | 'death' | 'spawn';
 
 /**
- * KayKit 2.0 characters ship without clips. All clips live in shared
- * Rig_Medium animation files and target the same 23 bone names, so they play
- * on any Rig_Medium character.
+ * KayKit 2.0 characters ship without clips. All clips target the same 23 bone names, so they play
+ * on any Rig_Medium character. This file has only the clips named here: `npm run copy-clips` makes it.
  */
-export const ANIMATION_FILES = [
-  `${BASE}/animations/Rig_Medium_General.glb`,
-  `${BASE}/animations/Rig_Medium_MovementBasic.glb`,
-  `${BASE}/animations/Rig_Medium_MovementAdvanced.glb`,
-  `${BASE}/animations/Rig_Medium_CombatMelee.glb`,
-  `${BASE}/animations/Rig_Medium_CombatRanged.glb`,
-] as const;
+export const CLIPS_FILE = `${folder('animations')}/clips.glb`;
 
 /** Default logical -> real clip mapping. */
 export const DEFAULT_ANIMS: Record<AnimKey, string> = {
@@ -111,23 +109,23 @@ export interface CharacterAsset {
 }
 
 export const WEAPONS = {
-  crossbow: `${BASE}/weapons/crossbow_2handed.gltf`,
+  crossbow: `${folder('weapons')}/crossbow_2handed.gltf`,
   /** Points along +z, as ProjectileViews expects. The skeletons' arrow points down instead. */
-  crossbowBolt: `${BASE}/weapons/arrow_crossbow.gltf`,
-  knightShield: `${BASE}/weapons/shield_badge_color.gltf`,
-  knightSword: `${BASE}/weapons/sword_1handed.gltf`,
-  barbarianAxe: `${BASE}/weapons/axe_1handed.gltf`,
-  spellbook: `${BASE}/weapons/spellbook_open.gltf`,
-  skeletonBlade: `${BASE}/weapons/Skeleton_Blade.gltf`,
-  skeletonShield: `${BASE}/weapons/Skeleton_Shield_Small_A.gltf`,
-  skeletonCrossbow: `${BASE}/weapons/Skeleton_Crossbow.gltf`,
+  crossbowBolt: `${folder('weapons')}/arrow_crossbow.gltf`,
+  knightShield: `${folder('weapons')}/shield_badge_color.gltf`,
+  knightSword: `${folder('weapons')}/sword_1handed.gltf`,
+  barbarianAxe: `${folder('weapons')}/axe_1handed.gltf`,
+  spellbook: `${folder('weapons')}/spellbook_open.gltf`,
+  skeletonBlade: `${folder('weapons')}/Skeleton_Blade.gltf`,
+  skeletonShield: `${folder('weapons')}/Skeleton_Shield_Small_A.gltf`,
+  skeletonCrossbow: `${folder('weapons')}/Skeleton_Crossbow.gltf`,
 } as const;
 export type WeaponKey = keyof typeof WEAPONS;
 
 export const CHARACTERS = {
   /** Archer champion. Hooded variant exists in the pack. */
   archer: {
-    url: `${BASE}/characters/Rogue_Hooded.glb`,
+    url: `${folder('characters')}/Rogue_Hooded.glb`,
     attachments: [{ weapon: 'crossbow', bone: BONES.handRight, rotY: CROSSBOW_ROT_Y }],
     anims: { idle: 'Melee_2H_Idle', run: 'Running_HoldingRifle' },
     basic: 'shoot_2h',
@@ -135,7 +133,7 @@ export const CHARACTERS = {
   },
   /** Tank champion. */
   tank: {
-    url: `${BASE}/characters/Knight.glb`,
+    url: `${folder('characters')}/Knight.glb`,
     attachments: [
       { weapon: 'knightSword', bone: BONES.handRight },
       { weapon: 'knightShield', bone: BONES.handLeft },
@@ -145,7 +143,7 @@ export const CHARACTERS = {
   },
   /** Barbarian champion. */
   barbarian: {
-    url: `${BASE}/characters/Barbarian.glb`,
+    url: `${folder('characters')}/Barbarian.glb`,
     attachments: [
       { weapon: 'barbarianAxe', bone: BONES.handRight },
       { weapon: 'barbarianAxe', bone: BONES.handLeft },
@@ -154,11 +152,11 @@ export const CHARACTERS = {
   },
   /** Healer champion: the Mage without a hat, in white and green, with the long hair of the Rogue in orange. */
   healer: {
-    url: `${BASE}/characters/Mage.glb`,
+    url: `${folder('characters')}/Mage.glb`,
     attachments: [{ weapon: 'spellbook', bone: BONES.handLeft }],
     without: ['Mage_Hat', 'Mage_Head'],
     borrows: {
-      url: `${BASE}/characters/Rogue.glb`,
+      url: `${folder('characters')}/Rogue.glb`,
       parts: ['Rogue_Head'],
       // Brown hair becomes orange. Skin is lighter.
       dyes: [{ from: 6, to: 30, strongerThan: 0.2, darkerThan: 0.62, hue: 22, strength: 0.92, light: [1.25, 0.08, 0.62] }],
@@ -175,9 +173,10 @@ export const CHARACTERS = {
 } satisfies Record<string, CharacterAsset>;
 export type CharacterKey = keyof typeof CHARACTERS;
 
+/** Not in the game yet: only `?assets` loads them. */
 export const ENEMIES = {
   skeletonWarrior: {
-    url: `${BASE}/enemies/Skeleton_Warrior.glb`,
+    url: `${folder('enemies')}/Skeleton_Warrior.glb`,
     attachments: [
       { weapon: 'skeletonBlade', bone: BONES.handRight },
       { weapon: 'skeletonShield', bone: BONES.handLeft },
@@ -186,7 +185,7 @@ export const ENEMIES = {
   },
   /** No "Skeleton Archer" model in the free pack: Skeleton_Rogue + crossbow. */
   skeletonArcher: {
-    url: `${BASE}/enemies/Skeleton_Rogue.glb`,
+    url: `${folder('enemies')}/Skeleton_Rogue.glb`,
     attachments: [{ weapon: 'skeletonCrossbow', bone: BONES.handRight, rotY: CROSSBOW_ROT_Y }],
     anims: { idle: 'Melee_2H_Idle', run: 'Running_HoldingRifle' },
     basic: 'shoot_2h',
@@ -194,30 +193,38 @@ export const ENEMIES = {
 } satisfies Record<string, CharacterAsset>;
 export type EnemyKey = keyof typeof ENEMIES;
 
+/** The names of all clips that these characters can play, and of those kept for future ones. */
+export function usedClips(assets: readonly CharacterAsset[]): Set<string> {
+  const clips = new Set<string>(Object.values(DEFAULT_ANIMS));
+  for (const steps of Object.values(COMBAT)) for (const step of steps) clips.add(step.clip);
+  for (const { anims } of assets) for (const name of Object.values(anims ?? {})) clips.add(name);
+  return clips;
+}
+
 /** KayKit Forest Nature Pack models for the arena. */
 export const FOREST = {
-  rockA: `${BASE}/forest/Rock_1_G_Color1.gltf`,
-  rockB: `${BASE}/forest/Rock_1_H_Color1.gltf`,
-  bush: `${BASE}/forest/Bush_1_F_Color1.gltf`,
+  rockA: `${folder('forest')}/Rock_1_G_Color1.gltf`,
+  rockB: `${folder('forest')}/Rock_1_H_Color1.gltf`,
+  bush: `${folder('forest')}/Bush_1_F_Color1.gltf`,
 } as const;
 export type ForestKey = keyof typeof FOREST;
 
-/** Kenney Particle Pack sprites (transparent PNGs). */
+/** Kenney Particle Pack sprites (transparent PNGs). Not in the game yet: only `?assets` loads them. */
 export const VFX = {
-  spark: `${BASE}/vfx/spark_01.png`,
-  sparkBurst: `${BASE}/vfx/spark_05.png`,
-  star: `${BASE}/vfx/star_01.png`,
-  smoke: `${BASE}/vfx/smoke_01.png`,
-  smokePuff: `${BASE}/vfx/smoke_04.png`,
-  ring: `${BASE}/vfx/circle_05.png`,
-  muzzle: `${BASE}/vfx/muzzle_01.png`,
-  trail: `${BASE}/vfx/trace_01.png`,
-  magic: `${BASE}/vfx/magic_01.png`,
-  glow: `${BASE}/vfx/light_01.png`,
-  twirl: `${BASE}/vfx/twirl_01.png`,
-  flare: `${BASE}/vfx/flare_01.png`,
-  slash: `${BASE}/vfx/slash_01.png`,
-  dirt: `${BASE}/vfx/dirt_01.png`,
+  spark: `${folder('vfx')}/spark_01.png`,
+  sparkBurst: `${folder('vfx')}/spark_05.png`,
+  star: `${folder('vfx')}/star_01.png`,
+  smoke: `${folder('vfx')}/smoke_01.png`,
+  smokePuff: `${folder('vfx')}/smoke_04.png`,
+  ring: `${folder('vfx')}/circle_05.png`,
+  muzzle: `${folder('vfx')}/muzzle_01.png`,
+  trail: `${folder('vfx')}/trace_01.png`,
+  magic: `${folder('vfx')}/magic_01.png`,
+  glow: `${folder('vfx')}/light_01.png`,
+  twirl: `${folder('vfx')}/twirl_01.png`,
+  flare: `${folder('vfx')}/flare_01.png`,
+  slash: `${folder('vfx')}/slash_01.png`,
+  dirt: `${folder('vfx')}/dirt_01.png`,
 } as const;
 export type VfxKey = keyof typeof VFX;
 

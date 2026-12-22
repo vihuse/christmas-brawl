@@ -3,6 +3,11 @@
 One entry per milestone, newest first. How things work now is in `CLAUDE.md`.
 Everything before M7 is in [progress-old.md](progress-old.md).
 
+## Review, step 2: a smaller download (2026-12-22)
+- Findings 3 and 10 of [review.md](review.md). The first visit downloads 2.83 MB instead of 8.45, the next ones almost nothing.
+- Only the 19 clips that the manifest names are in `public/assets`, in one file. Skeletons and the effect pictures are loaded only for `?assets`.
+- Browsers keep the files for a year. A build puts a hash of the content into the name of each folder of `public/assets`, so nobody keeps an old file.
+
 ## Review, step 1: hidden pages, failed files, lost matches (2026-12-22)
 - Findings 1, 2, 7 and 8 of [review.md](review.md). Before, friends waited 64 to 123 s for a locked phone, now 15 s. The host role lasts 60 s, because sending the
   link to a friend often takes longer than 15 s.

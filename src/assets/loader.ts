@@ -2,14 +2,13 @@ import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import {
-  ANIMATION_FILES,
   CHARACTERS,
-  COMBAT,
-  DEFAULT_ANIMS,
+  CLIPS_FILE,
   ENEMIES,
   FOREST,
   VFX,
   WEAPONS,
+  usedClips,
   type CharacterAsset,
   type ForestKey,
   type VfxKey,
@@ -43,14 +42,18 @@ export interface AssetLibrary {
   merged: Map<CharacterAsset, THREE.Object3D>;
 }
 
-export async function loadAssets(onProgress?: (done: number, total: number) => void): Promise<AssetLibrary> {
-  const characters: CharacterAsset[] = [...Object.values(CHARACTERS), ...Object.values(ENEMIES)];
+/** What only future units use. */
+const LATER: ReadonlySet<string> = new Set(Object.values(ENEMIES).flatMap((e) => e.attachments.map((a) => a.weapon)));
+
+/** @param all also what the game does not use yet, for `?assets` */
+export async function loadAssets(onProgress?: (done: number, total: number) => void, all = false): Promise<AssetLibrary> {
+  const characters: CharacterAsset[] = [...Object.values(CHARACTERS), ...(all ? Object.values(ENEMIES) : [])];
   const characterUrls = [...new Set(characters.flatMap((c) => (c.borrows ? [c.url, c.borrows.url] : [c.url])))];
-  const weaponEntries = Object.entries(WEAPONS) as [WeaponKey, string][];
+  const weaponEntries = (Object.entries(WEAPONS) as [WeaponKey, string][]).filter(([key]) => all || !LATER.has(key));
   const forestEntries = Object.entries(FOREST) as [ForestKey, string][];
-  const vfxEntries = Object.entries(VFX) as [VfxKey, string][];
+  const vfxEntries = all ? (Object.entries(VFX) as [VfxKey, string][]) : [];
   const total =
-    ANIMATION_FILES.length + characterUrls.length + weaponEntries.length + forestEntries.length + vfxEntries.length;
+    1 + characterUrls.length + weaponEntries.length + forestEntries.length + vfxEntries.length;
   let done = 0;
   let failed = false;
   const tick = <T>(url: string, load: () => Promise<T>) =>
@@ -66,8 +69,8 @@ export async function loadAssets(onProgress?: (done: number, total: number) => v
       },
     );
 
-  const [animGltfs, charGltfs, weaponGltfs, forestGltfs, textures] = await Promise.all([
-    Promise.all(ANIMATION_FILES.map((u) => tick(u, () => loadModel(u)))),
+  const [animations, charGltfs, weaponGltfs, forestGltfs, textures] = await Promise.all([
+    tick(CLIPS_FILE, () => loadModel(CLIPS_FILE)),
     Promise.all(characterUrls.map((u) => tick(u, () => loadModel(u)))),
     Promise.all(weaponEntries.map(([, u]) => tick(u, () => loadModel(u)))),
     Promise.all(forestEntries.map(([, u]) => tick(u, () => loadModel(u)))),
@@ -75,7 +78,7 @@ export async function loadAssets(onProgress?: (done: number, total: number) => v
   ]);
 
   const clips = new Map<string, THREE.AnimationClip>();
-  for (const g of animGltfs) for (const c of g.animations) clips.set(c.name, c);
+  for (const c of animations.animations) clips.set(c.name, c);
 
   const models = new Map<string, GLTF>();
   characterUrls.forEach((u, i) => models.set(u, charGltfs[i]));
@@ -93,18 +96,14 @@ export async function loadAssets(onProgress?: (done: number, total: number) => v
   });
 
   const lib = { clips, models, weapons, forest, textures: tex, merged: new Map() };
-  validateManifest(lib);
+  validateManifest(lib, characters);
   return lib;
 }
 
 /** Fail loudly if the manifest names a clip or bone the files don't have. */
-function validateManifest(lib: AssetLibrary): void {
+function validateManifest(lib: AssetLibrary, assets: readonly CharacterAsset[]): void {
   const missing: string[] = [];
-  const assets: CharacterAsset[] = [...Object.values(CHARACTERS), ...Object.values(ENEMIES)];
-  const clipNames = new Set<string>(Object.values(DEFAULT_ANIMS));
-  for (const steps of Object.values(COMBAT)) for (const s of steps) clipNames.add(s.clip);
-  for (const a of assets) for (const n of Object.values(a.anims ?? {})) clipNames.add(n);
-  for (const n of clipNames) if (!lib.clips.has(n)) missing.push(`clip "${n}"`);
+  for (const n of usedClips(assets)) if (!lib.clips.has(n)) missing.push(`clip "${n}"`);
   for (const a of assets) {
     const scene = lib.models.get(a.url)!.scene;
     for (const att of a.attachments) {
