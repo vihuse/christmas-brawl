@@ -59,8 +59,10 @@ const LOST: Record<LostMatch['why'], string> = {
   restart: 'The server restarted. The match is lost.',
   error: 'Something broke on the server. The match is lost.',
 };
-/** Time to see the last unit fall before the result covers it. */
-const RESULT_DELAY = 1.3;
+/** Seconds that everyone sees the last kill before the table covers it. */
+const RESULT_DELAY = 2;
+/** Seconds that the place of a player who is out stays big. Taps do nothing meanwhile: they were meant for the fight. */
+const PLACE_TIME = 2;
 const NO_UNITS: readonly ShownUnit[] = [];
 const NO_MATES: readonly ShownMate[] = [];
 /** Seconds between two looks at the scores of a match that still goes on behind the result. */
@@ -194,10 +196,12 @@ export class Game {
   private inside: OnlineMatch | null = null;
   /** Draws the result screen again if something on it changed, or in any case. */
   private redrawResult: ((always?: boolean) => void) | null = null;
-  /** This player is out and watches the others, instead of the result screen. */
+  /** This player is out and watches the others, which comes by itself, instead of the result screen. */
   private watching = false;
   /** What the result screen shows says that there is something to watch. */
   private canWatch = false;
+  /** Seconds since they were out. */
+  private outFor = 0;
   /** Seconds since the match that they watched ended. */
   private watchedEnd = 0;
   /** The big words of the result, such as "5th place". */
@@ -259,7 +263,7 @@ export class Game {
     this.mateFaces = new MateFaces(overlay);
     this.scoreLine = new ScoreLine(overlay);
     this.trapNote = new TrapNote(overlay);
-    this.watchBar = new WatchBar(overlay, { next: () => this.view.watchNext(), table: () => this.toTable() });
+    this.watchBar = new WatchBar(overlay, { next: () => this.outFor >= PLACE_TIME && this.view.watchNext(), table: () => this.toTable() });
     this.screens = new Screens(overlay);
     onGameKey((e) => {
       if (e.repeat || this.phase === 'menu') return;
@@ -772,7 +776,7 @@ export class Game {
       return this.toLobby();
     }
     this.endedFor += dt;
-    if (this.endedFor >= RESULT_DELAY) this.showResult();
+    if (this.goesOn || this.endedFor >= RESULT_DELAY) this.showResult();
   }
 
   /** Others still fight, and can be watched. On the server a match ends once every person there is out. */
@@ -809,10 +813,12 @@ export class Game {
   /** Says whom the player watches. After the end, or when the line is lost, the table comes by itself. */
   private followOthers(dt: number): void {
     if (!this.watching) return;
+    this.outFor += dt;
+    this.view.still = !this.goesOn;
     this.watchedEnd = this.goesOn ? 0 : this.watchedEnd + dt;
     if (this.watchedEnd >= RESULT_DELAY) return this.toTable();
     const { unit, isHidden } = this.view.watched;
-    this.watchBar.update(this.title, unit === this.play.me ? '' : this.play.names[unit.id], isHidden);
+    this.watchBar.update(this.title, unit === this.play.me ? '' : this.play.names[unit.id], isHidden, this.outFor < PLACE_TIME);
   }
 
   /** Others may still fight behind the result: their numbers and places go on. */
@@ -826,6 +832,7 @@ export class Game {
     this.screens.scores(scoreRows(this.play.world, this.play.names, this.play.me));
   }
 
+  /** My team is out, or the match is over. While others still fight the player watches them, and the table waits. */
   private showResult(): void {
     const { play } = this;
     const { world, me } = play;
@@ -834,7 +841,7 @@ export class Game {
     const title = result === 'won' ? 'Victory!' : result === 'draw' ? 'Draw' : this.teams.length > 2 ? `${placeName(place)} place` : 'Defeat';
     this.title = title;
     this.setPhase('result');
-    this.numbers.clear();
+    this.outFor = 0;
     this.controls.play(null);
     const { report } = this;
     const { lines } = report;
@@ -845,7 +852,8 @@ export class Game {
       const { label, hint } = this.readyButton;
       return `${label}${hint}${!this.alone && this.online?.room?.busy ? 'The others still play. ' : ''}${this.goesOn}`;
     };
-    const draw = (first = false) => {
+    let first = true;
+    const draw = () => {
       this.canWatch = this.goesOn;
       const room = this.alone ? null : this.online?.room;
       const others = room?.busy ? 'The others still play. ' : '';
@@ -856,17 +864,21 @@ export class Game {
         rows: scoreRows(world, play.names, me),
         next: { label, on, hint: others + hint, go: () => this.rematch() },
         back: () => this.toLobby(),
-        backLabel: this.room ? 'Room' : 'Change game',
+        backLabel: this.goesOn ? 'Leave' : this.room ? 'Room' : 'Change game',
         ...(couldWatch && { watch: this.goesOn ? () => this.watch() : null }),
         stats: { lines, copy: () => copyText(report.text(this.device())) },
       });
+      first = false;
       return state();
     };
-    let shown = draw(true);
+    let shown = '';
     // Someone is ready, or the others are done: only then, so that a tap on Copy stays visible.
     this.redrawResult = (always = false) => {
       if (!this.watching && (always || state() !== shown)) shown = draw();
     };
+    if (couldWatch) return this.watch();
+    this.numbers.clear();
+    this.redrawResult();
   }
 
   /** What the lobby says now, and the player's team in it. */

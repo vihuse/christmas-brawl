@@ -32,6 +32,7 @@ export class TopDownCamera {
   /** On its way to another unit: where it comes from, and the seconds left. */
   private readonly from: Vec2 = { x: 0, z: 0 };
   private changeLeft = 0;
+  private changeTime = CAMERA.changeTime;
   private shakeLeft = 0;
   private readonly raycaster = new THREE.Raycaster();
   private readonly plane = new THREE.Plane(new THREE.Vector3(0, 1, 0));
@@ -60,7 +61,7 @@ export class TopDownCamera {
     const t = damp(CAMERA.followRate, dt);
     if (this.changeLeft > 0 && Number.isFinite(dt)) {
       this.changeLeft = Math.max(0, this.changeLeft - dt);
-      const way = THREE.MathUtils.smoothstep(1 - this.changeLeft / CAMERA.changeTime, 0, 1);
+      const way = THREE.MathUtils.smoothstep(1 - this.changeLeft / this.changeTime, 0, 1);
       base.x = this.from.x + (x - this.from.x) * way;
       base.z = this.from.z + (z - this.from.z) * way;
     } else {
@@ -81,15 +82,21 @@ export class TopDownCamera {
     this.camera.updateMatrixWorld();
   }
 
-  /** From now on it follows another unit, and gets there in `CAMERA.changeTime`. */
-  change(): void {
+  /** From now on it follows another unit, and gets there in this many seconds. */
+  change(time = CAMERA.changeTime): void {
     this.from.x = this.base.x;
     this.from.z = this.base.z;
-    this.changeLeft = CAMERA.changeTime;
+    this.changeLeft = this.changeTime = time;
   }
 
   shake(): void {
     this.shakeLeft = SHAKE.time;
+  }
+
+  /** Whether a place on the floor is well inside the screen. */
+  shows({ x, z }: Vec2): boolean {
+    const point = new THREE.Vector3(x, 0, z).project(this.camera);
+    return Math.abs(point.x) < 0.85 && Math.abs(point.y) < 0.8;
   }
 
   /** The world point under a screen point, on a horizontal plane at the given height. */

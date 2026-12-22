@@ -39,8 +39,12 @@ The rules that always count are in `CLAUDE.md`. Change this file when you change
 - `src/ui/scoreLine.ts` at the top right during a match: own kills, deaths (not in a free-for-all, here nor in the end table) and assists, and how many players or teams are left.
 - The result screen is a menu, so the arena is not drawn: my champion and my mates as live models, and a table of everyone (`src/ui/scoreTable.ts`) that goes on while others still
   fight. Eight rows fit on a phone 330 px high, also with debug numbers. The star is for the most `points` (`BEST` in `rules.ts`).
-- "Watch" on the result screen, while others still fight (`Game.goesOn`): the arena again, with `src/ui/watchBar.ts` instead of the controls. The phase stays `result`. The camera follows one living player whom
-  the own team sees (`src/render/watch.ts`), a tap takes the next. If that one goes into a bush it stays where they were seen last, for `CAMERA.stayAtBush`, then takes another. At the end the table comes by itself.
+- Who is out while others still fight (`Game.goesOn`) stays in the arena: the table does not open by itself. Their place is big for `PLACE_TIME`, then small in `src/ui/watchBar.ts`, which stands there instead of the
+  controls. Its "Results" opens the table, where "Watch" goes back and "Leave" leaves. The phase is `result` all that time. In teams nothing of this happens while the player can still come back.
+- The camera of who is out (`src/render/watch.ts`) stays `CAMERA.stayWhenOut` at the body, then glides in `glideTime` to the killer, or to the nearest player if the killer is dead or in a bush. For a skeleton it is
+  its player. A tap takes the next one, but not while the place is big: such taps were meant for the fight. It shows only players whom the own team sees. If one goes into a bush it stays where they were seen last, for
+  `stayAtBush`, then takes another.
+- At the end of a match everyone sees the last kill for `RESULT_DELAY`, then the table comes by itself. If the last one fell off the screen, the camera goes there (`MatchView.showLastKill`).
 - With debug numbers on, the result screen also shows the numbers of the whole match (`src/ui/matchReport.ts`) with one Copy
   button: what playtesters send. The last 10 are kept on the device (`src/ui/lastMatches.ts`),
   under "Last matches" in the menu.

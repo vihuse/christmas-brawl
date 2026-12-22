@@ -11,7 +11,10 @@ export const CAMERA = {
   changeTime: 0.3,
   /** Seconds that the player sees their own body before that. */
   stayAtBody: 0.8,
-  /** Who watches after they are out: seconds that the view waits for a player who went into a bush, before it goes to another. */
+  /** Who is out watches the others. Seconds that the view stays where they died, or where whom they watch did, and that it takes to whoever did it. */
+  stayWhenOut: 1.5,
+  glideTime: 1,
+  /** Seconds that it waits for a player who went into a bush, before it goes to another. */
   stayAtBush: 3,
   /** Mouse only: how far the view shifts towards the cursor at most, in world units. */
   lookAhead: { x: 2.2, z: 1.8 },

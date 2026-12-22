@@ -29,7 +29,7 @@
 /* Always as wide, so that the button stays where it is. */
 .watch span { width: 11.5em; overflow: hidden; text-align: left; text-overflow: ellipsis; }
 .watch button {
-  min-width: 88px;
+  min-width: 92px;
   min-height: 44px;
   border: 0;
   border-radius: 22px;
@@ -48,4 +48,26 @@
   margin: 0;
   font-size: clamp(12px, 3.6vh, 16px);
   text-shadow: 0 1px 3px #241f38, 0 0 6px #241f38;
+}
+/* The place of who is just out: big for a moment, above where they fell, then it goes up to where it stays. The time is that of `PLACE_TIME` in game.ts. */
+.watch h1 {
+  display: none;
+  position: absolute;
+  top: 9vh;
+  left: 0;
+  right: 0;
+  margin: 0;
+  color: #ffd23f;
+  font-size: clamp(44px, 19vh, 120px);
+  line-height: 1;
+  text-shadow: 0 3px 0 #241f38, 0 0 14px #241f38, 0 0 5px #241f38;
+}
+.watch.new { cursor: default; }
+.watch.new :is(.bar, p) { display: none; }
+.watch.new h1 { display: block; animation: place 2s both; }
+@keyframes place {
+  0% { scale: 0.4; opacity: 0; }
+  10% { scale: 1.12; opacity: 1; }
+  16%, 86% { scale: 1; opacity: 1; translate: 0; }
+  100% { scale: 0.25; opacity: 0; translate: 0 -14vh; }
 }
