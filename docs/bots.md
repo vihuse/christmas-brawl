@@ -23,6 +23,9 @@ under 30% HP (archer). They respect bushes, cover and statuses.
 - Aggressive is the base: the user prefers it to a bot that hesitates. `src/sim/botPlan.ts` picks a plan (fight, retreat, hide, help, regroup) and keeps
   it 3 to 5 s. Only a dead mate, low HP, an almost dead enemy, the first enemy that comes near or losing its mates changes it earlier, each once.
   A test limits the changes.
+- A shooter keeps a warrior away (`KITE`, `Bot.kite`): it stands near the end of its range, looks ahead at how fast he comes closer, and backs off while it shoots, to
+  where it is first: behind a rock, to its mate, or away from the edge. Cornered, against one that is almost dead, after 2 s without an attack, and now and then by chance it fights as before.
+  Most of the time the Archer saves the stun until he is within 5 units. Against other shooters nothing of this counts.
 - They play as a team (`TEAM`, `ALONE_ODDS`), warriors above all: enemies that are alive and could be near soon count in part, from what
   everyone knows (who is dead) and where their team last saw each. Alone they mostly hide, go to a mate or wait for one.
 - In trouble (retreat, hide) `src/sim/botEscape.ts` picks by chance: bush, cover, open, bait, fight, heal, mate. Odds (`ODDS`, `CHARACTER_ODDS`) and

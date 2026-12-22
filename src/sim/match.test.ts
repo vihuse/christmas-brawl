@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BOXES } from '../data/arena';
-import { AMBUSH, BOT, CAUTIOUS, NATURE, type Character } from '../data/bots';
+import { AMBUSH, BOT, CAUTIOUS, KITE, NATURE, type Character } from '../data/bots';
 import { CHAMPIONS, type ChampionKey } from '../data/champions';
 import { arena01 } from '../data/maps/arena01';
 import { FIRST_EXTRAS, fullTeams, matchName, placesFor, TEAM_SIZES } from '../data/modes';
@@ -10,7 +10,7 @@ import { FixedClock } from './clock';
 import { parseMap } from './map';
 import { Match, type Person } from './match';
 import { canSee } from './targeting';
-import { IDLE, type Intent } from './unit';
+import { IDLE, type Intent, type Unit } from './unit';
 import { STEP, World } from './world';
 
 const map = parseMap(arena01);
@@ -228,8 +228,43 @@ describe('Bot', () => {
   it('stuns with the arrow when the target is in range', () => {
     const { run, me, enemy } = setup('archer', OPEN);
     me.superCharge = 1;
+    me.z = enemy.z + 4;
     expect(run(1.5).some((i) => i.skill)).toBe(true);
     expect(enemy.status.has('stun')).toBe(true);
+  });
+  describe('against a warrior', () => {
+    const FIELD = ['XXXXXXXXXXXXXXX', ...Array(4).fill('X.............X'), 'X......2......X', ...Array(2).fill('X.............X'), 'X......1......X', ...Array(6).fill('X.............X'), 'XXXXXXXXXXXXXXX'];
+    const gap = (a: Unit, b: Unit) => Math.hypot(a.x - b.x, a.z - b.z);
+
+    it('backs off before he is close, and shoots meanwhile', () => {
+      for (const champion of ['archer', 'healer', 'necromancer'] as const) {
+        const { run, me, enemy } = setup(champion, FIELD, 'cautious');
+        run(2.5);
+        expect(gap(me, enemy), champion).toBeGreaterThan(me.def.basic.range * KITE.backAt[0]);
+        expect(enemy.hp, champion).toBeLessThan(enemy.def.hp);
+      }
+    });
+    it('does not run from one that is almost dead, or from another shooter', () => {
+      for (const [hp, def] of [[20, CHAMPIONS.tank], [CHAMPIONS.healer.hp, CHAMPIONS.healer]] as const) {
+        const world = new World(parseMap(FIELD.join('\n')), [{ team: 1, def: archer }, { team: 2, def }]);
+        const [me, enemy] = world.units;
+        enemy.hp = hp;
+        const bot = new Bot(0, 3, 'cautious');
+        for (let i = 0; i < 1 / STEP; i++) world.step(new Map([[0, bot.think(world)]]));
+        expect(gap(me, enemy)).toBeLessThan(me.def.basic.range * 0.85);
+      }
+    });
+    it('mostly keeps the stun until he is close', () => {
+      let far = 0;
+      const bots = 40;
+      for (let seed = 1; seed <= bots; seed++) {
+        const { run, me } = setup('archer', FIELD, 'cautious', seed);
+        me.superCharge = 1;
+        if (run(2).some((i) => i.skill)) far++;
+      }
+      expect(far).toBeGreaterThan(0);
+      expect(far).toBeLessThan(bots * 0.45);
+    });
   });
   it('uses Bulwark to close in on a near target', () => {
     const { run, me } = setup('tank', OPEN);

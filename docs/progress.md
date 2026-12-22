@@ -3,6 +3,19 @@
 One entry per milestone, newest first. How things work now is in `CLAUDE.md`.
 Everything before M7 is in [progress-old.md](progress-old.md).
 
+## Shooters keep warriors away (2026-12-22)
+- Share of the time that a shooter was closer than 4 to a Gregor, of the time that it saw one within 9. 2 v 2, 150 matches each, same seeds before and after:
+
+| | Two of them against two Gregors | One of them, everyone else at random but one Gregor |
+| --- | --- | --- |
+| Archer | 38% → 28% | 30% → 26% |
+| Healer | 59% → 45% | 42% → 36% |
+| Necromancer | 50% → 34% | 35% → 32% |
+
+- Much of the rest cannot go: Gregor runs faster than all three, so once he is close, only a stun, a rock or a mate gets rid of him.
+- Turning around takes a bot half a second, in which two that run at each other come 5 units closer. Looking 0.6 s ahead helped more than a longer distance.
+- They win more: two Archers against two Gregors 31% → 57%, and their matches last longer, 27 s → 55 s. 840 bot matches all ended, the longest after 380 s.
+
 ## Livelier skeletons (2026-12-22)
 - Without an enemy near they stood still around him. Now they help with his boxes, follow him spread out, and wander around him with stops, each with its own random numbers.
 - They follow at his speed instead of running and stopping, so nothing shakes. In a bush they still keep still, also while he moves in it.

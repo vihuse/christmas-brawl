@@ -1,7 +1,7 @@
 // A computer player. It sees what a person in its place would see and returns an
 // Intent, like the touch controls do. It has no other way to act on the World.
 import { BOXES, type DropKind } from '../data/arena';
-import { AMBUSH, BOT, CAUTIOUS, CHARACTERS, ESCAPE, FLANK, HEALING, HELPERS, HUNT, NATURE, OLD_CHARACTERS, PLANS, TEAM, type Character, type Choice } from '../data/bots';
+import { AMBUSH, BOT, CAUTIOUS, CHARACTERS, ESCAPE, FLANK, HEALING, HELPERS, HUNT, KITE, NATURE, OLD_CHARACTERS, PLANS, TEAM, type Character, type Choice } from '../data/bots';
 import { aimReach } from '../data/types';
 import type { Area, Crate } from './arena';
 import { canHit, Escape, inSight } from './botEscape';
@@ -49,6 +49,12 @@ const between = ([min, max]: readonly [number, number], random: Random) => min +
 function turned(v: Vec2, degrees: number): Vec2 {
   const a = (degrees * Math.PI) / 180;
   return { x: v.x * Math.cos(a) - v.z * Math.sin(a), z: v.x * Math.sin(a) + v.z * Math.cos(a) };
+}
+
+/** Whether the way to one place is also the way to another: 1 the same, 0 sideways, -1 the opposite. */
+function towards(from: Vec2, a: Vec2, b: Vec2): number {
+  const [to, other] = [direction(from, a), direction(from, b)];
+  return to.x * other.x + to.z * other.z;
 }
 
 /** The enemy it is fighting, as far as it has seen. */
@@ -111,6 +117,23 @@ export class Bot {
   private lastAt: Vec2 = { x: 0, z: 0 };
   private stuckFor = 0;
   private backUntil = 0;
+  /** A shooter against warriors: how far away it stands and backs off, as shares of its range, and whether it does so now. */
+  private readonly standAt: number;
+  private readonly backAt: number;
+  private kites = false;
+  private kiteLeft = 0;
+  /** Where it backs off to, and for how long before it looks again. */
+  private refuge: Vec2 | null = null;
+  private refugeLeft = 0;
+  /** When it last backed off, by its own clock. */
+  private fledAt = -Infinity;
+  private corneredFor = 0;
+  /** The nearest warrior, and how far away he was in the last step. */
+  private chaser = { id: -1, gap: 0 };
+  /** Seconds since its last attack, while it sees an enemy. */
+  private quietFor = 0;
+  /** Whether it saves its next stun for someone who gets close. */
+  private savesStun = false;
   private readonly lowHp: number;
   private readonly planner: Planner | null;
   private readonly escape: Escape;
@@ -125,8 +148,11 @@ export class Bot {
     this.random = seededRandom(seed);
     const nature = seededRandom(seed + 4);
     const own = (range: readonly [number, number]) => (PLANS.on ? between(range, nature) : 1);
+    this.standAt = between(KITE.stand, nature);
+    this.backAt = between(KITE.backAt, nature);
     this.lowHp = (character === 'cautious' ? CAUTIOUS.lowHp : BOT.lowHp) * own(NATURE.lowHp);
     this.planner = PLANS.on ? new Planner(this.character, this.lowHp, own(NATURE.patience), seededRandom(seed + 2)) : null;
+    this.savesStun = PLANS.on && nature() < KITE.saveStun;
     this.escape = new Escape(this.character, own(NATURE.brave), this.lowHp, seededRandom(seed + 3));
   }
 
@@ -208,7 +234,8 @@ export class Bot {
 
   /** Hurt, it goes into a circle that heals its team, and moves around in there while it lasts. It still attacks. */
   private goHeal(me: Unit, intent: Intent, world: BotView): Intent | null {
-    if (me.hp >= me.def.hp * HEALING.goBelow) return null;
+    // Not into one where a warrior would have it at once.
+    if (me.hp >= me.def.hp * HEALING.goBelow || this.clock - this.fledAt < STEP / 2) return null;
     const circle = world.arena.areas.find((a) => {
       const way = apart(a, me) - a.radius;
       return a.field?.team === me.team && way <= HEALING.goWithin && a.left > 0.5 + Math.max(0, way) / me.def.speed;
@@ -518,10 +545,12 @@ export class Bot {
         // A frenzy is to go in, not to run away or to stand a hit.
         const fury = effect.statuses.some((s) => s.kind === 'frenzy');
         intent.skill = fury ? closes && canShoot && run === undefined : closes || this.hurtLeft > 0;
-      } else if (effect.kind === 'shot' && canShoot && distance <= aimReach(skill.aim) * BOT.skillRange) {
+      } else if (effect.kind === 'shot' && canShoot && distance <= aimReach(skill.aim) * BOT.skillRange && !(effect.shot.onHit?.kind === 'stun' && this.keepsStun(enemy, distance))) {
+        this.savesStun = this.planner !== null && this.random() < KITE.saveStun;
         return { ...IDLE, skill: true, aim: this.aimAt(me, target, distance, effect.shot.speed, skill.windup) };
       }
     }
+    this.quietFor += STEP;
     if (this.attackWait > 0) return intent;
     const { radius } = BOXES.explosion;
     const bomb =
@@ -534,6 +563,7 @@ export class Bot {
         : canShoot && distance <= basic.range + enemy.def.radius;
     if (ready) {
       intent.attack = true;
+      this.quietFor = 0;
       intent.aim =
         basic.kind === 'melee' ? direction(me, at) : this.aimAt(me, target, distance, basic.speed, basic.windup);
       this.attackWait = basic.cooldown + between(BOT.attackGap, this.random);
@@ -546,6 +576,71 @@ export class Bot {
     const time = (windup + distance / speed) * BOT.lead;
     const spot = { x: at.x + velocity.x * time, z: at.z + velocity.z * time };
     return turned(direction(me, spot), (this.random() * 2 - 1) * BOT.aimError);
+  }
+
+  /**
+   * A shooter backs off from a warrior before he is close, to a place that he reaches later: behind a rock, to a mate, or just away.
+   * Null: it fights as against everyone, because there is no warrior, he is almost dead, it is cornered, or it does not feel like it.
+   */
+  private kite(me: Unit, target: Target, canShoot: boolean, world: BotView): Vec2 | null {
+    if (!this.planner) return null;
+    this.kiteLeft -= STEP;
+    this.refugeLeft -= STEP;
+    this.corneredFor -= STEP;
+    const warriors = world.units.filter((u) => u.team !== me.team && u.alive && u.kind.player && u.def.basic.kind === 'melee' && canSee(me.team, u, world.units));
+    const foe = nearestTo(me, warriors);
+    if (!foe) return null;
+    const gap = apart(foe, me);
+    const closing = this.chaser.id === foe.id ? (this.chaser.gap - gap) / STEP : 0;
+    this.chaser = { id: foe.id, gap };
+    if (this.kiteLeft <= 0) {
+      this.kiteLeft = between(KITE.keep, this.random);
+      this.kites = this.random() < KITE.odds[this.character];
+    }
+    if (!this.kites || this.corneredFor > 0 || this.quietFor > KITE.quiet || foe.hp <= foe.def.hp * PLANS.almostDead) return null;
+    const { range } = me.def.basic;
+    // Once it runs it does so for a moment, and a little further, or it would turn back and forth.
+    const soon = gap - Math.max(0, closing) * KITE.ahead;
+    if (this.refuge ? gap - 1 > range * this.backAt && this.refugeLeft <= 0 : soon > range * this.backAt) {
+      this.refuge = null;
+      return foe === target.unit && canShoot ? this.around(me, foe, range * this.standAt, world) : null;
+    }
+    if (!this.refuge || this.refugeLeft <= 0 || apart(this.refuge, me) < ARRIVED || (this.refugeLeft < KITE.again - BOT.keepDirection && towards(me, this.refuge, foe) > 0.2)) {
+      this.refuge = this.findRefuge(me, foe, warriors, world);
+      this.refugeLeft = KITE.again;
+      if (!this.refuge) this.corneredFor = KITE.cornered;
+    }
+    if (!this.refuge) return null;
+    this.fledAt = this.clock;
+    return this.steering.towards(me, this.refuge, world);
+  }
+
+  private findRefuge(me: Unit, foe: Unit, warriors: readonly Unit[], world: BotView): Vec2 | null {
+    const { halfWidth, halfDepth } = world.map;
+    let best: Vec2 | null = null;
+    let most = -Infinity;
+    for (const at of world.paths.tilesAround(me, KITE.look)) {
+      const way = apart(at, me);
+      const safe = warriors.reduce((least, u) => Math.min(least, apart(u, at)), Infinity);
+      // Not past him, and not where he is first.
+      const lead = safe - way;
+      if (way < ARRIVED * 1.5 || lead < 1 || towards(me, at, foe) > 0) continue;
+      const edge = Math.min(halfWidth - Math.abs(at.x), halfDepth - Math.abs(at.z));
+      let worth = lead * 1.5 + way * 0.3 - Math.max(0, KITE.edge - edge) + this.random() * KITE.chance;
+      if (!world.paths.clear(me, at, me.def.radius * BODY_FIT)) worth -= KITE.detour;
+      if (!inSight(foe, at, world)) worth += KITE.rock;
+      if (world.arena.crates.some((c) => c.explosive && apart(c, at) < BOXES.explosion.radius)) worth -= KITE.detour;
+      if (this.planner!.mates.some((m) => m.alive && apart(m, at) < PLANS.stayAt)) worth += KITE.mate;
+      if (worth <= most) continue;
+      most = worth;
+      best = at;
+    }
+    return best;
+  }
+
+  /** Whether it keeps its stun for a warrior who is not close yet. */
+  private keepsStun(enemy: Unit, distance: number): boolean {
+    return this.savesStun && enemy.def.basic.kind === 'melee' && distance > KITE.stunWithin && enemy.hp > enemy.def.hp * PLANS.almostDead;
   }
 
   /** Melee units run at the enemy. Shooters keep their distance and move sideways. */
@@ -561,6 +656,8 @@ export class Bot {
       const back = this.away(me, at, world);
       if (back) return back;
     }
+    const back = basic.kind === 'melee' ? null : this.kite(me, target, canShoot, world);
+    if (back) return back;
     // Only once it can shoot back, or two shooters with a box between them would wait for ever.
     const bomb = basic.kind !== 'melee' && canShoot && distance <= basic.range && world.arena.crates.find((c) => c.explosive && apart(c, me) < BOXES.explosion.radius + CLEAR_OF);
     if (bomb) {

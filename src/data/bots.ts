@@ -164,6 +164,37 @@ export const TEAM = {
   together: 0.6,
 };
 
+/** How a shooter keeps a warrior away. Shares are of its own range. Against other shooters none of this counts. */
+export const KITE = {
+  /** It likes to stand this far from him: somewhere between the two, its own for the whole match. */
+  stand: [0.85, 1],
+  /** Closer than this it backs off, still shooting. */
+  backAt: [0.7, 0.9],
+  /** It looks this many seconds ahead, at how fast the two come closer: turning around takes time. */
+  ahead: 0.6,
+  /** How often it does so at all, by character. Otherwise it fights as against everyone. It decides again after some seconds. */
+  odds: { aggressive: 0.85, cautious: 1, ambusher: 0.9, loyal: 0.9 } satisfies Record<Character, number>,
+  keep: [4, 7],
+  /** It looks for a place to go to within this distance, and again after so many seconds. */
+  look: 8,
+  again: 0.8,
+  /** What makes a place better, in units of the lead that it has on him there: a rock in between, a mate beside it, and up to so much by chance. */
+  rock: 1.5,
+  mate: 2,
+  chance: 2,
+  /** Worse by this much if the way there is not straight. */
+  detour: 3,
+  /** Places this close to the edge of the map are worse, because he corners it there. */
+  edge: 5,
+  /** With no way out it stands and fights for this long. */
+  cornered: 1.5,
+  /** After this long without an attack it stops backing off until it has attacked. */
+  quiet: 2,
+  /** How often it saves a special that stuns for a warrior who gets this close, in units. */
+  saveStun: 0.8,
+  stunWithin: 5,
+} as const;
+
 /** Melee bots look for a way past rocks and bushes to a shooter. */
 export const FLANK = {
   /** At most this much longer than the straight way. */
