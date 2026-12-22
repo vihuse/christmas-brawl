@@ -10,12 +10,12 @@ Everything before M7 is in [progress-old.md](progress-old.md).
 - Watching needed no change of who gets what in the open: a team that is out has nobody near a bush, so the server already left out who hides. New: no traps at all for them. When the watched player hides, the
   camera stays where they were seen last for 3 s. Online there is only something to watch while another person plays: with only bots left the server ends the match, as before.
 - Who loses the line or leaves while watching comes back to the room, not to the match. The reconnecting code is as it was.
-- Checks: 1,840 bot matches in all setups, all ended, the longest after 305 s. 12 online matches with
+- Checks: 1,840 bot matches in all setups, all ended, the longest after 305 s. 15 online matches with
   6 players on lines of up to 330 ms, 5 of them on the real server, in 3 v 3, 2 v 2 v 2 and free-for-all, most with someone who lost their line or left every 7 s, watchers too. The script read every
   snapshot: nobody who was out got an unseen unit in a bush or a trap, and nobody an enemy trap that works.
 - Right after the deploy two of these runs did not get into their new room within 7 s, and the script, unlike the page, does not try again. Later 36 of 36 new rooms opened within about a second. The reason was not found; a server
   that had just been replaced is likely.
-- One 3 v 3 of the online test took 7 minutes, with someone away every 7 s, and ended with a winner. Jatems is still the weakest in the hands of bots: about 22% of duels.
+- One 3 v 3 of the online test took 7 minutes, with someone away every 7 s, and ended with a winner. One 2 v 2 v 2 was cut off by the time limit of the script after about 2 minutes. Jatems is still the weakest in the hands of bots: about 22% of duels.
 - The limit for how often a bot may swing left and right in a second is 8 instead of 7: one Judini in 300 matches got there before too.
 
 ## Release, step 4: checks (2026-12-22)
