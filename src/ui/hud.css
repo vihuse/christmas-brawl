@@ -98,3 +98,31 @@
 }
 /* The own bar also has the pips. */
 .unit-name.own { padding-bottom: 22px; }
+/* Instead of the game, when it could not load. */
+.failed {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 24px;
+  background: #2c2644;
+  color: #fff;
+  font-size: 20px;
+  text-align: center;
+  pointer-events: auto;
+}
+.failed p { margin: 0; }
+.failed button {
+  padding: 14px 36px;
+  border: 0;
+  border-radius: 30px;
+  background: #ffd23f;
+  color: #2c2644;
+  font: inherit;
+  font-weight: 700;
+  touch-action: manipulation;
+}
+.failed small { max-width: 90%; color: #fff9; font-size: 12px; }

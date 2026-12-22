@@ -30,7 +30,10 @@ export default {
  * timer keeps it awake.
  */
 export class GameRoom extends DurableObject<Env> {
-  private readonly room = new Room(map, { log: (line) => console.log(line) });
+  private readonly room = new Room(map, {
+    log: (line) => console.log(line),
+    failed: (error) => console.error('match stopped by an error:', error instanceof Error ? error.stack : error),
+  });
   private readonly seats = new Map<WebSocket, Seat>();
   private timer: ReturnType<typeof setTimeout> | null = null;
   private saved = '';
@@ -143,10 +146,16 @@ export class GameRoom extends DurableObject<Env> {
   private run(): void {
     if (this.timer || !this.room.playing) return;
     let next = Date.now() + STEP_MS;
+    let { current } = this.room;
     const tick = () => {
       const now = Date.now();
       if (now - next > MOST_BEHIND) next = now;
       for (; next <= now && this.room.playing; next += STEP_MS) this.room.step();
+      // The next match can begin while the last one still runs. After a restart the room has to know which one is lost.
+      if (this.room.playing && this.room.current !== current) {
+        ({ current } = this.room);
+        this.remember();
+      }
       if (this.room.playing) {
         this.timer = setTimeout(tick, Math.ceil(next - now));
         return;

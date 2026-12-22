@@ -29,6 +29,13 @@ The rules that always count are in `CLAUDE.md`. Change this file when you change
     or is silent for 3 s. Never send a key to other players.
   - The host passes on at once when they leave, after 10 s on a lost line, and it does not go back. Guests
     (fake players) are host only while no person is there. The host only sets up teams and bots.
+  - A page tells the server when it is hidden and when it is back (`hidden`), such as while its player sends the link to a friend.
+    After 15 s (`HIDDEN`) nobody waits for that player any more. They keep their place, and the host role for 60 s, also when the phone
+    closes the line meanwhile; then the place too lasts 60 s from there. If a match starts, a bot plays for them until they are back.
+  - `src/ui/awake.ts` keeps the screen of a phone on in a room, until nobody has touched it for 5 minutes.
+  - A match that the server loses ends without a result: after a restart, such as a deploy, or when an error stops it. `lost` in the room
+    message says which match and why, and the page tells its player. `Room.step` catches errors only where someone takes them (`failed`,
+    as the Worker does, which logs them): in tests they are thrown.
   - Ready check: `COUNTDOWN` (3 s) after everyone who is there is ready, and nobody still plays, the match starts.
     `tell()` in `room.ts` starts and stops the countdown, `upkeep()` ends it. Lost lines do not count.
   - A room exists after someone made it, and until 10 minutes after the last sign of life of a person. Open lines of

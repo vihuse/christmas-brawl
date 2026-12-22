@@ -85,7 +85,7 @@ Vite + TypeScript + three.js.
 - `lobby.ts` has the rules for who plays where. The server's room and the game against bots share it. Teams of 2 and 3 are always full and
   equal: bots fill them. The host only sets up teams, bots and switches such as meteors (`EXTRAS` in `modes.ts`).
 - A player is the secret key of their device, and the same key gets the same place back. A bot plays for who leaves or is silent for 3 s.
-- A match starts 3 s after everyone who is there is ready. It ends when everyone there has a result, or after 60 s in which no person did
+- A match starts 3 s after everyone who is there is ready. Nobody waits longer than 15 s for a hidden page; its player keeps the place, and the host role for 60 s. It ends when everyone there has a result, or after 60 s in which no person did
   anything. A room lasts until 10 minutes after the last sign of life of a person.
 - Only the server decides hits, damage, charge and death. What a team cannot see never leaves it. `messages.ts` checks everything a client
   sends.

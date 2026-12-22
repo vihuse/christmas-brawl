@@ -374,6 +374,7 @@ describe('messages from a client', () => {
       '{"t":"bot","team":2}',
       '{"t":"bot","team":0,"add":true}',
       '{"t":"ready"}',
+      '{"t":"hidden","on":1}',
       input([1, 'fast', 0, null, null, 0, 0]),
       input([1.5, 0, 0, null, null, 0, 0]),
       input([1, 0, 0, null, null, 0]),

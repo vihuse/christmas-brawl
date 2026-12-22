@@ -663,6 +663,151 @@ describe('Room: the ready check', () => {
   });
 });
 
+describe('Room: a page that nobody looks at', () => {
+  const ready = { t: 'ready', on: true };
+  const hide = { t: 'hidden', on: true };
+  const show = { t: 'hidden', on: false };
+
+  function two() {
+    const rig = new Rig();
+    const a = rig.connect('Ana', EMPTY);
+    const b = rig.connect('Bo');
+    for (const p of [a, b]) Object.assign(p.line, { heard: () => rig.now });
+    return { rig, a, b };
+  }
+
+  it('holds the others up for 15 s, not longer', () => {
+    const { rig, a, b } = two();
+    a.say(hide);
+    b.say(ready);
+    rig.wait(14 * SECOND);
+    expect(b.room.startsIn).toBeNull();
+    expect(b.room.players[0].away).toBe(false);
+    rig.wait(1 * SECOND);
+    expect(b.room.players[0].away).toBe(true);
+    expect(b.room.startsIn).toBe(COUNTDOWN);
+    rig.wait(COUNTDOWN);
+    expect(b.start!.slots).toHaveLength(2);
+  });
+
+  it('waits for them again when they are back in time', () => {
+    const { rig, a, b } = two();
+    a.say(hide);
+    b.say(ready);
+    rig.wait(16 * SECOND);
+    a.say(show);
+    expect(b.room.players[0].away).toBe(false);
+    expect(b.room.startsIn).toBeNull();
+    rig.wait(30 * SECOND);
+    expect(rig.room.playing).toBe(false);
+  });
+
+  it('keeps the place, and the host role for 60 s, also when the phone closes the line', () => {
+    for (const closes of [false, true]) {
+      const { rig, a, b } = two();
+      a.say(hide);
+      rig.wait(5 * SECOND);
+      if (closes) a.drop();
+      rig.wait(54 * SECOND);
+      expect(b.isHost, String(closes)).toBe(false);
+      const back = closes ? rig.connect('Ana') : (a.say(show), a);
+      expect(back.isHost).toBe(true);
+      expect(back.room.you).toBe(1);
+      back.say(hide);
+      rig.wait(61 * SECOND);
+      expect(b.isHost).toBe(true);
+      expect(names(b.room)).toEqual(['Ana', 'Bo']);
+    }
+  });
+
+  it('lets a bot play for them, and brings them into the match when they are back', () => {
+    const { rig, a, b } = two();
+    a.say(hide);
+    b.say(ready);
+    rig.wait(15 * SECOND + COUNTDOWN);
+    rig.nobodyDies();
+    const [mine] = rig.room.current!.world.units;
+    const from = { x: mine.x, z: mine.z };
+    rig.play(5, b);
+    expect(Math.hypot(mine.x - from.x, mine.z - from.z)).toBeGreaterThan(1);
+    expect(a.start).toBeUndefined();
+    a.say(show);
+    expect(a.start).toMatchObject({ match: 1, you: 0, tick: 150 });
+    expect(a.room.playing).toBe(true);
+    // Only once: looking away and back during the match changes nothing.
+    const starts = () => a.got.filter((m) => m.t === 'start').length;
+    a.say(hide);
+    a.say(show);
+    a.say({ t: 'leave' });
+    a.say(hide);
+    a.say(show);
+    expect(starts()).toBe(1);
+  });
+
+  it('is remembered when the server sleeps', () => {
+    const { rig, a, b } = two();
+    a.say(hide);
+    rig.restart([a, b]);
+    rig.wait(16 * SECOND);
+    expect(b.room.players[0].away).toBe(true);
+    rig.restart([a, b]);
+    rig.wait(30 * SECOND);
+    expect(b.isHost).toBe(false);
+    rig.wait(16 * SECOND);
+    expect(b.isHost).toBe(true);
+  });
+
+  it('never starts a match for hidden pages only', () => {
+    const { rig, a, b } = two();
+    a.say(hide);
+    b.say(hide);
+    rig.wait(5 * 60 * SECOND);
+    expect(rig.room.playing).toBe(false);
+  });
+});
+
+describe('Room: a match that is lost', () => {
+  it('says so after a restart, only until the next match', () => {
+    const rig = new Rig();
+    rig.go(rig.connect('Ana', EMPTY), rig.connect('Bo'));
+    rig.restart();
+    const [a, b] = [rig.connect('Ana'), rig.connect('Bo')];
+    expect(a.room.lost).toEqual({ match: 1, why: 'restart' });
+    // Sleeping between matches loses nothing more.
+    rig.restart();
+    expect(rig.connect('Ana').room.lost).toEqual({ match: 1, why: 'restart' });
+    const again = [rig.connect('Ana'), rig.connect('Bo')];
+    rig.go(...again);
+    again[0].say({ t: 'leave' });
+    expect(again[0].room.lost).toBeUndefined();
+    void b;
+  });
+
+  it('goes back to the room after an error, and can start the next one', () => {
+    const rig = new Rig();
+    const [a, b] = [rig.connect('Ana', EMPTY), rig.connect('Bo')];
+    rig.go(a, b);
+    const errors: unknown[] = [];
+    Object.assign(rig.room, { failed: (error: unknown) => errors.push(error) });
+    Object.assign(rig.room.current!, { step: () => { throw new Error('a bug'); } });
+    rig.play(1, a, b);
+    expect(errors).toHaveLength(1);
+    expect(rig.room.playing).toBe(false);
+    for (const p of [a, b]) expect(p.room).toMatchObject({ playing: false, canReturn: false, lost: { match: 1, why: 'error' } });
+    rig.go(a, b);
+    expect(b.start!.match).toBe(2);
+    rig.play(1, a, b);
+    expect(b.snapshot!.match).toBe(2);
+  });
+
+  it('throws the error where nobody takes care of it, so that tests see it', () => {
+    const rig = new Rig();
+    rig.go(rig.connect('Ana', EMPTY), rig.connect('Bo'));
+    Object.assign(rig.room.current!, { step: () => { throw new Error('a bug'); } });
+    expect(() => rig.room.step()).toThrow('a bug');
+  });
+});
+
 describe('Room: who is dead in a team', () => {
   it('can leave and come back while waiting for the respawn', () => {
     const rig = new Rig();

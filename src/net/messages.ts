@@ -52,6 +52,8 @@ export type ClientMessage =
   | { t: 'return' }
   /** Out of the room. */
   | { t: 'quit' }
+  /** Nobody can see the page now, such as while sending the link to a friend, or someone can again. */
+  | { t: 'hidden'; on: boolean }
   | { t: 'ping'; id: number };
 
 /** `calm` is 1 while it heals outside combat. */
@@ -78,6 +80,14 @@ export interface RoomMessage {
   playing: boolean;
   /** The receiver's unit still fights, or comes back soon, played by a bot: they can go back into the match. */
   canReturn: boolean;
+  /** The last match, if the server lost it instead of ending it. */
+  lost?: LostMatch;
+}
+
+/** A match that ended without a result: the server restarted, or a bug stopped it. */
+export interface LostMatch {
+  match: number;
+  why: 'restart' | 'error';
 }
 
 export interface RoomPlayer {
@@ -86,7 +96,7 @@ export interface RoomPlayer {
   /** Null for someone in another team: nobody may pick against them before the match starts. */
   champion: ChampionPick | null;
   team: Team;
-  /** Their line is gone or silent. The place is kept for a minute. */
+  /** Their line is gone or silent, or they left the page a while ago. Nobody waits for them. */
   away: boolean;
   ready: boolean;
 }
@@ -197,7 +207,7 @@ export function readClientMessage(text: string): ClientMessage | null {
   if (typeof m !== 'object' || m === null) return null;
   if (m.t === 'leave' || m.t === 'return' || m.t === 'quit') return { t: m.t };
   if (m.t === 'ping' && isNumber(m.id)) return { t: 'ping', id: m.id };
-  if (m.t === 'ready' && typeof m.on === 'boolean') return { t: 'ready', on: m.on };
+  if ((m.t === 'ready' || m.t === 'hidden') && typeof m.on === 'boolean') return { t: m.t, on: m.on };
   if (m.t === 'hello') {
     const name = readName(m.name);
     // A page from before this version sends less. It must hear that it is old.

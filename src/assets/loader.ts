@@ -17,9 +17,20 @@ import {
 } from './manifest';
 import { mergeCharacter } from './mergeCharacter';
 import { inPicture, onSkeleton, paintTogether } from './repaint';
+import { withRetries } from './retry';
 
 const gltfLoader = new GLTFLoader();
 const textureLoader = new THREE.TextureLoader();
+
+/** A model with everything it needs. */
+async function loadModel(url: string): Promise<GLTF> {
+  const gltf = await gltfLoader.loadAsync(url);
+  // The loader only warns about a missing picture, and the model would be white.
+  const pictures: unknown[] = gltf.parser.json.textures ?? [];
+  const found = await Promise.all(pictures.map((_, i) => gltf.parser.getDependency('texture', i)));
+  if (found.some((texture) => !texture)) throw new Error(`Picture missing for ${url}`);
+  return gltf;
+}
 
 /** Everything loaded once at startup; instances are cloned from here. */
 export interface AssetLibrary {
@@ -41,14 +52,26 @@ export async function loadAssets(onProgress?: (done: number, total: number) => v
   const total =
     ANIMATION_FILES.length + characterUrls.length + weaponEntries.length + forestEntries.length + vfxEntries.length;
   let done = 0;
-  const tick = <T>(p: Promise<T>) => p.then((v) => (onProgress?.(++done, total), v));
+  let failed = false;
+  const tick = <T>(url: string, load: () => Promise<T>) =>
+    withRetries(load).then(
+      (v) => {
+        // The others that still arrive must not write over the error.
+        if (!failed) onProgress?.(++done, total);
+        return v;
+      },
+      (cause: unknown) => {
+        failed = true;
+        throw new Error(`Could not load ${url}`, { cause });
+      },
+    );
 
   const [animGltfs, charGltfs, weaponGltfs, forestGltfs, textures] = await Promise.all([
-    Promise.all(ANIMATION_FILES.map((u) => tick(gltfLoader.loadAsync(u)))),
-    Promise.all(characterUrls.map((u) => tick(gltfLoader.loadAsync(u)))),
-    Promise.all(weaponEntries.map(([, u]) => tick(gltfLoader.loadAsync(u)))),
-    Promise.all(forestEntries.map(([, u]) => tick(gltfLoader.loadAsync(u)))),
-    Promise.all(vfxEntries.map(([, u]) => tick(textureLoader.loadAsync(u)))),
+    Promise.all(ANIMATION_FILES.map((u) => tick(u, () => loadModel(u)))),
+    Promise.all(characterUrls.map((u) => tick(u, () => loadModel(u)))),
+    Promise.all(weaponEntries.map(([, u]) => tick(u, () => loadModel(u)))),
+    Promise.all(forestEntries.map(([, u]) => tick(u, () => loadModel(u)))),
+    Promise.all(vfxEntries.map(([, u]) => tick(u, () => textureLoader.loadAsync(u)))),
   ]);
 
   const clips = new Map<string, THREE.AnimationClip>();

@@ -3,6 +3,13 @@
 One entry per milestone, newest first. How things work now is in `CLAUDE.md`.
 Everything before M7 is in [progress-old.md](progress-old.md).
 
+## Review, step 1: hidden pages, failed files, lost matches (2026-12-22)
+- Findings 1, 2, 7 and 8 of [review.md](review.md). Before, friends waited 64 to 123 s for a locked phone, now 15 s. The host role lasts 60 s, because sending the
+  link to a friend often takes longer than 15 s.
+- One file that failed left the game at "37/38" for ever. Now it is tried three times, and then there is a message and a button.
+- A match that a restart or an error ends says so in the room. An error no longer freezes the room.
+- `PROTOCOL` stays 10: old servers ignore the new message, old pages the new field.
+
 ## M9.1: Barbarian and Healer (2026-12-20)
 - L4k3met0: two axes, and a frenzy with two levels that follows his HP while it lasts. Judini: balls of light, and a circle that heals her team and
   hurts enemies, green with a plus for the own team and red with a cross for enemies.

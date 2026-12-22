@@ -77,6 +77,11 @@ export class OnlineClient {
     this.send({ t: 'ready', on });
   }
 
+  /** Whether nobody can see the page now. The others do not wait long for a hidden one. */
+  setHidden(on: boolean): void {
+    this.send({ t: 'hidden', on });
+  }
+
   /** Seconds until the match starts, once everyone is ready. */
   get startsIn(): number | null {
     return this.startAt === null ? null : Math.max(0, this.startAt - this.now);

@@ -14,13 +14,14 @@ import { OnlineClient } from './net/client';
 import type { Connection } from './net/connection';
 import { ActivityWatch, IDLE_LIMIT } from './net/idle';
 import { FIRST_PLAN, Lobby, randomBots, type LobbyPlan } from './net/lobby';
-import { isPlan, type Goodbye, type RoomPlayer } from './net/messages';
+import { isPlan, type Goodbye, type LostMatch, type RoomPlayer } from './net/messages';
 import type { OnlineMatch } from './net/onlineMatch';
 import { SocketConnection } from './net/socket';
 import { OfflinePlay, type Play, type PlayHooks } from './play';
 import { parseMap } from './sim/map';
 import { Match } from './sim/match';
 import { STEP, type SimEvent } from './sim/world';
+import { keepAwake } from './ui/awake';
 import { deviceKey } from './ui/deviceKey';
 import { lastMatches, matchesText, saveMatch } from './ui/lastMatches';
 import { DamageNumbers } from './ui/damageNumbers';
@@ -51,6 +52,10 @@ function pickedChampion(): ChampionPick | undefined {
 }
 
 const NOBODY_PLAYED = 'The match ended, because nobody played for a minute.';
+const LOST: Record<LostMatch['why'], string> = {
+  restart: 'The server restarted. The match is lost.',
+  error: 'Something broke on the server. The match is lost.',
+};
 /** Time to see the last unit fall before the result covers it. */
 const RESULT_DELAY = 1.3;
 const NO_UNITS: readonly ShownUnit[] = [];
@@ -177,6 +182,8 @@ export class Game {
   private friends = false;
   /** One sentence about what just happened, such as that the old room has closed. */
   private note = '';
+  /** The match on the server that this player is in, also while the line is lost. */
+  private inside: OnlineMatch | null = null;
   /** What the result screen shows, to draw it again when someone else becomes host. */
   private redrawResult: (() => void) | null = null;
   private socket: SocketConnection | null = null;
@@ -240,10 +247,12 @@ export class Game {
         this.hiddenAt = Date.now();
         // A phone may close the page later without a word.
         this.rememberRoom();
+        if (this.room) this.online?.setHidden(true);
         return;
       }
       const away = this.hiddenAt === null ? 0 : Date.now() - this.hiddenAt;
       this.hiddenAt = null;
+      if (this.room) this.online?.setHidden(false);
       this.wake(away);
     });
     window.addEventListener('online', () => this.wake());
@@ -375,6 +384,7 @@ export class Game {
     this.socket = socket;
     this.online = online;
     online.hello({ key, name: room.name, champion: this.champion }, room.plan);
+    if (document.hidden) online.setHidden(true);
     socket.onClose = () => {
       if (this.socket !== socket) return;
       // The server may have said why.
@@ -444,6 +454,7 @@ export class Game {
   private leaveRoom(): void {
     clearTimeout(this.retry);
     this.note = '';
+    this.inside = null;
     if (!this.room) {
       if (this.play.online && this.phase !== 'menu') this.local?.leave();
       return;
@@ -479,6 +490,11 @@ export class Game {
       // The server ended it without a winner.
       const idle = inMatch && play === match && !room.playing && play.world.resultFor(play.me.team) === 'playing';
       if (idle) this.note = NOBODY_PLAYED;
+      const { inside } = this;
+      if (inside && inside.id === room.lost?.match && inside.world.resultFor(inside.me.team) === 'playing') {
+        this.note = LOST[room.lost.why];
+        this.inside = null;
+      }
       if (!this.room) return idle ? this.toLobby() : undefined;
       this.tries = 0;
       clearTimeout(this.giveUp);
@@ -502,7 +518,7 @@ export class Game {
       else if (this.phase === 'result') this.redrawResult?.();
     };
     client.onMatch = (started) => {
-      match = started;
+      match = this.inside = started;
       this.begin(started, this.room ? `${this.room.code} ${started.id}` : '');
     };
     client.onBye = (why) => {
@@ -590,6 +606,7 @@ export class Game {
 
   /** From a match back to the lobby. A match on the server goes on with a bot in the player's place. */
   private toLobby(): void {
+    this.inside = null;
     if (this.play.online) this.online?.leave();
     this.numbers.clear();
     this.controls.play(null);
@@ -775,6 +792,7 @@ export class Game {
     document.body.classList.toggle('in-menu', phase === 'menu' && !this.room);
     document.body.classList.toggle('in-room', phase === 'lobby');
     document.body.classList.toggle('with-friends', !this.alone);
+    keepAwake(this.room !== null && phase !== 'menu');
     this.onPhase();
   }
 

@@ -171,5 +171,16 @@ async function start() {
 
 start().catch((err) => {
   console.error(err);
-  setStatus(`<b style="color:#f88">Error:</b> ${String(err.message ?? err)}`);
+  setStatus('');
+  const box = document.createElement('div');
+  box.className = 'failed';
+  const text = document.createElement('p');
+  text.textContent = 'The game could not load. Check your internet, then try again.';
+  const again = document.createElement('button');
+  again.textContent = 'Try again';
+  again.onclick = () => location.reload();
+  const details = document.createElement('small');
+  details.textContent = String(err?.message ?? err);
+  box.append(text, again, details);
+  overlay.append(box);
 });

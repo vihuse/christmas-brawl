@@ -8,18 +8,21 @@ built page in the desktop browser with a slowed-down network. All of that is rem
 
 | # | Finding | Size | When |
 |---|---|---|---|
-| 1 | A locked phone in the room makes friends wait 1 to 2 minutes | small | now |
-| 2 | One file that fails to load stops the game for good, without a message | small | now |
+| 1 | A locked phone in the room makes friends wait 1 to 2 minutes | small | **done** |
+| 2 | One file that fails to load stops the game for good, without a message | small | **done** |
 | 3 | 8.5 MB to download, 3.0 MB would do | medium | now |
 | 4 | The page crashes on a unit that was not there at the start | medium | before the first skeleton |
 | 5 | The rules take every unit for a player | medium | before the first skeleton |
 | 6 | Bots fear skeletons as much as players | medium | with the first skeleton |
-| 7 | One error on the server freezes a room for good | small | now |
-| 8 | A server restart ends a match without a word | small | now |
+| 7 | One error on the server freezes a room for good | small | **done** |
+| 8 | A server restart ends a match without a word | small | **done** |
 | 9 | Reconnecting has no tests on the side of the page | medium | before the next online feature |
 | 10 | Every visit asks the server again about all files | small | with 3 |
 
 ## 1. A locked phone in the room makes friends wait 1 to 2 minutes
+**Done on 2026-12-22**, with a change by the user: after 15 s hidden, a player no longer blocks the others, but keeps their place, and the host role for
+60 s. If a match starts meanwhile, a bot plays for them until they are back. In a room the screen stays on, until nobody touches it for 5 minutes.
+
 - **Problem:** in the room, the server only notices a sleeping phone by its missing sign of life. It looks once per minute, and waits for
   75 s of silence (`LOOK_EVERY` and `SILENT` in `src/net/room.ts`). Until then that player counts as there, so "everyone is ready" is never true.
 - **Proof:** two players in a room, one locks the phone, the other presses Ready. The match started after **64, 83, 103 and 123 s**, depending
@@ -32,6 +35,8 @@ built page in the desktop browser with a slowed-down network. All of that is rem
 - **Size:** small.
 
 ## 2. One file that fails to load stops the game for good, without a message
+**Done on 2026-12-22.** Three tries per file, then a message with a "Try again" button. A model whose picture is missing counts as failed too.
+
 - **Problem:** `loadAssets` needs all 38 files and asks for each one only once. The error message is shown, but the next file that arrives
   writes "Loading assets" over it.
 - **Proof:** I let one request fail once, for `trace_01.png`, which the game never uses. The page stayed at **"Loading assets: 37/38"**, with no
@@ -107,6 +112,9 @@ built page in the desktop browser with a slowed-down network. All of that is rem
 - **Size:** medium.
 
 ## 7. One error on the server freezes a room for good
+**Done on 2026-12-22.** The error goes to the log, the match ends, everyone is back in the room with a note, and the next match can start.
+The page already checked the line after 4 s without a snapshot (`OnlineClient.dead`). My test missed that, because the covered Browser pane draws too rarely.
+
 - **Problem:** in `run()` in `server/worker.ts`, an error in one step ends the timer, but the room still believes that a match runs. Nothing steps it,
   ends it or lets it expire.
 - **Proof:** I put one error into a step of a local copy of the Worker. No more snapshots came, the lines stayed open, and the page showed a still
@@ -120,6 +128,8 @@ built page in the desktop browser with a slowed-down network. All of that is rem
 - **Size:** small.
 
 ## 8. A server restart ends a match without a word
+**Done on 2026-12-22.** The page says "The server restarted. The match is lost."
+
 - **Problem:** a match lives only in the memory of the server. Each `npm run deploy:server` ends all matches, and so does a restart by Cloudflare. The room itself
   survives. That is a good choice, but nobody tells the players.
 - **Proof:** I restarted the local server while the page was in a match. The page reconnected by itself and showed the room, with **no text about
