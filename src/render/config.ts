@@ -24,7 +24,9 @@ export const CAMERA = {
     above: 1.8,
     /** As `edgeNear` above, but so small that the player never gets below the centre. */
     edgeNear: 2.8,
-    sideMargin: 4,
+    /** As `edgeFar` and `sideMargin` above. Just enough that Judini at a wall sees every place for the middle of the circle: `camera.test.ts`. */
+    edgeFar: 7.8,
+    sideMargin: 4.5,
   },
 };
 

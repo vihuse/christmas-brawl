@@ -47,13 +47,14 @@ export class TopDownCamera {
     const { aspect } = this.camera;
     const sideMargin = touch ? CAMERA.touch.sideMargin : CAMERA.sideMargin;
     const edgeNear = touch ? CAMERA.touch.edgeNear : CAMERA.edgeNear;
+    const edgeFar = touch ? CAMERA.touch.edgeFar : CAMERA.edgeFar;
     const above = touch ? CAMERA.touch.above : 0;
     // Narrow windows see less sideways, so there the view has to travel further.
     const maxX = Math.max(0, this.halfWidth + sideMargin - halfWidthAt(edgeNear, aspect));
     const x = clamp(player.x + look.x * CAMERA.lookAhead.x, -maxX, maxX);
     const z = clamp(
       player.z + above - look.y * CAMERA.lookAhead.z,
-      -Math.max(0, this.halfDepth - CAMERA.edgeFar),
+      -Math.max(0, this.halfDepth - edgeFar),
       Math.max(0, this.halfDepth - edgeNear),
     );
     const t = damp(CAMERA.followRate, dt);

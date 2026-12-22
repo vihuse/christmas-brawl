@@ -21,6 +21,8 @@ The rules that always count are in `CLAUDE.md`. Change this file when you change
 - While aiming, the camera shifts so the whole range plus one tile is on screen (0.25 s in and
   out). The maths is in `src/render/framing.ts`. Every range in `champions.ts` must fit on a
   20:9 phone: the console warns and a test fails if not. The limit is about 15 units.
+- Aiming a circle (Judini's special) does not move the camera, nor does the mouse meanwhile; it only goes on following the player. The whole
+  `castRange` has to be on the screen as it is: `camera.test.ts` checks it from every place of the map, while running too.
 - After an aimed skill shot the shift holds until the shot is gone, 1 s at most (`aimHold.ts`).
 
 ## Screen during a match

@@ -72,6 +72,8 @@ export class MatchView {
   readonly hits: ShownHit[] = [];
   /** Seconds that the picture should stand still from now on, for a heavy hit. */
   hitStop = 0;
+  /** Where the camera leans to with the mouse. It stands still while a circle is aimed. */
+  private readonly look: ScreenPoint = { x: 0, y: 0 };
   private me!: Unit;
   /** The unit the camera follows: the player's, or a team mate after its death. */
   private followed!: UnitView;
@@ -193,8 +195,14 @@ export class MatchView {
 
     const aim = me.alive ? aiming : null;
     this.indicator.update(pose, aim, world.solids);
-    const wanted = aim && { slot: aim.slot, from: { x: pose.x, z: pose.z }, dir: aim.dir, range: aimReach(aim.shape) };
-    this.view.follow(pose, look, this.hold.update(wanted, this.skillShot(), pose, dt), dt);
+    // Aiming a circle moves nothing: the camera sees all of its places anyway, see camera.test.ts.
+    const still = aim?.shape.kind === 'circle';
+    if (!still) {
+      this.look.x = look.x;
+      this.look.y = look.y;
+    }
+    const wanted = aim && !still ? { slot: aim.slot, from: { x: pose.x, z: pose.z }, dir: aim.dir, range: aimReach(aim.shape) } : null;
+    this.view.follow(pose, this.look, this.hold.update(wanted, this.skillShot(), pose, dt), dt);
     vfx.draw(this.camera);
   }
 
