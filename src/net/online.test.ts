@@ -288,7 +288,8 @@ describe('respawn online', () => {
       for (let i = 0; i < 3000 && rig.server.room.playing; i++) {
         last = rounded();
         rig.run(0.1);
-        if (rig.match.world.resultFor(rig.match.me.team) !== 'playing') continue;
+        // By the server: the page gets the scores a moment before it shows the result.
+        if (rig.server.room.current?.world.resultFor(rig.match.me.team) !== 'playing') continue;
         for (const [id, s] of rig.match.world.scores.entries()) if (id !== me) early += s.kills + s.damage + s.deaths;
       }
       expect(rig.server.room.playing).toBe(false);

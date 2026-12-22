@@ -336,7 +336,7 @@ export class Screens {
           <p class="hint">${escape(next.hint)}</p>
         </div>
         <div class="result-table"><table class="scores">
-          <thead><tr><th></th><th></th><th></th><th>Kills</th><th>Deaths</th><th>Assists</th><th>Damage</th><th>Healing</th></tr></thead>
+          <thead><tr><th></th><th></th><th></th><th>Kills</th>${hasMates(rows) ? '<th>Deaths</th>' : ''}<th>Assists</th><th>Damage</th><th>Healing</th></tr></thead>
           <tbody>${scoreTable(rows)}</tbody></table>
           ${lines ? `<div class="stats"><p>${lines.map(escape).join('<br>')}</p><button class="copy">Copy</button></div>` : ''}
         </div>
@@ -405,11 +405,15 @@ function numbers(pick: ChampionPick): string {
 
 export const placeName = (place: number) => `${place}${['st', 'nd', 'rd'][place - 1] ?? 'th'}`;
 
+/** In a free-for-all nobody comes back, so the place says it all and deaths are left out. */
+const hasMates = (rows: readonly ScoreRow[]) => new Set(rows.map((r) => r.team)).size < rows.length;
+
 function scoreTable(rows: readonly ScoreRow[]): string {
   const mine = rows.find((r) => r.me)!.team;
+  const deaths = hasMates(rows);
   return rows
     .map((r) => {
-      const numbers = [r.kills, r.deaths, r.assists, r.damage, r.healing].map((n) => `<td>${Math.round(n)}</td>`).join('');
+      const numbers = [r.kills, ...(deaths ? [r.deaths] : []), r.assists, r.damage, r.healing].map((n) => `<td>${Math.round(n)}</td>`).join('');
       return `<tr class="${r.me ? 'me' : ''}" style="--team:${css(teamColor(r.team, mine))}"><td>${r.place === null ? '–' : placeName(r.place)}</td><td>${face(r.champion)}</td><td>${escape(r.name)}${r.best ? '<b class="star" aria-label="Best">★</b>' : ''}</td>${numbers}</tr>`;
     })
     .join('');

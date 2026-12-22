@@ -181,7 +181,7 @@ Stats and skills are data (hp, speed, radius, model, tint, scale, basic, skill)
 ## Names and text
 - Players see "Special", never skill or super. Code names can stay.
 - Players see the Tank as "Gregor", the Archer as "HikkenDJ", the Barbarian as "L4k3met0", the Healer as "Judini", the Necromancer as
-  "MissingNo" and the Trapper as "Trapper" until he gets a name (`name` in `champions.ts`). Code, docs and logs say `tank`, `archer`, `barbarian`, `healer`, `necromancer` and `trapper`.
+  "MissingNo" and the Trapper as "Jatems" (`name` in `champions.ts`). Code, docs and logs say `tank`, `archer`, `barbarian`, `healer`, `necromancer` and `trapper`.
 - Names over the units: `Match.names` (`src/sim/names.ts`), by unit id, for the whole match. Those of bots come from `src/data/botNames.ts`, which
   the user edits. Online the server picks them and sends them in `start`. `Hud` draws them behind all HP bars, only for units in `shown`, so never for someone hidden.
 - A champion shows a name, numbers and one "Special" line, all written from the data by

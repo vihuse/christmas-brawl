@@ -95,7 +95,7 @@ Archer, Tank, Barbarian, Healer, Necromancer and Trapper exist. **Show a lineup 
 | Champion | Look | What it does | |
 | --- | --- | --- | --- |
 | Necromancer | Purple Skeleton Mage | Summons up to 3 skeletons | built |
-| Trapper | Hooded Rogue in black, two daggers | Traps that poison and slow | built, needs a name |
+| Trapper | Hooded Rogue in black, two daggers | Traps that poison and slow | built, "Jatems" |
 | Healer | Orange hair, white and green, open spellbook | A circle that heals team mates and hurts enemies | built |
 | Shadow | Needs another look: the Trapper has the black one | Throws daggers from range; the special makes clones | later, special undecided |
 | Barbarian | Bear hat, two axes | Frenzy that is stronger at low HP | built |

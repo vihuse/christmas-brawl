@@ -232,11 +232,10 @@ export const CHAMPIONS = {
     },
   },
   trapper: {
-    // Until the user gives a name.
-    name: 'Trapper',
+    name: 'Jatems',
     asset: CHARACTERS.trapper,
     hp: 150,
-    speed: 5.6,
+    speed: 6.1,
     radius: 0.5,
     scale: 1,
     basic: {

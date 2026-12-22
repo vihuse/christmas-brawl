@@ -36,7 +36,7 @@ Before you work on one of these, read its file. Change it too when you change ho
 - **New lobby and menus built**: a fixed grid with a small × or a + on every place or team, champions that face the player and attack when picked. **The user tests it on the phone.**
 - **Review done** ([docs/review.md](docs/review.md)): findings 1, 2, 3, 7, 8 and 10 are built, **the user tests them on the phone**. 4, 5 and 6 are built
   with M9.2.
-- **Release steps 1 to 4 done**: MissingNo online, scores, the new end screen, the Trapper, checks. It waits for the user to say "release". The way back is in the plan. **The user tests them on the phone, tunes the Trapper and gives him a name.**
+- **Release steps 1 to 4 done**: MissingNo online, scores, the new end screen, the Trapper, checks. It waits for the user to say "release". The way back is in the plan. **The user tests them on the phone, tunes the Trapper.**
 - **Next, after the release:** finding 9 in its own session, once the user has tested locking the phone and coming back. Then M9.2 step 6, and the order in
   [docs/roadmap.md](docs/roadmap.md). Target: about 2 minutes per match with real players, tuned by the
   user from real matches. Bot matches only find crashes and endless matches.
@@ -155,7 +155,7 @@ Vite + TypeScript + three.js.
 - Text fields need `user-select: text`, because the page turns selection off.
 
 ### Text that players see
-- "Special", never skill or super. The Tank is "Gregor", the Archer "HikkenDJ", the Barbarian "L4k3met0", the Healer "Judini", the Necromancer "MissingNo" and the Trapper "Trapper" for now. Code, docs
+- "Special", never skill or super. The Tank is "Gregor", the Archer "HikkenDJ", the Barbarian "L4k3met0", the Healer "Judini", the Necromancer "MissingNo" and the Trapper "Jatems". Code, docs
   and logs keep `tank`, `archer`, `barbarian`, `healer`, `necromancer`, `trapper` and their own names.
 - A champion shows a name, numbers and one "Special" line, all written from the data by `src/ui/championCard.ts`. No descriptions
   or flavour text. A new status kind needs its words there.
