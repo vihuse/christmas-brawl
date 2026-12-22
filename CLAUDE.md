@@ -124,7 +124,7 @@ Vite + TypeScript + three.js.
   match in `modes.ts`. Teams are numbers.
 - A unit is a player or a helper (skeleton, later clone and boss). `UnitKind` in `src/data/helpers.ts` says what counts: ask it, never "is this a skeleton?".
   Helpers wait in a reserve from the start (`World.summon`), so numbers of units never change. Once all players of a team are dead, its skeletons
-  have `LAST_STAND` seconds. Its own team can push them aside (`PUSH`).
+  have `LAST_STAND` seconds. Players walk through the helpers of their own team (`collide`), enemies do not.
 - Give `applyStatus` a source for anything that deals damage over time.
 - A skill is data plus one function per effect kind in `src/sim/skills.ts`. Add a kind there for new sorts of skill.
 

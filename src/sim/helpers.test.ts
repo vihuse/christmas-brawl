@@ -284,7 +284,7 @@ describe('solid skeletons', () => {
     expect(skeleton).toMatchObject({ x: 0, z: 0 });
   });
 
-  it('give way to their own team, which loses speed but is not stopped', () => {
+  it('do not stop, slow or move with their own team, which walks straight through', () => {
     for (const walker of [0, 1]) {
       const { world, run } = stage([1, 1, 2]);
       const skeleton = raise(world, world.all[0])!;
@@ -292,10 +292,12 @@ describe('solid skeletons', () => {
       put(world.all[1 - walker], -5, -3);
       put(unit, -2, 0);
       put(skeleton, 0, 0);
-      run(1, new Map([[unit.id, RIGHT]]));
-      expect(unit.x).toBeGreaterThan(0);
-      expect(unit.x).toBeLessThan(-2 + unit.def.speed);
-      expect(Math.hypot(unit.x - skeleton.x, unit.z - skeleton.z)).toBeGreaterThan(unit.def.radius + skeleton.def.radius - 0.15);
+      run(0.4, new Map([[unit.id, RIGHT]]));
+      // Right on top of it now, and neither moves the other.
+      expect(unit).toMatchObject({ x: expect.closeTo(-2 + 0.4 * unit.def.speed), z: 0 });
+      expect(skeleton).toMatchObject({ x: 0, z: 0 });
+      run(0.6, new Map([[unit.id, RIGHT]]));
+      expect(unit.x).toBeCloseTo(-2 + unit.def.speed);
     }
   });
 

@@ -1,5 +1,5 @@
 import { PLAYER, type UnitKind } from '../data/helpers';
-import { PUSH, REGEN, SPAWN_SHIELD } from '../data/rules';
+import { REGEN, SPAWN_SHIELD } from '../data/rules';
 import type { StatusEffect, UnitDef } from '../data/types';
 import { resolveCollisions, type Box, type Circle, type Vec2 } from './collision';
 import { AttackState, type SavedAttack } from './combat';
@@ -66,6 +66,9 @@ export interface SavedUnit {
   attack: SavedAttack;
   status: SavedStatus[];
 }
+
+/** Whether two units are in each other's way. Players and the helpers of their own team walk through each other. */
+export const collide = (a: Unit, b: Unit): boolean => a.team !== b.team || a.kind.player === b.kind.player;
 
 /** State and rules of one character. No rendering in here. */
 export class Unit {
@@ -219,11 +222,8 @@ export class Unit {
     if (!this.status.canAct) this.interrupt();
   }
 
-  /**
-   * @param others everyone it bumps into
-   * @param firm those of them that it cannot push away. The same list if it is all of them
-   */
-  step(intent: Intent, solids: readonly Box[], others: readonly Circle[], dt: number, firm = others): UnitActions {
+  /** @param others everyone it bumps into, see `collide` */
+  step(intent: Intent, solids: readonly Box[], others: readonly Circle[], dt: number): UnitActions {
     const actions: UnitActions = { attackStarted: false, attackLanded: false, skillStarted: false, skillLanded: false };
     if (!this.alive) {
       this.deadTime += dt;
@@ -247,7 +247,7 @@ export class Unit {
     if (Object.values(actions).some(Boolean)) this.reveal();
 
     if (this.focus && (this.focus.left -= dt) <= 0) this.focus = null;
-    this.move(intent.move, canAct ? intent.aim : null, solids, others, firm, dt);
+    this.move(intent.move, canAct ? intent.aim : null, solids, others, dt);
     return actions;
   }
 
@@ -294,20 +294,12 @@ export class Unit {
     this.castLeft = null;
   }
 
-  private move(wanted: Vec2, aim: Vec2 | null, solids: readonly Box[], others: readonly Circle[], firm: readonly Circle[], dt: number): void {
+  private move(wanted: Vec2, aim: Vec2 | null, solids: readonly Box[], others: readonly Circle[], dt: number): void {
     const { speed, radius } = this.def;
     const rate = this.status.moveRate;
     const dir = { x: wanted.x * rate, z: wanted.z * rate };
     const amount = Math.hypot(dir.x, dir.z);
-    const toward = (share: number, circles: readonly Circle[]) =>
-      resolveCollisions({ x: this.x + dir.x * speed * share * dt, z: this.z + dir.z * speed * share * dt, r: radius }, solids, circles);
-    let to = toward(1, others);
-    if (firm !== others && amount > 0) {
-      // Around them as around everyone, or straight through them, whichever gets it further.
-      const gain = (p: Vec2) => (p.x - this.x) * dir.x + (p.z - this.z) * dir.z;
-      const pushed = toward(PUSH, firm);
-      if (gain(pushed) > gain(to) + 1e-9) to = pushed;
-    }
+    const to = resolveCollisions({ x: this.x + dir.x * speed * dt, z: this.z + dir.z * speed * dt, r: radius }, solids, others);
     this.x = to.x;
     this.z = to.z;
 

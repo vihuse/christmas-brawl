@@ -104,7 +104,7 @@ The rules that always count are in `CLAUDE.md`. Change this file when you change
   - Nothing hurts a new one for `GUARD.shield` (1 s), also if it attacks: a `shield` status that `World.summon` gives. It stops shots meanwhile. Swings go through it, as through every unit.
   - A team is out without living players and skeletons. Without players its skeletons fall after `LAST_STAND` (10 s); `World.lastStand` has the seconds left, for the line
     at the top. They bring nobody back. Two teams that are gone in the same step share the place, so it can be a draw.
-  - They are solid. A player whose way they block pushes skeletons of the own team aside, at `PUSH` of its speed (`Unit.move`). Enemies cannot.
+  - They are solid for enemies and for each other. Players of their own team walk through them, without a push or a loss of speed (`collide` in `unit.ts`). They step aside only for the look.
   - Hits on them charge nothing. They take no drops, start no box, never hit a barrel and find nobody in bushes. A tap aims at them like at everyone; `TAP.prefersPlayers` in `rules.ts` changes that.
   - They have no spawn shield, name, HP bar, damage number or face, and the camera never follows one.
 - `spawnShield` is a status of 3 s at the start and after a respawn: no damage, no harmful status. `Unit.step` ends it when an

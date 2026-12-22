@@ -14,7 +14,7 @@ import { SHOT_CORE } from './projectiles';
 import { seededRandom, type Random } from './random';
 import { BODY_FIT, direction, Steering } from './steering';
 import { canSee } from './targeting';
-import { IDLE, type Intent, type Unit } from './unit';
+import { collide, IDLE, type Intent, type Unit } from './unit';
 import { STEP, type World } from './world';
 
 /** What a bot needs to know: a World, or the copy of one that an online client keeps. */
@@ -272,7 +272,7 @@ export class Bot {
       this.backUntil = this.clock + 0.6;
     }
     if (this.clock >= this.backUntil) return intent;
-    const other = nearestTo(me, world.units.filter((u) => u !== me && u.alive && canSee(me.team, u, world.units)));
+    const other = nearestTo(me, world.units.filter((u) => u !== me && u.alive && collide(me, u) && canSee(me.team, u, world.units)));
     const back = other && this.away(me, other, world);
     return back ? { ...intent, move: this.steering.move(me, back, world) } : intent;
   }

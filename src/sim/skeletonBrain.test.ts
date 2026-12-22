@@ -153,8 +153,8 @@ describe('SkeletonBrain', () => {
     for (const g of guards) expect(g.z).toBeLessThan(me.z);
     const from = me.z;
     go(-1, 2);
-    // Never slower than while pushing one for a moment.
-    expect(from - me.z).toBeGreaterThan(2 * me.def.speed * 0.8);
+    // They do not slow him down.
+    expect(from - me.z).toBeCloseTo(2 * me.def.speed);
   });
 
   it('steps out of the way of its player, also in a fight', () => {
@@ -165,10 +165,20 @@ describe('SkeletonBrain', () => {
       if (fighting) put(enemy, 0, 0);
       else enemy.hp = 0;
       const from = me.z;
-      // The one in the middle has to get past the others or be pushed a little.
+      const before = guards.map((g) => Math.abs(g.x));
       run(1.2, () => {}, { ...IDLE, move: { x: 0, z: 1 } });
-      expect(me.z - from, fighting ? 'fighting' : 'alone').toBeGreaterThan(1.2 * me.def.speed * 0.8);
+      expect(me.z - from, fighting ? 'fighting' : 'alone').toBeCloseTo(1.2 * me.def.speed);
+      expect(guards.filter((g, i) => Math.abs(g.x) > before[i] + 0.3).length).toBeGreaterThan(1);
     }
+  });
+
+  it('does not stay inside a player who stands still', () => {
+    const { run, me, enemy, guards } = stage(OPEN, 3);
+    enemy.hp = 0;
+    put(me, 0, 0);
+    guards.forEach((g, i) => put(g, 0.2 * i, 0.1));
+    run(2.5);
+    for (const g of guards) expect(gap(g, me)).toBeGreaterThan(me.def.radius + g.def.radius - 0.1);
   });
 
   it('wanders close around a player who stands, with stops, and never all at once', () => {

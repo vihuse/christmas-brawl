@@ -17,7 +17,7 @@ import { seededRandom } from './random';
 import { castSkill, type SkillApi } from './skills';
 import { TICK } from './status';
 import { canSee, type Locate } from './targeting';
-import { CORPSE_TIME, IDLE, Unit, type Intent, type Team } from './unit';
+import { collide, CORPSE_TIME, IDLE, Unit, type Intent, type Team } from './unit';
 
 /**
  * Seconds per step, always. The same intents give the same match on any screen
@@ -132,9 +132,8 @@ export class World implements SkillApi {
   private nextArea = 1;
   /** Since the last step. */
   private events: SimEvent[] = [];
-  /** Whom the unit that moves bumps into, and those of them that it cannot push. Reused. */
+  /** Whom the unit that moves bumps into. Reused. */
   private readonly others: Circle[] = [];
-  private readonly firm: Circle[] = [];
 
   /**
    * Unit ids follow the order of the slots, from 0, and then that of the helpers.
@@ -199,8 +198,8 @@ export class World implements SkillApi {
   step(intents: ReadonlyMap<number, Intent>): SimEvent[] {
     const dt = STEP;
     for (const unit of this.units) {
-      const pushes = this.lookAround(unit);
-      const did = unit.step(intents.get(unit.id) ?? IDLE, this.solids, this.others, dt, pushes ? this.firm : this.others);
+      this.lookAround(unit);
+      const did = unit.step(intents.get(unit.id) ?? IDLE, this.solids, this.others, dt);
       unit.bush = bushAt(this.map, unit);
       if (did.attackStarted) this.events.push({ type: 'attack', unit: unit.id });
       if (did.attackLanded) this.strike(unit);
@@ -228,16 +227,10 @@ export class World implements SkillApi {
     return events;
   }
 
-  /** Fills `others` and `firm`. A player pushes the helpers of its own team, which it cannot kill. @returns whether there are any */
-  private lookAround(unit: Unit): boolean {
-    const { others, firm } = this;
-    others.length = firm.length = 0;
-    for (const u of this.units) {
-      if (u === unit || !u.alive) continue;
-      others.push(u.body);
-      if (!unit.kind.player || u.kind.player || u.team !== unit.team) firm.push(u.body);
-    }
-    return firm.length < others.length;
+  /** Fills `others`. */
+  private lookAround(unit: Unit): void {
+    this.others.length = 0;
+    for (const u of this.units) if (u !== unit && u.alive && collide(unit, u)) this.others.push(u.body);
   }
 
   /**

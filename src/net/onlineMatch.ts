@@ -9,7 +9,7 @@ import type { ArenaEvent } from '../sim/arena';
 import type { Circle, Vec2 } from '../sim/collision';
 import { bushAt, type ArenaMap } from '../sim/map';
 import { damp } from '../sim/movement';
-import { CORPSE_TIME, type Intent, type Team, type Unit, type UnitActions } from '../sim/unit';
+import { collide, CORPSE_TIME, type Intent, type Team, type Unit, type UnitActions } from '../sim/unit';
 import { isArenaEvent, STEP, World, type SimEvent, type WorldView } from '../sim/world';
 import { guessIntent } from './inputQueue';
 import { INPUTS_PER_MESSAGE, packIntent, readIntent, SNAPSHOT_EVERY, type WireIntent, type ClientMessage, type Snapshot, type StartMessage, type WireUnit } from './messages';
@@ -180,7 +180,7 @@ export class OnlineMatch implements Play {
     }
     this.newest = { snapshot, units: new Map(snapshot.units.map((u) => [u[0], u])) };
     this.snapshots.push(this.newest);
-    this.bodies = snapshot.units.filter((u) => u[5] > 0).map(([id, x, z]) => ({ x, z, r: this.units[id].def.radius }));
+    this.bodies = snapshot.units.filter((u) => u[5] > 0 && collide(this.me, this.units[u[0]])).map(([id, x, z]) => ({ x, z, r: this.units[id].def.radius }));
     this.pending.push(...snapshot.events);
     this.shots.receive(snapshot);
     // At once, because my unit is ahead of the server: it must not bump into what is gone.

@@ -240,16 +240,18 @@ export class SkeletonBrain {
   /** Around a player who stands still: a few steps, a stop, a look around. */
   private wander(me: Unit, master: Unit, world: BotView): Vec2 | null {
     const far = apart(me, master) > GUARD.wander + 0.4;
+    // They walk through each other, but it does not stay there.
+    const inside = apart(me, master) < ROOM - 0.3;
     if (this.spot && apart(this.spot, master) > GUARD.wander + 0.1) this.spot = null;
     if (!this.spot) {
       this.gaze ??= this.anywhere();
       this.stopLeft -= STEP;
-      if (!far && this.stopLeft > 0) {
+      if (!far && this.stopLeft > 0 && !inside) {
         // Once per stop it looks somewhere else.
         if (this.stopLeft < 0.5 && this.stopLeft + STEP >= 0.5) this.gaze = this.anywhere();
         return null;
       }
-      this.spot = far || this.mayWalk(me, world) ? this.newSpot(me, master, far, world) : null;
+      this.spot = far || inside || this.mayWalk(me, world) ? this.newSpot(me, master, far, world) : null;
       if (!this.spot) return null;
       this.walkLeft = LONGEST_WALK;
     }
@@ -282,7 +284,7 @@ export class SkeletonBrain {
       const r = between([ROOM + 0.1, GUARD.wander], this.random);
       const spot = { x: master.x + a.x * r, z: master.z + a.z * r };
       const steps = apart(spot, me);
-      if (!far && (steps < GUARD.walk[0] || steps > GUARD.walk[1] || this.crosses(me, spot, master))) continue;
+      if (!far && (steps < GUARD.walk[0] || steps > GUARD.walk[1] || (apart(me, master) >= ROOM - 0.3 && this.crosses(me, spot, master)))) continue;
       if (!world.paths.clear(master, spot, me.def.radius) || (!far && !world.paths.clear(me, spot, me.def.radius))) continue;
       if (world.units.some((u) => u !== me && u !== master && u.alive && apart(u, spot) < ROOM)) continue;
       if (dangers.some((d) => apart(d, spot) < d.radius + 2 * CLEAR_OF)) continue;

@@ -30,7 +30,7 @@ export const GUARD = {
   riseAt: 1.4,
   /** Never in his way: if he runs towards that enemy, they rise this many degrees to the side of where he runs. */
   riseBeside: 60,
-  /** They step out of his way when he runs at them and is this close. */
+  /** They step out of his way when he runs at them and is this close. Only for the look: he walks through them. */
   makeWay: 3,
   /** Nothing hurts a new one for this long, also if it attacks. It still stops shots. 0: no shield. */
   shield: 1,

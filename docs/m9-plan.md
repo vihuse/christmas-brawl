@@ -68,7 +68,7 @@ one goes back to the reserve.
 | A hit on it charges a special | yes | **no** | open | open |
 | Breaks boxes and barrels, picks things up | yes | no, but helps with a box that its player began | no | open |
 | Solid for everyone, and stops enemy shots | yes | yes | yes, or it gives itself away | yes |
-| Its own team can push it aside | no | yes | yes | has no team |
+| Its own team walks through it | no | yes | yes | has no team |
 | Finds enemies in bushes | yes | no | open | open |
 | Has a face at the edge, and the camera can go to it after a death | yes | no | no | no |
 | Counts for bots as | 1 player | much less | 1 for enemies, 0 for its team | more than 1 |
@@ -98,8 +98,8 @@ correction of more than 0.05 units:
 | Also that the own unit can push them | 2.2% | 7.1% |
 | Also moves the pushed ones itself | **0.2%** | **1.0%** |
 
-So step 2 has to build the last row: the page also moves the skeletons that the own unit pushes, with the same rule as the server. Enemy skeletons cannot be pushed, so they are
-like enemy champions today. This is a calculation with a simple brain for the skeletons. The phone has the last word.
+**No longer needed:** since 2026-12-22 players walk through the skeletons of their own team, so they are not in the prediction at all (`collide`, which the page already asks). Enemy skeletons
+are solid, like enemy champions today. This is a calculation with a simple brain for the skeletons. The phone has the last word.
 
 ## Steps
 Each one ends with tests, build, a push to `main`, and the server if it changed. **Then I stop until you have tested it.**
@@ -113,7 +113,7 @@ lobby, "Skeletons". Step 5 took it out.
 ### 1. Skeletons that only stand there, against bots (built)
 - **Built:** the kinds of units and the reserve (finding 5). The skeleton as in the lineup, with a ring, but without name, HP bar or damage numbers. It rises
   out of the floor with `Spawn_Ground`, which is already in the game. Also the 10 s after the last
-  player of a team died (`LAST_STAND`), and that players can push their own skeletons (`PUSH`), both in `src/data/rules.ts`.
+  player of a team died (`LAST_STAND`), in `src/data/rules.ts`.
 - **Tests:** one for each line of finding 5: a skeleton does not bring back its master, does not come back itself, charges nothing,
   and needs no spawn tile. It keeps its team in for 10 s without players, as long as it lives with a mate, wins if the last enemy dies, and both teams gone in one
   step are a draw. It stops enemies and their shots, not those of its team. No champion can be locked in by three that push back, in a corner or a passage. The same with a made-up clone and boss. Without skeletons, matches with the same seeds must be
@@ -121,20 +121,20 @@ lobby, "Skeletons". Step 5 took it out.
 - **You test:**
   - A skeleton dies in one hit, and your special does not charge.
   - You die in a free-for-all: your skeletons stay for 10 s, with a countdown at the top, then you are out. Kill an enemy: the same for theirs.
-  - Run into your own skeletons, also in a corner: they are solid, but you get through, slower. Those of enemies stop you.
+  - Run into your own skeletons, also in a corner: you walk through them. Those of enemies stop you.
   - 2 v 2: only your mate has a face at the edge, and the camera goes to your mate, never to a skeleton.
   - **On the phone, free-for-all of 8 with the switch on.** These are 24 skeletons, the worst case. "Copy" on the result screen has the numbers. If it is too
     slow, we know it before the rest is built. Then: no shadows for skeletons, a simpler model, or 2 instead of 3 in big matches.
 
 ### 2. The same with friends (next, after finding 9)
 - **First:** take the Necromancer out of `BOTS_ONLY`, and what `lobby`, `room` and the picker do because of it.
-- **Built:** finding 4. The start message lists the reserve, so that who comes back into a match has it too. The own unit is predicted with
-  skeletons that it pushes, see above. The seconds of `LAST_STAND` are shown online too. `PROTOCOL` goes up: server and page go out
+- **Built:** finding 4. The start message lists the reserve, so that who comes back into a match has it too. The own unit is predicted
+  without the skeletons of its team, and that is already so, see above. The seconds of `LAST_STAND` are shown online too. `PROTOCOL` goes up: server and page go out
   together, and open pages have to reload.
 - **Tests:** a skeleton appears and dies in the middle of a match, in sight and in a bush, and while a player is away. Nothing about a skeleton that a team
-  cannot see is in its messages. A player who pushes their skeletons with a slow line gets about as few corrections as one without.
+  cannot see is in its messages. A player who runs through their skeletons with a slow line gets as few corrections as one without.
 - **You test:** phone and PC in one room, both as MissingNo. Reload the page in the middle of a match, lock the phone and come back. Running
-  among your own skeletons and pushing them must feel as smooth as without them.
+  through your own skeletons must feel as smooth as without them.
 
 ### 3. Skeletons that fight (built)
 - **Built:** the brain. While he lives, it attacks the enemy with the lowest HP within 10 units of him, otherwise it comes back to him. When he is dead, it hunts
@@ -171,7 +171,7 @@ All made by the user on 2026-12-22. Hits **on** skeletons charge nothing.
 | A | Do hits **by** skeletons charge him? | No, or he would summon without end. Changed after the user's test: a third of a hit each, not while he is dead. |
 | B | He dies. What happens to his skeletons? | They fight on. A team is out only without living players and skeletons, and if its skeletons kill the last enemy, it wins. Once all its players are dead they have 10 s, a value. While a mate lives, they stay until killed. They bring nobody back. Both teams gone in the same step: a draw. |
 | C | How far do they go for an enemy? | While he lives: the enemy with the lowest HP within 10 units of him, otherwise back to him. When he is dead: the nearest enemy anywhere. The distance is a value. |
-| D | Are they in the way? | Solid for everyone, also for him, like champions, and they stop enemy shots. Their own team shoots past them. He can always push his way out, and so can his team mates, who cannot kill them either. |
+| D | Are they in the way? | Solid for enemies, like champions, and they stop enemy shots. Their own team shoots and walks through them. Changed after the user's tests: before, he and his mates had to push them aside. |
 | E | Does a tap aim at them? | Yes, at the nearest enemy, as now. From step 5 one value can make it prefer players. |
 | F | Skeletons and bushes? | They do not find enemies in bushes. If he is in one without an enemy near, they wait in it with him. |
 | G | Does he aim the special? | No: a tap, and the skeleton rises beside him. Changed after the user's tests: between him and the nearest enemy, but never in his way. |
