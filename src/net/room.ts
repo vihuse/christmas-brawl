@@ -399,7 +399,8 @@ export class Room {
         this.exists = true;
       }
       me = back ?? this.player({ id: this.nextId, key, guest, name, champion, team: 0, awaySince: null, hiddenSince: null, asleep: false, ready: false, heard: this.now() });
-      if (!this.lobby.join(me, me.team)) return this.bye(line, 'full');
+      const host = this.players.find((p) => p.id === this.host);
+      if (!this.lobby.join(me, me.team, host?.team)) return this.bye(line, 'full');
       this.players.sort((a, b) => a.id - b.id);
       this.nextId = Math.max(this.nextId, me.id + 1);
       this.left = this.left.filter((p) => p !== me);

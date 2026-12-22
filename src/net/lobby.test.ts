@@ -67,6 +67,20 @@ describe('Lobby', () => {
     expect(l.picksIn(1)).toEqual(['random']);
   });
 
+  it('puts friends beside the host first, also when another team is off, and then in that one', () => {
+    for (const host of [1, 2]) {
+      const l = lobby(botsPlan(2, 2));
+      l.move(l.people[0], host);
+      l.join({ team: 0 }, 0, host);
+      l.join({ team: 0 }, 0, host);
+      expect(teamsWith(l)).toEqual([host, host, 3]);
+    }
+    const three = lobby(botsPlan(3), 1);
+    three.move(three.people[0], 2);
+    for (let i = 0; i < 3; i++) three.join({ team: 0 }, 0, 2);
+    expect(teamsWith(three)).toEqual([2, 2, 2, 1]);
+  });
+
   it('fills the team of a friend who took one that was off', () => {
     const l = lobby(botsPlan(2, 2), 2);
     expect(teamsWith(l)).toEqual([1, 3]);

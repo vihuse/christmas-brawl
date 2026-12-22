@@ -74,14 +74,16 @@ export class Lobby<M extends { team: Team }> {
   }
 
   /**
-   * Finds a place: in the team asked for, else in one that is off, else that of a bot. Bots go from
-   * the first teams first, so two friends play together. The first person takes a place that is on.
+   * Finds a place: in the team asked for, else beside the host if there are teams, else one that is off,
+   * else that of the first bot. The first person takes a place that is on.
+   * @param host the team of the host, or 0
    * @returns false if people have taken every place
    */
-  join(person: M, wanted: Team = 0): boolean {
+  join(person: M, wanted: Team = 0, host: Team = 0): boolean {
     const isOff = (team: Team) => !this.isOn(team);
     const first = this.people.length ? undefined : this.numbers.find((team) => this.isOn(team));
-    const team = this.hasRoom(wanted) ? wanted : (first ?? this.numbers.find(isOff) ?? this.numbers.find((t) => this.hasRoom(t)));
+    const asked = [wanted, host].find((t) => this.hasRoom(t));
+    const team = asked ?? (first ?? this.numbers.find(isOff) ?? this.numbers.find((t) => this.hasRoom(t)));
     if (!team) return false;
     person.team = team;
     this.people.push(person);

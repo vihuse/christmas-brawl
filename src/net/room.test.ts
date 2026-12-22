@@ -11,7 +11,6 @@ const map = parseMap(arena01);
 /** A free-for-all where the host turns off every bot once a friend is there. See `Rig.connect`. */
 const EMPTY = botsPlan(1, undefined, {});
 const PAIRS = botsPlan(2, 2, {});
-/** No team is off, so friends get the places of the first bots: together. */
 const FULL_PAIRS = botsPlan(2, undefined, {});
 const randomBots = (...counts: number[]) => counts.map((n) => Array(n).fill('random'));
 const EMPTY_TEAMS = [1, 2, 3, 4, 5, 6, 7, 8];
@@ -266,6 +265,15 @@ describe('Room: what the host sets up', () => {
     a.say({ t: 'turn', team: 3, on: false });
     rig.go(a, b);
     expect(a.start!.slots.map((s) => s.team)).toEqual([1, 2, 4, 5, 6]);
+  });
+
+  it('puts who joins beside the host, wherever the host is and whoever is off', () => {
+    const rig = new Rig();
+    const a = rig.connect('Ana', PAIRS);
+    a.say({ t: 'team', team: 2 });
+    rig.connect('Bo');
+    rig.connect('Cy');
+    expect(a.room.players.map((p) => p.team)).toEqual([2, 2, 3]);
   });
 
   it('lets people change teams, also with a bot', () => {

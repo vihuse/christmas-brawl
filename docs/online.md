@@ -20,7 +20,8 @@ The rules that always count are in `CLAUDE.md`. Change this file when you change
   - `lobby.ts` has the rules for who plays where. The server's room and the game against bots share it. The places are always the same:
     8 teams of 1 (free-for-all), 4 of 2 or 2 of 3, and no team ever gets another number. A team is on, and then bots fill it, or off.
     The host turns teams on and off, never one with people, and two always play. Those that are off are left out of the match.
-  - Who joins gets a team that is off, else the place of the first bot. So with a team off, a friend starts there and not beside the host.
+  - Who joins starts beside the host if there is room in that team, also when another team is off. Then comes a team that is off, then the place of the first bot.
+    In a free-for-all it is a place that is off, then that of the first bot.
     A team that is off plays while a person is in it, with bots as mates, and is off again when they go (`LobbyPlan.off` keeps it).
   - A new game starts full of bots, later with the last setup that this player made as host (`plan` in the storage). Another team size starts full.
   - `LobbyPlan.bots` has the pick of every bot, per team. A pick (`src/data/picks.ts`) is a champion or 'random', which
