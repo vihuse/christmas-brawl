@@ -47,7 +47,6 @@ The rules that always count are in `CLAUDE.md`. Change this file when you change
 - Drops: `heal`, `speed`, `damage`, `ammo` (refills all shots, then they reload twice as fast) and `special` (a full charge, half as likely as
   the others). What lasts, lasts 15 s. Their pictures and colours are in `src/render/dropIcons.ts`.
 - Meteors always do 60 damage; only the time between them gets shorter. They are a switch in the plan (`EXTRAS` in `modes.ts`), for the host, on by default. Boxes are always there.
-- "Skeletons (test, vs bots)" is another switch, off by default, until the Necromancer is there: everyone starts with 3. Rooms with friends ignore it.
 - `canSee` in `src/sim/targeting.ts` is the only visibility rule: a bush hides a unit from
   other teams unless one of them is within 2.5 units or it attacked or took damage in the last second (`Unit.reveal`).
   Drawing, auto-aim and bots all use it. A team shares what it sees.
@@ -96,10 +95,13 @@ The rules that always count are in `CLAUDE.md`. Change this file when you change
   `src/render/spawnMarks.ts` draws the circle.
 - Helpers (`src/data/helpers.ts`) are units that nobody plays: skeletons now. `World.all` has the players first, then all helpers of the match; `World.players` only the
   first. A helper in reserve is dead and not in `World.units`. `World.summon` puts one beside its owner and gives an `appear` event, `World.bringIn` puts one anywhere.
+  With too many alive the oldest falls for the new one. `Match` makes the reserve, one more than the special allows, so that both have a body.
+  - `src/sim/skeletonBrain.ts` moves them: near their player they attack the weakest enemy within `GUARD.distance` (10), otherwise they come back to him. Once he is dead they
+    hunt the nearest enemy anywhere.
   - A team is out without living players and skeletons. Without players its skeletons fall after `LAST_STAND` (10 s); `World.lastStand` has the seconds left, for the line
     at the top. They bring nobody back. Two teams that are gone in the same step share the place, so it can be a draw.
   - They are solid. A player whose way they block pushes skeletons of the own team aside, at `PUSH` of its speed (`Unit.move`). Enemies cannot.
-  - Hits on them charge nothing. They take no drops, break no boxes and find nobody in bushes. A tap aims at them like at everyone.
+  - Hits on them charge nothing. They take no drops, break no boxes and find nobody in bushes. A tap aims at them like at everyone; `TAP.prefersPlayers` in `rules.ts` changes that.
   - They have no spawn shield, name, HP bar, damage number or face, and the camera never follows one.
 - `spawnShield` is a status of 3 s at the start and after a respawn: no damage, no harmful status. `Unit.step` ends it when an
   attack or the special starts. `Match` gives it, not `World`, so most tests are without it.
@@ -158,10 +160,15 @@ Stats and skills are data (hp, speed, radius, model, tint, scale, basic, skill)
    - Circles of one team do not add up: each unit gets the strongest it stands in. Otherwise two teams of Healers could never beat each other.
      Those of different enemies do add up.
 
+5. NECROMANCER: Skeleton Mage in purple, with hat and staff.
+   Basic: a slow ball of light, medium range, 3 ammo. Special: raises a skeleton beside him, charged by 3 basic hits on players. Not aimed: a tap. Up to 3 live, a new one
+   replaces the oldest. Hits by skeletons and on skeletons charge nothing. They fight on after his death.
+   - Only against bots until M9.2 step 2: `BOTS_ONLY` in `src/data/picks.ts`.
+
 ## Names and text
 - Players see "Special", never skill or super. Code names can stay.
-- Players see the Tank as "Gregor", the Archer as "HikkenDJ", the Barbarian as "L4k3met0" and the Healer as "Judini" (`name` in
-  `champions.ts`). Code, docs and logs say `tank`, `archer`, `barbarian` and `healer`.
+- Players see the Tank as "Gregor", the Archer as "HikkenDJ", the Barbarian as "L4k3met0", the Healer as "Judini" and the Necromancer as
+  "MissingNo" (`name` in `champions.ts`). Code, docs and logs say `tank`, `archer`, `barbarian`, `healer` and `necromancer`.
 - Names over the units: `Match.names` (`src/sim/names.ts`), by unit id, for the whole match. Those of bots come from `src/data/botNames.ts`, which
   the user edits. Online the server picks them and sends them in `start`. `Hud` draws them behind all HP bars, only for units in `shown`, so never for someone hidden.
 - A champion shows a name, numbers and one "Special" line, all written from the data by

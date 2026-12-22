@@ -3,6 +3,19 @@
 One entry per milestone, newest first. How things work now is in `CLAUDE.md`.
 Everything before M7 is in [progress-old.md](progress-old.md).
 
+## M9.2 against bots: MissingNo and his skeletons, and new menus (2026-12-22)
+- The user changed the order of M9.2: first steps 3, 4 and 5 against bots, then online. Until then nobody can pick the Necromancer in a room with others: the server refuses
+  him, and a pick from before a friend came becomes random. Alone, random may give him. The test switch for skeletons is gone.
+- Skeletons walk and fight. Bots no longer hide from them: in 2 v 2 they hide 13% of the time, before 20%, without skeletons 12%. Matches without skeletons were identical
+  before and after that step.
+- 560 bot matches in ten setups, with none to eight Necromancers, all ended, the longest after 5:11. Bots are weak with him: step 6.
+- His hat is a loose part that hangs on a bone. `mergeCharacter` takes such parts along.
+- Boxes no longer show what they hold. It is decided when they break, so nobody can know it.
+- Champions in the menus face the player, are bigger, have no stand, and attack once when picked. The picker in the lobby stays 0.9 s for that.
+- In team modes a friend goes to the team of the host first, also when another team is off. This changes the decision below.
+- `PROTOCOL` stays 12: old pages show boxes without a sign, and in a room with friends no message has something new.
+- `npm run balance` had picked from all champions since M9.1. It plays Archer against Tank again.
+
 ## A lobby that does not move (2026-12-22)
 - All places of a mode are always there, in two rows of the same size: 8 places, 4 teams of 2 or 2 teams of 3. The host has a switch on each
   place or team instead of + and ×. Guests see the same without switches.

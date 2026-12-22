@@ -28,14 +28,15 @@ Before you work on one of these, read its file. Change it too when you change ho
 - **M8.1 built**, changed after the user's tests: boxes, meteors, bots with plans. **The user tests it and tunes
   `src/data/arena.ts` by playing**: never tune it from bot matches. Meteors are an experiment that may go.
 - **M9.1 built**: Barbarian and Healer. **The user tests them and tunes their values.**
-- **M9.2, step 1 of 6 built** ([docs/m9-plan.md](docs/m9-plan.md)): helpers in the rules, skeletons that only stand there, a test switch in the lobby. **The user
-  tests it on the phone.** Nothing goes to `release` before step 5 takes the switch out. The Shadow comes later, its special is undecided.
+- **M9.2, steps 1, 3, 4 and 5 built** ([docs/m9-plan.md](docs/m9-plan.md)): the Necromancer against bots, with skeletons that fight. **The user tests him and tunes his
+  values.** In a room with others nobody can pick him until step 2 (`BOTS_ONLY` in `picks.ts`).
 - **Feedback from 1 v 1 built**: Judini's circle (boxes, stick with an X, still camera), Gregor's 5 hits, two new drops, 15 s effects.
   **The user tests it on the PC and the phone.**
-- **New lobby built**: a fixed grid with a switch on every place or team. **The user tests it on the phone.**
-- **Review done** ([docs/review.md](docs/review.md)): findings 1, 2, 3, 7, 8 and 10 are built, **the user tests them on the phone**. 5 is built with
-  M9.2 step 1. 4 and 6 come with its steps 2 and 4.
-- **Next:** finding 9 in its own session, once the user has tested locking the phone and coming back. Then M9.2 step 2. Then M8.2 (rare effects), M10 (boss, bigger map). Target: about 2 minutes per match with real players, tuned by the
+- **New lobby and menus built**: a fixed grid with a switch on every place or team, champions that face the player and attack when picked. **The user tests it on the phone.**
+- **Review done** ([docs/review.md](docs/review.md)): findings 1, 2, 3, 7, 8 and 10 are built, **the user tests them on the phone**. 5 and 6 are built
+  with M9.2. 4 comes with its step 2.
+- **Next:** finding 9 in its own session, once the user has tested locking the phone and coming back. Then M9.2 step 2 (online), step 6, and the order in
+  [docs/roadmap.md](docs/roadmap.md). Target: about 2 minutes per match with real players, tuned by the
   user from real matches. Bot matches only find crashes and endless matches.
 - The public site is behind `main`: `release` still has the Archer at 140 HP.
 
@@ -91,7 +92,6 @@ Vite + TypeScript + three.js.
   same `Unit.step`, and draws the others 100 ms late. `server/` is only a thin adapter around `src/net`, one Durable Object per room.
 - `lobby.ts` has the rules for who plays where. The server's room and the game against bots share it. All places are always
   there: 8, 4 teams of 2 or 2 of 3. The host turns teams on (bots fill them) or off, and switches such as meteors (`EXTRAS` in `modes.ts`).
-  Rooms with friends ignore the skeletons until M9.2 step 2.
 - A player is the secret key of their device, and the same key gets the same place back. A bot plays for who leaves or is silent for 3 s.
 - A match starts 3 s after everyone who is there is ready. Nobody waits longer than 15 s for a hidden page; its player keeps the place, and the host role for 60 s. It ends when everyone there has a result, or after 60 s in which no person did
   anything. A room lasts until 10 minutes after the last sign of life of a person.
@@ -116,7 +116,7 @@ Vite + TypeScript + three.js.
 - Stats are data in `src/data/champions.ts`; its top comment explains each one. The user tunes balance by hand: do not change
   those values unasked. Every range must fit on a 20:9 phone, about 15 units; a test fails if not.
 - The Archer is ranged and stuns, the Tank is melee and has a shield, the Barbarian is melee and has a frenzy, the Healer is ranged and puts a
-  circle that heals her team. Circles of one team do not add up, or matches of Healers would never end. Specials charge by hits; there are no cooldowns.
+  circle that heals her team, the Necromancer is ranged and raises up to 3 skeletons. Circles of one team do not add up, or matches of Healers would never end. Specials charge by hits; there are no cooldowns.
 - Using a special empties its charge, and so does death. An uncharged one does nothing, also not to the controls.
 - Healing: after 4 s without attacking and without taking damage, 8% of max HP per second. Dealing damage does not reset it.
 - The last team standing wins. In teams the dead come back after 10 s beside a living mate. A team is out
@@ -151,8 +151,8 @@ Vite + TypeScript + three.js.
 - Text fields need `user-select: text`, because the page turns selection off.
 
 ### Text that players see
-- "Special", never skill or super. The Tank is "Gregor", the Archer "HikkenDJ", the Barbarian "L4k3met0" and the Healer "Judini". Code, docs
-  and logs keep `tank`, `archer`, `barbarian`, `healer` and their own names.
+- "Special", never skill or super. The Tank is "Gregor", the Archer "HikkenDJ", the Barbarian "L4k3met0", the Healer "Judini" and the Necromancer "MissingNo". Code, docs
+  and logs keep `tank`, `archer`, `barbarian`, `healer`, `necromancer` and their own names.
 - A champion shows a name, numbers and one "Special" line, all written from the data by `src/ui/championCard.ts`. No descriptions
   or flavour text. A new status kind needs its words there.
 - The user edits the names of bots in `src/data/botNames.ts`.
@@ -165,7 +165,7 @@ Vite + TypeScript + three.js.
 - Walls, rocks and bushes are instanced. Only units, boxes and the meteor cast live shadows.
 - Quality is low or high and may only change what needs no new shaders. A phone goes to low by itself below 50 fps.
 - A healing circle of the own team is green with a plus, one of an enemy red with a cross.
-- A character and its weapons must share one texture (`mergeCharacter.ts`, and `repaint.ts` for new colours). Share materials; pool projectiles and particles.
+- A character, its weapons and loose parts such as a hat must share one texture (`mergeCharacter.ts`, and `repaint.ts` for new colours). Share materials; pool projectiles and particles.
 - Target 60 fps on a phone. The Browser pane draws about 1 frame per second while it is covered, so its frame rate means nothing: compare
   draw calls, triangles and JS time there.
 

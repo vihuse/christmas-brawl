@@ -5,18 +5,29 @@ get in its way. The current milestones are in `CLAUDE.md`.
 
 ## Next milestones
 **Target: about 2 minutes per match with real players.** A shrinking zone may take the place of the meteors, if they do not work out.
-- **M8.1: boxes and meteors, bots with plans.** Built, the user tests it. See [m8-plan.md](m8-plan.md).
-- **M8.2: rare effects that hit everyone**: all tiny, all giant, lightning.
-- **M9: new champions**, in two batches, see below. The plan for the first is [m9-plan.md](m9-plan.md). M9.1 is built, and
-  step 1 of M9.2 (skeletons that only stand there, against bots).
-- **Between step 1 and step 2 of M9.2: finding 9 of [review.md](review.md)**, tests for reconnecting. In its own session, once the user has tested
-  locking the phone and coming back.
-- **After the first champions: a lane mode**, see below.
-- **M10: boss and a bigger map**, the big one of the two sizes below. Then the **map editor** in the menu, which writes the ASCII format (the lobby already has a
-  place for the choice of map), and the **online players list**: the name from the home screen, busy if in a match, and
-  an invitation into the room inside the game. Watch the free plan: the presence room should sleep between changes, as
-  the rooms do.
-- **Later:** match stats per player and champion, and a simple ranking.
+
+**Built**, the user tests and tunes it:
+- **M8.1: boxes and meteors, bots with plans.** See [m8-plan.md](m8-plan.md).
+- **M9.1: Barbarian and Healer.** See [m9-plan.md](m9-plan.md), also for the next.
+- **M9.2 against bots: the Necromancer "MissingNo"** with skeletons that walk and fight, and bots that are not afraid of them (steps 1, 3, 4 and 5).
+  In a room with friends nobody can play him yet.
+
+**Then, in this order** (the user, 2026-12-22):
+1. **Finding 9 of [review.md](review.md)**: tests for reconnecting. In its own session, once the user has tested locking the phone and coming back.
+2. **M9.2 online** (step 2): the Necromancer with friends.
+3. **M9.2, step 6**: bots that play him well.
+4. **A list of friends online with an invite button**: the name from the home screen, busy if in a match, and an invitation into the room inside the game.
+   Watch the free plan: the presence room should sleep between changes, as the rooms do.
+5. **The big map**, see below.
+6. **The Shadow and the second batch of champions**, see below.
+7. **The lane mode**, see below.
+
+**Later:**
+- **Map editor** in the menu, which writes the ASCII format. The lobby already has a place for the choice of map.
+- **Boss.**
+- **Effects that hit everyone** (was M8.2): all tiny, all giant, lightning.
+- **The limit of 10 minutes**, see below.
+- Match stats per player and champion, and a simple ranking.
 
 ### Two map sizes
 Fixed sizes, not one per number of players:
@@ -78,15 +89,15 @@ some should wait in bushes.
 - Support: stays near a team mate.
 
 ## Champions
-Archer, Tank, Barbarian and Healer exist. **Show a lineup of the looks from the game camera, and get an OK, before building any champion.**
+Archer, Tank, Barbarian, Healer and Necromancer (only against bots) exist. **Show a lineup of the looks from the game camera, and get an OK, before building any champion.**
 
 **First batch (M9):**
-| Champion | Look | What it does |
-| --- | --- | --- |
-| Necromancer | Purple Skeleton Mage | Summons up to 3 skeletons |
-| Healer | Orange hair, white and green, open spellbook | A circle that heals team mates and hurts enemies |
-| Shadow | Hooded, all black | Throws daggers from range; the special makes clones |
-| Barbarian | Bear hat, two axes | Frenzy that is stronger at low HP |
+| Champion | Look | What it does | |
+| --- | --- | --- | --- |
+| Necromancer | Purple Skeleton Mage | Summons up to 3 skeletons | built, only against bots |
+| Healer | Orange hair, white and green, open spellbook | A circle that heals team mates and hurts enemies | built |
+| Shadow | Hooded, all black | Throws daggers from range; the special makes clones | later, special undecided |
+| Barbarian | Bear hat, two axes | Frenzy that is stronger at low HP | built |
 
 **Second batch**, specials not decided:
 | Champion | Look |

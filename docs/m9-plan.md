@@ -2,7 +2,7 @@
 
 **M9.1 is built: Barbarian ("L4k3met0") and Healer ("Judini").** How they work is in [game-rules.md](game-rules.md), their values in
 `src/data/champions.ts`. The Necromancer is M9.2, planned at the end of this file:
-step 1 is built, the rest waits for the user's tests. The Shadow comes after him. The ideas are from [roadmap.md](roadmap.md), the numbers are first
+he is built against bots, online comes later. The Shadow comes after him. The ideas are from [roadmap.md](roadmap.md), the numbers are first
 guesses to tune by playing.
 
 ![From near, and from the game camera](img/m9-lineup.png)
@@ -44,7 +44,7 @@ Each with what is proposed, if the user has no other wish.
 
 # M9.2: the Necromancer (plan of 2026-12-22, decided by the user)
 
-**Step 1 is built, the user tests it.** Then finding 9, then step 2.
+**Steps 1, 3, 4 and 5 are built: he can be played against bots, and the user tests him.** Then finding 9, then step 2 (online), then step 6.
 
 First what findings 4, 5 and 6 of [review.md](review.md) ask for, then "MissingNo" and his skeletons. The Shadow comes later, the boss with M10, but
 what is built here has to carry both.
@@ -104,11 +104,11 @@ like enemy champions today. This is a calculation with a simple brain for the sk
 ## Steps
 Each one ends with tests, build, a push to `main`, and the server if it changed. **Then I stop until you have tested it.**
 
-**Order:** step 1, then the user tests it, also locking the phone and coming back. Then **finding 9 of [review.md](review.md)** (reconnecting gets a class of its own, with
-tests), alone and in its own session. Then step 2, which changes the same part of the code.
+**Order**, changed by the user on 2026-12-22: first everything against bots (1, 3, 4, 5). Then **finding 9 of [review.md](review.md)** (reconnecting gets a class of
+its own, with tests), alone and in its own session, once the user has tested locking the phone and coming back. Then step 2, which changes the same part of the code. Then step 6.
 
-Steps 1 to 4 need skeletons before the Necromancer exists. For that there is a **test switch in the lobby**, "Skeletons (test, vs bots)", next to Meteors and off by
-default: everyone starts with 3 skeletons. Step 5 removes it, and nothing goes to `release` before that.
+Until step 2, nobody can pick him in a room with other people, and random never gives him there (`BOTS_ONLY` in `src/data/picks.ts`). Steps 1 to 4 had a test switch in the
+lobby, "Skeletons". Step 5 took it out.
 
 ### 1. Skeletons that only stand there, against bots (built)
 - **Built:** the kinds of units and the reserve (finding 5). The skeleton as in the lineup, with a ring, but without name, HP bar or damage numbers. It rises
@@ -126,29 +126,31 @@ default: everyone starts with 3 skeletons. Step 5 removes it, and nothing goes t
   - **On the phone, free-for-all of 8 with the switch on.** These are 24 skeletons, the worst case. "Copy" on the result screen has the numbers. If it is too
     slow, we know it before the rest is built. Then: no shadows for skeletons, a simpler model, or 2 instead of 3 in big matches.
 
-### 2. The same with friends
+### 2. The same with friends (next, after finding 9)
+- **First:** take the Necromancer out of `BOTS_ONLY`, and what `lobby`, `room` and the picker do because of it.
 - **Built:** finding 4. The start message lists the reserve, so that who comes back into a match has it too. The own unit is predicted with
   skeletons that it pushes, see above. The seconds of `LAST_STAND` are shown online too. `PROTOCOL` goes up: server and page go out
   together, and open pages have to reload.
 - **Tests:** a skeleton appears and dies in the middle of a match, in sight and in a bush, and while a player is away. Nothing about a skeleton that a team
   cannot see is in its messages. A player who pushes their skeletons with a slow line gets about as few corrections as one without.
-- **You test:** phone and PC in one room with the switch on. Reload the page in the middle of a match, lock the phone and come back. Running
+- **You test:** phone and PC in one room, both as MissingNo. Reload the page in the middle of a match, lock the phone and come back. Running
   among your own skeletons and pushing them must feel as smooth as without them.
 
-### 3. Skeletons that fight
+### 3. Skeletons that fight (built)
 - **Built:** the brain. While he lives, it attacks the enemy with the lowest HP within 10 units of him, otherwise it comes back to him. When he is dead, it hunts
   the nearest enemy anywhere. The distance is a value, and without a limit it means "always hunting". It never sees into bushes, waits in his with him, and goes around rocks. It runs out of circles on the floor, as bots do.
 - **Tests:** they never get stuck, do not shake, stay within their distance while he lives, hunt when he is dead, and use only what their team sees.
 - **You test:** do they feel alive and useful, are they in your way, is it fun to watch them after your death, is it fair to fight against them? Against bots and online.
 
-### 4. Bots that are not afraid of them
+### 4. Bots that are not afraid of them (built)
+- **Measured**, share of the time that bots hide, before and after, and without skeletons: 2 v 2 20%, 13% and 12%; 3 v 3 20%, 16% and 15%.
 - **Built:** finding 6. Skeletons count little when a bot counts enemies and friends. Bots prefer players as targets, but hit a skeleton that is right in front
   of them. They never take one for a team mate: today a bot alone in a free-for-all would start to play as a team with its own skeletons.
 - **Tests:** the measurement of the review again. With 3 skeletons, bots hide about as often as without (12%, not 39%). Matches without skeletons stay
   identical. Hundreds of matches in all setups come to an end.
-- **You test:** a few matches with the switch on: bots stay aggressive and do not waste all their shots on skeletons.
+- **You test:** a few matches as MissingNo: bots stay aggressive and do not waste all their shots on skeletons.
 
-### 5. The Necromancer
+### 5. The Necromancer (built)
 - **Built:** MissingNo with purple hat and staff, his slow bolt, the special with its icon, his card, his face. The hat is a loose part, so
   `mergeCharacter` has to learn to take it along. The test switch goes. One value says whether a tap prefers players over skeletons; it starts with "no",
   the nearest enemy. Bots can already pick him and use the special when fewer than 3 skeletons live.
@@ -156,6 +158,7 @@ default: everyone starts with 3 skeletons. Step 5 removes it, and nothing goes t
 - **You test:** him, in all modes, and against him with each champion. Pictures from the game camera come with the step.
 
 ### 6. Bots that play him well, and the end
+- **Today** they are weak with him: in the sweep of step 5 they won 7 of 20 duels, and 1 of 39 free-for-alls of 8, where 1 of 8 would be normal.
 - **Built:** a Necromancer bot keeps its skeletons between itself and the enemy, and is braver with them. Docs and status brought up to date.
 - **Tests:** a sweep of hundreds of matches, also with 8 Necromancers. It only looks for crashes and endless matches, not for balance.
 - **You test:** a free-for-all of 8 Necromancers on the phone, once more for speed. Then you tune the values.

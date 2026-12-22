@@ -21,6 +21,7 @@
 | Tank | `Melee_1H_Attack_Slice_Diagonal` | `Melee_Blocking` (loop while the shield is up) |
 | Skeleton warrior | `Melee_1H_Attack_Slice_Diagonal` | none |
 | Skeleton archer | `Ranged_2H_Shoot` | none |
+| Necromancer | `Ranged_Magic_Shoot` | `Ranged_Magic_Raise` |
 
 Slots for future champions (the pack's 1.1 names differ from the older KayKit names):
 

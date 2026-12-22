@@ -37,6 +37,9 @@ under 30% HP (archer). They respect bushes, cover and statuses.
 - `PLANS.on = false` in `src/data/bots.ts` gives exactly the bots from before the plans, to compare. `npm run balance` always uses those.
 - Each bot of a match is aggressive (half), cautious, an ambusher or loyal (stays with its mate), by chance (`CHARACTERS`). All of them leave circles on
   the floor, fetch boxes and drops when no enemy is in sight, and shooters use explosive boxes.
+- Skeletons (`HELPERS`): how much one counts among enemies and friends is `counts` in `UnitKind`, 0.1. Players come first as targets, but a skeleton within 3 units
+  gets hit. No special for a skeleton, and none of them is a team mate. A Necromancer bot raises one whenever it can and fewer than 3 live.
+  Their own brain is `src/sim/skeletonBrain.ts`, not `Bot`.
 - Two bots can wait for each other for ever. After a change to bots, sweep hundreds of matches in all setups.
 - `src/sim/steering.ts` keeps movement calm: send every bot direction through `Steering.move`.
   Tests limit how often it may swing left and right.
