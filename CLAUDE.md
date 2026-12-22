@@ -28,15 +28,15 @@ Before you work on one of these, read its file. Change it too when you change ho
 - **M8.1 built**, changed after the user's tests: boxes, meteors, bots with plans. **The user tests it and tunes
   `src/data/arena.ts` by playing**: never tune it from bot matches. Meteors are an experiment that may go.
 - **M9.1 built**: Barbarian and Healer. **The user tests them and tunes their values.**
-- **M9.2, steps 1, 3, 4 and 5 built** ([docs/m9-plan.md](docs/m9-plan.md)): the Necromancer against bots, with skeletons that fight, changed after the user's first test. **The user tests him and tunes his
-  values.** In a room with others nobody can pick him until step 2 (`BOTS_ONLY` in `picks.ts`).
+- **Now: the release** ([docs/release-plan.md](docs/release-plan.md)): 6 friends on phones on 2026-12-23. Stability before features. The plan says what is done.
+- **M9.2, steps 1 to 5 built** ([docs/m9-plan.md](docs/m9-plan.md)): the Necromancer, against bots and online. **The user tests him and tunes his values.**
 - **Built, the user tests it:** walking through own skeletons, a charge for killing enemy ones, 15 s respawn in teams of 3, bots that hold back while a mate is dead, pickups shared with near mates.
 - **Feedback from 1 v 1 built**: Judini's circle (boxes, stick with an X, still camera), Gregor's 5 hits, two new drops, 15 s effects.
   **The user tests it on the PC and the phone.**
 - **New lobby and menus built**: a fixed grid with a small × or a + on every place or team, champions that face the player and attack when picked. **The user tests it on the phone.**
-- **Review done** ([docs/review.md](docs/review.md)): findings 1, 2, 3, 7, 8 and 10 are built, **the user tests them on the phone**. 5 and 6 are built
-  with M9.2. 4 comes with its step 2.
-- **Next:** finding 9 in its own session, once the user has tested locking the phone and coming back. Then M9.2 step 2 (online), step 6, and the order in
+- **Review done** ([docs/review.md](docs/review.md)): findings 1, 2, 3, 7, 8 and 10 are built, **the user tests them on the phone**. 4, 5 and 6 are built
+  with M9.2.
+- **Next, after the release:** finding 9 in its own session, once the user has tested locking the phone and coming back. Then M9.2 step 6, and the order in
   [docs/roadmap.md](docs/roadmap.md). Target: about 2 minutes per match with real players, tuned by the
   user from real matches. Bot matches only find crashes and endless matches.
 - The public site is behind `main`: `release` still has the Archer at 140 HP.

@@ -3,6 +3,15 @@
 One entry per milestone, newest first. How things work now is in `CLAUDE.md`.
 Everything before M7 is in [progress-old.md](progress-old.md).
 
+## Release, step 1: MissingNo online (2026-12-22)
+The plan is [release-plan.md](release-plan.md).
+- MissingNo plays in rooms with friends, for people, bots and at random. `BOTS_ONLY` is gone. Page and server make the same reserve of skeletons from the champions,
+  and a skeleton is there on the page when a snapshot shows it. That way who reloads or comes back has them at once.
+- Skeletons have no time limit. `LAST_STAND` and "Last chance" are gone. While only skeletons fight on nothing counts down, and the match does not count as idle for who watches.
+- Tested with a script over the real room server on this PC, 6 players, each with a line of its own: 2 v 2 v 2 and a free-for-all of 8 with MissingNos only, lines of up to 330 ms with
+  pauses, and every 7 s someone lost their line or went to the room and came back. 4 matches, all with the right end for everyone, corrections of the own unit as before.
+- 1,280 bot matches in all setups ended, the longest after 5:35. Skeletons alone held a team for at most 14 s.
+
 ## Skeletons out of the way, and playing as a team (2026-12-22)
 - Players walk through the skeletons of their own team. `PUSH` is gone. That also takes them out of the prediction online, which was the hard part of M9.2 step 2.
 - Killing an enemy skeleton charges a third of a hit (`killCharge` in `helpers.ts`), for players only. The user had decided "nothing" before.

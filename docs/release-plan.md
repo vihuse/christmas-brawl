@@ -6,7 +6,7 @@ commit per point, a deploy to `main` after each step. `release` is not touched u
 ## Step 1. MissingNo online
 - [x] Step 2 of [M9.2](m9-plan.md), for everybody, also with Random. Finding 9 is skipped: the code for reconnecting is not moved or rewritten.
 - [x] Skeletons have no time limit: they fight until killed, and only then is their team out. `LAST_STAND` and the text "Last chance" are gone.
-- [ ] Tested: several MissingNos, reloading, leaving and coming back, slow lines.
+- [x] Tested: several MissingNos, reloading, leaving and coming back, slow lines.
 
 ## Step 2. Scores and end screen
 - [ ] Kills, deaths, assists, damage and healing are counted in the simulation, the same offline and online.
