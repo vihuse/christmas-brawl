@@ -37,7 +37,7 @@ If something here gets risky, the Trapper is left out.
 ## Step 5. Changes after the first test
 - [x] The Trapper is "Jatems", speed 6.1. No deaths in the end table of a free-for-all.
 - [x] Traps: enemies see one only in the first second, while it is put, and in a bush only from near. Then it is invisible, and the server does not send it. It explodes: 20 damage, then poison
-  10 per second for 4 s and the slow, for every enemy within 2.5. It is gone after 30 s.
+  10 per second for 4 s and the slow, for every enemy within 2.5. It is gone after 30 s (60 s since step 6).
 - [x] Feedback: a green explosion of the right size, a trap over everyone it caught, poison and slow easy to see, "Trap hit!" with the names for Jatems.
 - [x] "Watch" for who is out, without anyone in a bush and without traps. The table comes by itself at the end.
 - [x] Bot matches and the online test with 6 players again, also with watchers who leave and come back.
@@ -47,6 +47,7 @@ If something here gets risky, the Trapper is left out.
 - [x] Shielded units set a trap off too, but only those without a shield are hurt. The trap itself bites, no more icon over the victims. Bots aim them simply.
 - [x] Who is out stays in the match: the camera goes to the killer or the nearest player, "Results" opens the table. At the end everyone sees the last kill for 2 s, then the table comes.
 - [x] Bot matches and the online test with 6 players again. Page and server are on `main`.
+- [x] Last values from the user, 2026-12-23: Gregor does 22 damage instead of 30, traps last 60 s instead of 30.
 - From here on only bugs are fixed. It waits for "release".
 
 ## The way back
@@ -54,7 +55,8 @@ Page and server have to be from the same row, or players read "There is a new ve
 
 | Version | Page (commit) | Server (version id) | `PROTOCOL` |
 |---|---|---|---|
-| Aimed traps, who is out stays in the match | `8f5ad50` or later | `18f80684-47c6-432f-9bb3-7adab8daa125` | 17 |
+| Gregor 22 damage, traps 60 s | `f8776a2` or later | `d0f99c2d-321f-40ef-b3f1-cfa7aa903baa` | 17 |
+| Aimed traps, who is out stays in the match | `8f5ad50` or `c63815e` | `18f80684-47c6-432f-9bb3-7adab8daa125` | 17 |
 | Jatems, new traps, Watch | `1be0efe` to `9c67fb5` | `cf808599-0432-48c0-8b8d-a0111d0f9c64` | 16 |
 | With the first Trapper, no Watch | `4fab771` or `d2f9fc2` | `1338abdf-7523-434c-a123-4325ac81a222` | 15 |
 | Scores and end screen, no Trapper | `6954866` | `46f2b209-da75-4026-a72d-3150dd15f126` | 14 |
