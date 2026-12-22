@@ -62,7 +62,7 @@ describe('SkeletonBrain', () => {
     put(enemy, 0, 2);
     run(3);
     expect(enemy.hp).toBe(enemy.def.hp);
-    expect(gap(guards[0], me)).toBeLessThanOrEqual(GUARD.leaveAt);
+    expect(gap(guards[0], me)).toBeLessThanOrEqual(GUARD.wander + 1);
   });
 
   it('never goes further from a living player than its distance', () => {
@@ -76,7 +76,7 @@ describe('SkeletonBrain', () => {
       for (const g of guards) expect(gap(g, me)).toBeLessThan(GUARD.distance + SKELETON_DEF.basic.range);
     });
     expect(enemy.hp).toBeLessThan(enemy.def.hp);
-    for (const g of guards) expect(gap(g, me)).toBeLessThan(GUARD.leaveAt + 1);
+    for (const g of guards) expect(gap(g, me)).toBeLessThan(GUARD.wander + 1);
   });
 
   it('hunts across the map once its player is dead, also around rocks', () => {
@@ -138,7 +138,107 @@ describe('SkeletonBrain', () => {
     go(0, 1, 3);
     go(-1, 0, 3);
     run(2);
-    for (const g of guards) expect(gap(g, me)).toBeLessThan(GUARD.leaveAt + 0.5);
+    for (const g of guards) expect(gap(g, me)).toBeLessThan(GUARD.wander + 1);
+  });
+
+  it('is spread out behind a player who runs, and not in their way when they turn around', () => {
+    const { run, me, enemy, guards } = stage(OPEN, 3);
+    enemy.hp = 0;
+    put(me, 0, -11);
+    guards.forEach((g, i) => put(g, i - 1, -12.5));
+    const go = (z: number, seconds: number) => run(seconds, () => {}, { ...IDLE, move: { x: 0, z } });
+    go(1, 3);
+    const across = guards.map((g) => g.x - me.x).sort((a, b) => a - b);
+    expect(across[2] - across[0]).toBeGreaterThan(2);
+    for (const g of guards) expect(g.z).toBeLessThan(me.z);
+    const from = me.z;
+    go(-1, 2);
+    // Never slower than while pushing one for a moment.
+    expect(from - me.z).toBeGreaterThan(2 * me.def.speed * 0.8);
+  });
+
+  it('wanders close around a player who stands, with stops, and never all at once', () => {
+    const { run, me, enemy, guards } = stage(OPEN, 3);
+    enemy.hp = 0;
+    put(me, 0, 0);
+    run(4);
+    const home = { x: me.x, z: me.z };
+    const walked = guards.map(() => 0);
+    const last = guards.map((g) => ({ x: g.x, z: g.z }));
+    let steps = 0;
+    run(40, () => {
+      steps++;
+      let moving = 0;
+      guards.forEach((g, i) => {
+        if (g.gait !== 0) moving++;
+        walked[i] += Math.hypot(g.x - last[i].x, g.z - last[i].z);
+        last[i] = { x: g.x, z: g.z };
+        expect(gap(g, me)).toBeLessThan(GUARD.wander + 0.7);
+      });
+      expect(moving).toBeLessThan(3);
+    });
+    expect(me).toMatchObject(home);
+    for (const w of walked) {
+      expect(w).toBeGreaterThan(6);
+      expect(w).toBeLessThan(steps * STEP * SKELETON_DEF.speed * GUARD.pace * 0.7);
+    }
+  });
+
+  describe('and boxes', () => {
+    const crate = (explosive: boolean) => ({ type: 'crate' as const, crate: { id: 50, x: 4, z: 0, hx: 0.75, hz: 0.75, hits: 0, explosive, lit: false } });
+    const at = (explosive = false) => {
+      const world = new World(parseMap(OPEN.join('\n')), [{ team: 1, def: CHAMPIONS.archer }, { team: 2, def: CHAMPIONS.tank }], { boxes: true, helpers: Array(2).fill({ team: 1, owner: 0, def: SKELETON_DEF, kind: SKELETON }) });
+      const [me, enemy] = world.players;
+      const guards = [world.summon(me)!, world.summon(me)!];
+      const brains = guards.map((g) => new SkeletonBrain(g.id));
+      const run = (seconds: number, mine: Intent = IDLE) => {
+        for (let i = 0; i < Math.round(seconds / STEP); i++) {
+          world.step(new Map([[me.id, mine], ...brains.map((b): [number, Intent] => [b.unitId, b.think(world)])]));
+        }
+      };
+      world.change(crate(explosive));
+      put(me, 0, 0);
+      guards.forEach((g, i) => put(g, 0, i ? 1.5 : -1.5));
+      put(enemy, 0, 13);
+      return { world, me, enemy, guards, run, box: () => world.arena.crates.find((c) => c.id === 50) };
+    };
+    const SHOOT: Intent = { ...IDLE, aim: { x: 1, z: 0 }, attack: true };
+
+    it('helps with one that its player hits, but never starts one', () => {
+      const { run, box, world } = at();
+      run(5);
+      expect(box()!.hits).toBe(0);
+      run(0.1, SHOOT);
+      run(4);
+      expect(box()).toBeUndefined();
+      // Nobody but a player takes what was in it.
+      expect(world.arena.drops).toHaveLength(1);
+      run(3);
+      expect(world.arena.drops).toHaveLength(1);
+    });
+
+    it('leaves it for an enemy', () => {
+      const { run, box, enemy, guards } = at();
+      run(0.1, SHOOT);
+      put(enemy, 0, 6);
+      run(4);
+      expect(enemy.hp).toBeLessThan(enemy.def.hp);
+      expect(guards.every((g) => gap(g, enemy) < 3)).toBe(true);
+      expect(box()!.hits).toBeLessThanOrEqual(1);
+    });
+
+    it('never hits a barrel, and moves away from one that is about to explode', () => {
+      const { run, box, me, world, guards } = at(true);
+      run(0.1, SHOOT);
+      run(3);
+      expect(box()!.hits).toBe(1);
+      world.change({ type: 'crateHit', crate: 50, hits: 2, at: { x: 4, z: 0 } });
+      guards.forEach((g, i) => put(g, 1.8, i ? 1.5 : -1.5));
+      run(2);
+      for (const g of guards) expect(Math.hypot(g.x - 4, g.z)).toBeGreaterThan(3);
+      expect(box()!.hits).toBe(2);
+      expect(me.box).toBeNull();
+    });
   });
 
   /** Whole matches of bots, everyone with 3 skeletons. */

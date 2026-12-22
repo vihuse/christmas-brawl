@@ -93,6 +93,7 @@ export class Crates {
     if (crate.lit || crate.hits >= most) return;
     const { id, x, z } = crate;
     const at = { x, z };
+    if (by !== undefined && !crate.explosive) world.all[by].box = id;
     world.change({ type: 'crateHit', crate: id, hits: Math.min(most, crate.hits + count), at });
     if (crate.hits < most) return;
     if (crate.explosive) {

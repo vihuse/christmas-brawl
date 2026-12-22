@@ -7,7 +7,7 @@ import { LAST_STAND, RESPAWN, TAP } from '../data/rules';
 import { resolveCollisions } from './collision';
 import { parseMap } from './map';
 import { Match } from './match';
-import { necromancers } from './necromancers';
+import { necromancers, raise } from './necromancers';
 import { autoAim, canSee } from './targeting';
 import { IDLE, type Intent, type Unit } from './unit';
 import { STEP, World, type HelperSlot, type SimEvent } from './world';
@@ -38,28 +38,28 @@ describe('the reserve', () => {
     expect(world.all.map((u) => u.id)).toEqual([0, 1, 2, 3]);
     run(1);
     expect(world.units).toHaveLength(2);
-    const skeleton = world.summon(world.all[0])!;
+    const skeleton = raise(world, world.all[0])!;
     expect(run(STEP)).toContainEqual({ type: 'appear', unit: skeleton.id });
     expect(skeleton).toMatchObject({ alive: true, hp: 1, team: 1, owner: 0 });
-    expect(world.summon(world.all[0])).toBeNull();
+    expect(raise(world, world.all[0])).toBeNull();
   });
 
   it('takes a dead one back, for the next time', () => {
     const { world, run, kill } = stage([1, 2]);
-    const skeleton = world.summon(world.all[0])!;
+    const skeleton = raise(world, world.all[0])!;
     kill(skeleton);
     run(STEP);
     expect(run(RESPAWN.delay + 1).some((e) => e.type === 'respawn' || e.type === 'respawnSoon' || e.type === 'appear')).toBe(false);
-    expect(world.summon(world.all[0])).toBe(skeleton);
+    expect(raise(world, world.all[0])).toBe(skeleton);
     expect(skeleton.alive).toBe(true);
   });
 
   it('makes a body that still lies there get up, if there is nobody else', () => {
     const { world, run, kill } = stage([1, 2]);
-    const skeleton = world.summon(world.all[0])!;
+    const skeleton = raise(world, world.all[0])!;
     kill(skeleton);
     run(0.5);
-    expect(world.summon(world.all[0])).toBe(skeleton);
+    expect(raise(world, world.all[0])).toBe(skeleton);
     expect(world.units.filter((u) => u === skeleton)).toHaveLength(1);
     expect(skeleton.alive).toBe(true);
   });
@@ -69,7 +69,7 @@ describe('a skeleton', () => {
   it('holds its team for a while after the last player died, and then falls', () => {
     const { world, run, kill } = stage([1, 2]);
     const [me] = world.all;
-    const skeleton = world.summon(me)!;
+    const skeleton = raise(world, me)!;
     run(LAST_STAND + 5);
     expect(skeleton.alive).toBe(true);
     kill(me);
@@ -84,7 +84,7 @@ describe('a skeleton', () => {
 
   it('is the last hope only: without one the team is out at once', () => {
     const { world, run, kill } = stage([1, 2]);
-    const skeleton = world.summon(world.all[0])!;
+    const skeleton = raise(world, world.all[0])!;
     kill(world.all[0]);
     run(1);
     kill(skeleton);
@@ -95,7 +95,7 @@ describe('a skeleton', () => {
   it('wins for its team if the last enemy dies first, and then stays', () => {
     const { world, run, kill } = stage([1, 2]);
     const [me, enemy] = world.all;
-    const skeleton = world.summon(me)!;
+    const skeleton = raise(world, me)!;
     kill(me);
     run(3);
     world.damage(enemy, 1e9, skeleton);
@@ -109,7 +109,7 @@ describe('a skeleton', () => {
   it('gives a draw if both teams are gone in the same step', () => {
     const { world, run, kill } = stage([1, 2]);
     const both = [world.all[0], world.all[1]];
-    const skeletons = both.map((u) => world.summon(u)!);
+    const skeletons = both.map((u) => raise(world, u)!);
     kill(...both);
     run(1);
     expect(world.over).toBe(false);
@@ -122,7 +122,7 @@ describe('a skeleton', () => {
   it('stays while a mate lives, and only that mate brings the dead back', () => {
     const { world, run, kill } = stage([1, 1, 2]);
     const [me, mate] = world.all;
-    const skeleton = world.summon(me)!;
+    const skeleton = raise(world, me)!;
     put(mate, -5, 3);
     put(skeleton, 5, -3);
     kill(me);
@@ -136,7 +136,7 @@ describe('a skeleton', () => {
   it('brings nobody back when all players of its team are dead', () => {
     const { world, run, kill } = stage([1, 1, 2]);
     const [me, mate] = world.all;
-    world.summon(me);
+    raise(world, me);
     kill(me);
     // The first one would come back while the skeleton still stands.
     run(RESPAWN.delay - RESPAWN.telegraph - 1);
@@ -149,7 +149,7 @@ describe('a skeleton', () => {
   it('does not start to count while a player is about to come back', () => {
     const { world, run, kill } = stage([1, 1, 2]);
     const [me, mate] = world.all;
-    const skeleton = world.summon(me)!;
+    const skeleton = raise(world, me)!;
     kill(me);
     run(RESPAWN.delay - RESPAWN.telegraph + 0.2);
     kill(mate);
@@ -162,7 +162,7 @@ describe('a skeleton', () => {
   it('dies in one hit, stops an enemy shot and charges nothing', () => {
     const { world, run } = stage([1, 2]);
     const [me, enemy] = world.all;
-    const skeleton = world.summon(enemy)!;
+    const skeleton = raise(world, enemy)!;
     put(me, 0, 3);
     put(skeleton, 0, 0);
     put(enemy, 0, -3);
@@ -178,7 +178,7 @@ describe('a skeleton', () => {
   it('charges nothing for a swing either', () => {
     const world = new World(parseMap(OPEN.join('\n')), [{ team: 1, def: CHAMPIONS.tank }, { team: 2, def: CHAMPIONS.archer }], { helpers: [{ team: 2, owner: 1, def: SKELETON_DEF, kind: SKELETON }] });
     const [tank, enemy] = world.all;
-    const skeleton = world.summon(enemy)!;
+    const skeleton = raise(world, enemy)!;
     put(tank, 0, 0);
     put(skeleton, 0, 1.5);
     for (let i = 0; i < 10; i++) world.step(new Map([[tank.id, shoot(0, 1)]]));
@@ -189,7 +189,7 @@ describe('a skeleton', () => {
   it('lets shots of its own team pass', () => {
     const { world, run } = stage([1, 2]);
     const [me, enemy] = world.all;
-    const skeleton = world.summon(me)!;
+    const skeleton = raise(world, me)!;
     put(me, 0, 3);
     put(skeleton, 0, 1);
     put(enemy, 0, -3);
@@ -201,7 +201,7 @@ describe('a skeleton', () => {
   it('is a target for a tap like everyone, but finds nobody in a bush', () => {
     const { world, run } = stage([1, 2], undefined, ['XXXXXXXXX', 'X...2...X', 'X.......X', 'X...B...X', 'X.......X', 'X...1...X', 'XXXXXXXXX']);
     const [me, enemy] = world.all;
-    const skeleton = world.summon(enemy)!;
+    const skeleton = raise(world, enemy)!;
     put(skeleton, 0, 0.5);
     put(enemy, 5, -3);
     put(me, 0, 4);
@@ -242,13 +242,40 @@ describe('a skeleton', () => {
   });
 });
 
+describe('the shield of a new skeleton', () => {
+  it('lets nothing through for a moment, stops shots, and stays while it attacks', () => {
+    const { world, run } = stage([1, 2]);
+    const [me, enemy] = world.all;
+    put(me, 0, 0);
+    put(enemy, 0, 5);
+    me.facing = 0;
+    const guard = world.summon(me)!;
+    const shots = run(GUARD.shield - 0.1, new Map([[enemy.id, shoot(0, -1)], [guard.id, shoot(1, 0)]]));
+    expect(shots.some((e) => e.type === 'shotHit' && e.unit === guard.id)).toBe(true);
+    expect(shots.some((e) => e.type === 'attack' && e.unit === guard.id)).toBe(true);
+    world.damage(guard, 1e9);
+    expect(guard.alive).toBe(true);
+    expect(me.hp).toBe(me.def.hp);
+    run(0.2);
+    world.damage(guard, 1e9);
+    expect(guard.alive).toBe(false);
+  });
+
+  it('does not save the oldest, which falls for a new one', () => {
+    const { world } = stage([1, 2], Array(2).fill({ team: 1, owner: 0, def: SKELETON_DEF, kind: SKELETON }));
+    const first = world.summon(world.all[0], 1)!;
+    world.summon(world.all[0], 1);
+    expect(first.alive).toBe(false);
+  });
+});
+
 describe('solid skeletons', () => {
   const RIGHT: Intent = { ...IDLE, move: { x: 1, z: 0 } };
 
   it('stop an enemy, and are never inside someone', () => {
     const { world, run } = stage([1, 2]);
     const [me, enemy] = world.all;
-    const skeleton = world.summon(me)!;
+    const skeleton = raise(world, me)!;
     put(me, -5, -3);
     put(enemy, -2, 0);
     put(skeleton, 0, 0);
@@ -260,7 +287,7 @@ describe('solid skeletons', () => {
   it('give way to their own team, which loses speed but is not stopped', () => {
     for (const walker of [0, 1]) {
       const { world, run } = stage([1, 1, 2]);
-      const skeleton = world.summon(world.all[0])!;
+      const skeleton = raise(world, world.all[0])!;
       const unit = world.all[walker];
       put(world.all[1 - walker], -5, -3);
       put(unit, -2, 0);
@@ -279,7 +306,7 @@ describe('solid skeletons', () => {
       for (const rows of [OPEN, NARROW]) {
         const world = new World(parseMap(rows.join('\n')), [{ team: 1, def }, { team: 2, def }], { helpers: three });
         const [me] = world.all;
-        const guards = three.map(() => world.summon(me)!);
+        const guards = three.map(() => raise(world, me)!);
         // The lower left corner, with the skeletons all around, or behind each other in the passage.
         const corner = { x: -7 + def.radius, z: world.map.halfDepth - 2 - def.radius };
         put(me, corner.x, corner.z);
@@ -313,7 +340,7 @@ describe('other helpers', () => {
 
   it('a clone does not hold its team if the table says so', () => {
     const { world, run, kill } = stage([1, 2], [{ team: 1, owner: 0, def: CHAMPIONS.archer, kind: { ...PLAYER, player: false, holds: false } }]);
-    expect(world.summon(world.all[0])).not.toBeNull();
+    expect(raise(world, world.all[0])).not.toBeNull();
     kill(world.all[0]);
     run(STEP);
     expect(world.resultFor(1)).toBe('lost');
@@ -359,7 +386,7 @@ describe('The Necromancer', () => {
     for (let i = 0; i < 8; i++) {
       put(me, 0, -14);
       me.facing = (i * Math.PI) / 4;
-      const [first, second] = [world.summon(me, most)!, world.summon(me, most)!];
+      const [first, second] = [raise(world, me, most)!, raise(world, me, most)!];
       const ahead = (u: Unit) => (u.x - me.x) * Math.sin(me.facing) + (u.z - me.z) * Math.cos(me.facing);
       expect(ahead(first)).toBeCloseTo(GUARD.riseAt);
       expect(Math.hypot(first.x - me.x, first.z - me.z)).toBeCloseTo(GUARD.riseAt);
@@ -375,7 +402,7 @@ describe('The Necromancer', () => {
     put(me, 0, -14);
     put(enemy, 6, -14);
     me.facing = Math.PI / 2;
-    const guard = world.summon(me)!;
+    const guard = raise(world, me)!;
     world.fire(enemy, CHAMPIONS.archer.basic, { x: -1, z: 0 });
     run(0.6);
     expect(guard.alive).toBe(false);
@@ -389,7 +416,7 @@ describe('The Necromancer', () => {
       for (let turn = 0; turn < 8; turn++) {
         put(me, x, z);
         me.facing = (turn * Math.PI) / 4;
-        const three = [0, 1, 2].map(() => world.summon(me, most)!);
+        const three = [0, 1, 2].map(() => raise(world, me, most)!);
         for (const u of three) {
           expect(Math.hypot(u.x - me.x, u.z - me.z), `${where}, ${turn}`).toBeGreaterThan(me.def.radius + u.def.radius);
           for (const o of three) if (o !== u) expect(Math.hypot(u.x - o.x, u.z - o.z)).toBeGreaterThan(2 * u.def.radius);
@@ -407,7 +434,7 @@ describe('The Necromancer', () => {
     const match = new Match(map, { teams: [1, 1], bots: [[], ['necromancer']], boxes: false }, [{ team: 1, champion: 'necromancer' }], 1);
     const { world } = match;
     const [me, enemy] = world.players;
-    const [mine, theirs] = [world.summon(me)!, world.summon(enemy)!];
+    const [mine, theirs] = [raise(world, me)!, raise(world, enemy)!];
     /** One swing of my skeleton at someone beside it. */
     const swing = (at: Unit) => {
       for (const [i, u] of [me, enemy, theirs].entries()) put(u, -6 + 6 * i, -14);
@@ -446,7 +473,7 @@ describe('The Necromancer', () => {
     const { world, me, enemy, run } = start();
     // Until the shield of the start is gone.
     run(4);
-    const guard = world.summon(me)!;
+    const guard = raise(world, me)!;
     put(enemy, 0, -7);
     put(me, 6, -7);
     put(guard, 0, -5);

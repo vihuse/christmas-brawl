@@ -3,6 +3,12 @@
 One entry per milestone, newest first. How things work now is in `CLAUDE.md`.
 Everything before M7 is in [progress-old.md](progress-old.md).
 
+## Livelier skeletons (2026-12-22)
+- Without an enemy near they stood still around him. Now they help with his boxes, follow him spread out, and wander around him with stops, each with its own random numbers.
+- They follow at his speed instead of running and stopping, so nothing shakes. In a bush they still keep still, also while he moves in it.
+- New ones cannot be hurt for 1 s. It is the `shield` status, not `spawnShield`, because that one ends with an attack. A gold glow shows it.
+- 24 skeletons cost 0.16 ms per step, as before. Fighting at 800 x 360 on the PC: 1.7 ms of JS per frame, 60 fps. 560 bot matches all ended.
+
 ## A quieter lobby (2026-12-22)
 - The switches with "On" and "Off" were too busy. A place that is on has a small × in its corner, one that is off is a grey dashed outline with a +. The rules are the same.
 - Champions in the menus: the frame fits the tallest hat, that of the Necromancer, also in his attack. Before, three heads were cut off at home.

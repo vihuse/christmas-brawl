@@ -65,7 +65,7 @@ export class Match {
       return Array<HelperSlot>(effect?.kind === 'summon' ? effect.most + 1 : 0).fill({ team, owner, def: SKELETON_DEF, kind: SKELETON });
     });
     this.world = new World(map, slots.map(({ team, champion }) => ({ team, def: CHAMPIONS[champion] })), { boxes, helpers, ...extras }, seed);
-    this.brains = this.world.all.slice(slots.length).map((u) => new SkeletonBrain(u.id));
+    this.brains = this.world.all.slice(slots.length).map((u) => new SkeletonBrain(u.id, seed));
     for (const unit of this.world.players) unit.protect();
     this.people = people.map((p) => slots.findIndex((s) => s.person === p));
     // Random numbers of their own, so that names change nothing else in the match.

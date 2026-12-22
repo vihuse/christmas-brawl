@@ -5,7 +5,7 @@ import { SKELETON, SKELETON_DEF } from '../data/helpers';
 import { arena01 } from '../data/maps/arena01';
 import { Bot } from './bot';
 import { parseMap } from './map';
-import { necromancers } from './necromancers';
+import { necromancers, raise } from './necromancers';
 import { IDLE, type Intent, type Unit } from './unit';
 import { STEP, World } from './world';
 
@@ -33,7 +33,7 @@ function stage(champion: ChampionKey) {
 describe('Bots among skeletons', () => {
   it('go for the player, not for a skeleton that is nearer', () => {
     const { world, run, enemy } = stage('archer');
-    const skeleton = world.summon(enemy)!;
+    const skeleton = raise(world, enemy)!;
     put(skeleton, -8, 2);
     run(3);
     expect(enemy.hp).toBeLessThan(enemy.def.hp);
@@ -43,7 +43,7 @@ describe('Bots among skeletons', () => {
   it('hit one that is right in front of them', () => {
     for (const champion of ['archer', 'tank'] as const) {
       const { world, run, me, enemy } = stage(champion);
-      const skeleton = world.summon(enemy)!;
+      const skeleton = raise(world, enemy)!;
       put(skeleton, me.x + 1.4, me.z);
       run(2);
       expect(skeleton.alive, champion).toBe(false);
@@ -53,7 +53,7 @@ describe('Bots among skeletons', () => {
   it('do not waste a special on one', () => {
     for (const champion of ['archer', 'tank', 'barbarian'] as const) {
       const { world, run, me, enemy } = stage(champion);
-      const skeleton = world.summon(enemy)!;
+      const skeleton = raise(world, enemy)!;
       world.units.splice(world.units.indexOf(enemy), 1);
       put(skeleton, me.x + 1.4, me.z);
       me.superCharge = 1;
@@ -64,7 +64,7 @@ describe('Bots among skeletons', () => {
 
   it('do not take their own for a team mate', () => {
     const { world, run, me, bot } = stage('archer');
-    const own = world.summon(me)!;
+    const own = raise(world, me)!;
     put(own, -8, 5);
     me.hp = me.def.hp * 0.9;
     run(6);

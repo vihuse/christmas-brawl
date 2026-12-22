@@ -90,6 +90,8 @@ export class Unit {
   calmFor = 0;
   /** The bush patch the unit stands in. Kept up to date by the World. */
   bush: BushPatch | undefined;
+  /** Id of the last box it hit, not a barrel. Its helpers may help with that one. */
+  box: number | null = null;
   deadTime = 0;
   /** Seconds it stays visible in a bush after attacking or getting hurt. */
   revealed = 0;
@@ -195,6 +197,7 @@ export class Unit {
     this.interrupt();
     this.status.clear();
     this.superCharge = 0;
+    this.box = null;
   }
 
   /** Back from the dead: as at the start of the match, but without charge. */

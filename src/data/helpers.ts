@@ -13,24 +13,35 @@ export interface UnitKind {
   charges: boolean;
   /** Breaks boxes and barrels, and picks things up. */
   usesThings: boolean;
+  /** Helps to break a box that its player has hit, but never starts one, and never touches a barrel. False: it leaves boxes alone. */
+  helpsWithBoxes: boolean;
   /** Sees enemies in a bush from near, for its whole team. */
   findsHidden: boolean;
   /** How much of a player it is for a bot that counts friends and enemies. */
   counts: number;
 }
 
-export const PLAYER: UnitKind = { player: true, holds: true, charges: true, usesThings: true, findsHidden: true, counts: 1 };
-export const SKELETON: UnitKind = { player: false, holds: true, charges: false, usesThings: false, findsHidden: false, counts: 0.1 };
+export const PLAYER: UnitKind = { player: true, holds: true, charges: true, usesThings: true, helpsWithBoxes: false, findsHidden: true, counts: 1 };
+export const SKELETON: UnitKind = { player: false, holds: true, charges: false, usesThings: false, helpsWithBoxes: true, findsHidden: false, counts: 0.1 };
 
-/** What skeletons do, in units. */
+/** What skeletons do. Distances in units, times in seconds. */
 export const GUARD = {
   /** They rise this far in front of their player, middle to middle. Both bodies together are 0.95. */
   riseAt: 1.1,
+  /** Nothing hurts a new one for this long, also if it attacks. It still stops shots. 0: no shield. */
+  shield: 1,
   /** While their player lives they attack only enemies this close to him. Infinity: they always hunt. Without him they hunt anyway. */
   distance: 10,
-  /** Otherwise they come this close to him, and follow once he is further away than `leaveAt`. */
-  stopAt: 2.2,
-  leaveAt: 3.5,
+  /** They help with a box this close to them. Whether they help at all is `helpsWithBoxes` above. */
+  boxWithin: 8,
+  /** While he runs they follow this far behind him, side by side. */
+  behind: 2.2,
+  /** While he stands they wander: never further from him than this, so many units per walk, at this share of their speed. */
+  wander: 2.8,
+  walk: [0.8, 2.2],
+  pace: 0.45,
+  /** And stop in between for this long: somewhere between the two. */
+  stop: [0.7, 2.6],
 };
 
 /** The values mean the same as in champions.ts. */

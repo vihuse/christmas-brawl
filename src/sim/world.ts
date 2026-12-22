@@ -250,7 +250,10 @@ export class World implements SkillApi {
     const helper = own.find((u) => !this.units.includes(u)) ?? own.filter((u) => !u.alive).sort((a, b) => b.deadTime - a.deadTime)[0];
     const living = own.filter((u) => u.alive).sort((a, b) => this.came.get(a)! - this.came.get(b)!);
     if (helper && living.length >= most) this.fall(living[0]);
-    if (helper) this.bringIn(helper, this.spotBefore(owner, helper.def.radius), owner.facing);
+    if (helper) {
+      this.bringIn(helper, this.spotBefore(owner, helper.def.radius), owner.facing);
+      if (GUARD.shield > 0) helper.addStatus({ kind: 'shield', time: GUARD.shield, amount: 1 });
+    }
     return helper ?? null;
   }
 
@@ -479,8 +482,11 @@ export class World implements SkillApi {
       const owner = attacker.owner === null ? null : this.all[attacker.owner];
       owner?.charge(owner.def.skill?.specialHitCharge);
     }
-    if (!attacker.kind.usesThings) return;
+    const { usesThings, helpsWithBoxes } = attacker.kind;
+    if (!usesThings && !helpsWithBoxes) return;
+    const begun = attacker.owner === null ? null : this.all[attacker.owner].box;
     for (const crate of [...this.arena.crates]) {
+      if (!usesThings && crate.id !== begun) continue;
       const others = this.solids.filter((s) => s !== crate);
       if (!meleeHits(attacker, attacker.attackDir, { x: crate.x, z: crate.z, r: crate.hx }, attack, others)) continue;
       this.crates?.hit(crate, attacker.id);

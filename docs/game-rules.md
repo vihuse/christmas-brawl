@@ -96,12 +96,14 @@ The rules that always count are in `CLAUDE.md`. Change this file when you change
 - Helpers (`src/data/helpers.ts`) are units that nobody plays: skeletons now. `World.all` has the players first, then all helpers of the match; `World.players` only the
   first. A helper in reserve is dead and not in `World.units`. `World.summon` puts one close in front of its owner (`GUARD.riseAt`), or on the nearest free spot to that, and gives an `appear` event, `World.bringIn` puts one anywhere.
   With too many alive the oldest falls for the new one. `Match` makes the reserve, one more than the special allows, so that both have a body.
-  - `src/sim/skeletonBrain.ts` moves them: near their player they attack the weakest enemy within `GUARD.distance` (10), otherwise they come back to him. Once he is dead they
-    hunt the nearest enemy anywhere.
+  - `src/sim/skeletonBrain.ts` moves them. Each does the first of these that applies: attack the weakest enemy within `GUARD.distance` (10) of him; help with the box that he began
+    (`Unit.box`, only if `helpsWithBoxes`); stay in his bush and keep still; follow him side by side while he runs, and step aside if he runs at them; wander around him with stops,
+    never all at once. Once he is dead they hunt the nearest enemy anywhere. They keep away from a barrel that the next hit sets off, but not in a fight. Values are in `GUARD`.
+  - Nothing hurts a new one for `GUARD.shield` (1 s), also if it attacks: a `shield` status that `World.summon` gives. It stops shots meanwhile. Swings go through it, as through every unit.
   - A team is out without living players and skeletons. Without players its skeletons fall after `LAST_STAND` (10 s); `World.lastStand` has the seconds left, for the line
     at the top. They bring nobody back. Two teams that are gone in the same step share the place, so it can be a draw.
   - They are solid. A player whose way they block pushes skeletons of the own team aside, at `PUSH` of its speed (`Unit.move`). Enemies cannot.
-  - Hits on them charge nothing. They take no drops, break no boxes and find nobody in bushes. A tap aims at them like at everyone; `TAP.prefersPlayers` in `rules.ts` changes that.
+  - Hits on them charge nothing. They take no drops, start no box, never hit a barrel and find nobody in bushes. A tap aims at them like at everyone; `TAP.prefersPlayers` in `rules.ts` changes that.
   - They have no spawn shield, name, HP bar, damage number or face, and the camera never follows one.
 - `spawnShield` is a status of 3 s at the start and after a respawn: no damage, no harmful status. `Unit.step` ends it when an
   attack or the special starts. `Match` gives it, not `World`, so most tests are without it.

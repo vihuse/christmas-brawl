@@ -143,7 +143,9 @@ export class UnitView {
     }
     this.animator.update(dt);
     const spawn = unit.alive ? unit.status.left('spawnShield') : 0;
-    this.bubble.update(spawn || (unit.alive ? unit.status.left('shield') : 0), spawn > 0, dt);
+    // That of a new skeleton is only a glow, see `Vfx.status`.
+    const shield = unit.alive && unit.kind.player ? unit.status.left('shield') : 0;
+    this.bubble.update(spawn || shield, spawn > 0, dt);
     const { uHidden, uFlash } = this.look;
     uHidden.value += ((unit.bush && unit.alive ? 1 : 0) - uHidden.value) * damp(HIDE_RATE, dt);
     uFlash.value = Math.max(0, uFlash.value - dt / FLASH_TIME);

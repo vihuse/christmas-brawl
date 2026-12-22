@@ -66,7 +66,7 @@ one goes back to the reserve.
 | Comes back by itself, others come back beside it | yes | no | no | no |
 | Its team is not out while it lives | yes | yes, 10 s at most once all players of the team are dead | proposed: no | no |
 | A hit on it charges a special | yes | **no** | open | open |
-| Breaks boxes and barrels, picks things up | yes | no | no | open |
+| Breaks boxes and barrels, picks things up | yes | no, but helps with a box that its player began | no | open |
 | Solid for everyone, and stops enemy shots | yes | yes | yes, or it gives itself away | yes |
 | Its own team can push it aside | no | yes | yes | has no team |
 | Finds enemies in bushes | yes | no | open | open |
@@ -177,4 +177,4 @@ All made by the user on 2026-12-22. Hits **on** skeletons charge nothing.
 | G | Does he aim the special? | No: a tap, and the skeleton rises beside him. Changed after the user's test: close in front of him, so that it takes the next shot. |
 | H | First values of a skeleton | 1 HP, 8 damage once per second, reach 1.6, speed 4.6. |
 
-One result of "1 hit": a Healer's circle kills every enemy skeleton in it after half a second.
+One result of "1 hit": a Healer's circle kills every enemy skeleton in it after half a second, or once its shield of 1 s is over.

@@ -23,6 +23,8 @@ const ROCK = color(0x9a9da8);
 const LEAF = color(0x58b22c);
 const PLANK = color(0xb5793c);
 const FIRE = color(0xff6a1a);
+/** Around a skeleton that nothing can hurt yet, in the colour of the bubble after a spawn. */
+const FRESH = color(0xffb400);
 const EMBER = color(0xff1e08);
 const SMOKE = color(0x3d3640);
 const POWER = color(DROP_ICONS.damage.color);
@@ -340,6 +342,10 @@ export class Vfx {
         this.stars.add({ ...star, size: 0.78, color: STAR_EDGE });
         this.stars.add({ ...star, size: 0.55, color: STAR });
       }
+    }
+    if (!unit.kind.player && unit.status.has('shield')) {
+      // Behind the skeleton, as the camera sees it, so that it does not hide it. It shrinks away at the end.
+      this.glow.add({ x: at.x, y: 1, z: at.z - 0.3, size: 3 * Math.min(1, unit.status.left('shield') / 0.3), color: FRESH });
     }
     if (unit.status.has('strength')) {
       this.glow.add({ x: at.x, y: 0.3, z: at.z, size: 3.6 * unit.def.scale * (1 + 0.1 * Math.sin(this.time * 10)), color: POWER });
