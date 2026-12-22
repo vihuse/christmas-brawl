@@ -60,7 +60,7 @@ interface Target {
   seenFor: number;
 }
 
-/** Whether a drop would do anything for it. */
+/** Whether a drop would do anything for it. What a box holds shows on it, so it may know that too. */
 function isUseful(kind: DropKind, me: Unit): boolean {
   if (kind === 'heal') return me.hp < me.def.hp * 0.9;
   return kind !== 'special' || me.superCharge < 1;
@@ -419,7 +419,7 @@ export class Bot {
     if (drop) return { drop };
     // Attacking would stop it from healing.
     if (share < this.lowHp) return null;
-    const crate = nearestTo(me, crates.filter((c) => !c.explosive && near(c)));
+    const crate = nearestTo(me, crates.filter((c) => c.drop && near(c) && isUseful(c.drop, me)));
     return crate && { crate };
   }
 

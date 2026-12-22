@@ -2,9 +2,11 @@
 // asset packs have none.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { BOXES } from '../data/arena';
+import { BOXES, type DropKind } from '../data/arena';
 import type { Crate } from '../sim/arena';
 import { crateState, type CrateState } from '../sim/crates';
+import { CAMERA } from './config';
+import { badgeGeometry, DROP_ICONS } from './dropIcons';
 import { hullOf, OUTLINE_LAYER, outlineMaterial, TOON_STEPS } from './toon';
 
 const WOOD = 0xd09452;
@@ -20,6 +22,8 @@ const OUTLINE = 0.045;
 /** Seconds that one takes to appear, and that it shakes after a hit. */
 const APPEAR = 0.25;
 const SHAKE = 0.25;
+/** The sign that shows what is inside: its size, and its middle from that of the box, up and away from the camera. Clear of the damage on the front. */
+const BADGE = { size: 1.5, up: 1.85, back: 0.35 };
 
 /** One part in one colour. */
 function part(geometry: THREE.BufferGeometry, color: number, x = 0, y = 0, z = 0): THREE.BufferGeometry {
@@ -102,7 +106,7 @@ interface Seen {
   hitAgo: number;
 }
 
-/** Draws all crates of a match, two draw calls for each kind and state that is there. */
+/** Draws all crates of a match, two draw calls for each kind and state that is there, and one for each thing that boxes hold. */
 export class CrateViews {
   readonly group = new THREE.Group();
   /** Crates in each state, then barrels in each state. */
@@ -110,6 +114,7 @@ export class CrateViews {
   private readonly counts: number[];
   private readonly seen = new Map<number, Seen>();
   private readonly place = new THREE.Object3D();
+  private readonly badges: { kind: DropKind; mesh: THREE.InstancedMesh }[];
 
   /** @param most how many can be there at once */
   constructor(most: number) {
@@ -130,6 +135,14 @@ export class CrateViews {
       return mesh;
     });
     this.counts = shapes.map(() => 0);
+    const flat = new THREE.MeshBasicMaterial({ vertexColors: true });
+    this.badges = (Object.keys(DROP_ICONS) as DropKind[]).map((kind) => {
+      const mesh = new THREE.InstancedMesh(badgeGeometry(kind), flat, Math.max(1, most));
+      mesh.frustumCulled = false;
+      mesh.count = 0;
+      this.group.add(mesh);
+      return { kind, mesh };
+    });
   }
 
   clear(): void {
@@ -144,6 +157,7 @@ export class CrateViews {
   update(crates: readonly Crate[], dt: number): void {
     const { place, counts } = this;
     counts.fill(0);
+    for (const { mesh } of this.badges) mesh.count = 0;
     for (const crate of crates) {
       const { id, x, z, explosive, lit } = crate;
       const state = crateState(crate);
@@ -162,6 +176,18 @@ export class CrateViews {
       place.updateMatrix();
       const kind = STATES.indexOf(state) + (explosive ? STATES.length : 0);
       this.meshes[kind].setMatrixAt(counts[kind]++, place.matrix);
+      const badge = this.badges.find((b) => b.kind === crate.drop)?.mesh;
+      if (!badge) continue;
+      // Always turned to the camera, which never turns itself.
+      place.position.set(x + shake, BADGE.up, z - BADGE.back);
+      place.rotation.set(-THREE.MathUtils.degToRad(CAMERA.tiltDeg), 0, 0);
+      place.scale.setScalar(BADGE.size * Math.min(1, seen.age / APPEAR));
+      place.updateMatrix();
+      badge.setMatrixAt(badge.count++, place.matrix);
+    }
+    for (const { mesh } of this.badges) {
+      mesh.visible = mesh.count > 0;
+      mesh.instanceMatrix.needsUpdate = true;
     }
     this.meshes.forEach((mesh, kind) => {
       mesh.count = (mesh.children[0] as THREE.InstancedMesh).count = counts[kind];

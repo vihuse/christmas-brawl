@@ -174,10 +174,10 @@ export class Escape {
     return !bushAt(world.map, at) && threats.every((u) => safe(u) && apart(u, at) > Math.min(u.def.basic.range + 2, apart(u, me) + 3));
   }
 
-  /** Breaks a box only if no enemy is near, because attacking stops its healing. */
+  /** Breaks a box that shows a heal, only if no enemy is near, because attacking stops its healing. */
   private boxFor(choice: Choice, { me, threats, world }: Trouble): Crate | null {
     if (choice !== 'heal' || me.hp >= me.def.hp * 0.9 || threats.some((u) => apart(u, me) <= PLANS.nearby)) return null;
-    const near = world.arena.crates.filter((c) => !c.explosive && apart(c, me) <= AROUND);
+    const near = world.arena.crates.filter((c) => c.drop === 'heal' && apart(c, me) <= AROUND);
     return near.reduce<Crate | null>((best, c) => (best && apart(best, me) <= apart(c, me) ? best : c), null);
   }
 }

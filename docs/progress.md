@@ -3,6 +3,16 @@
 One entry per milestone, newest first. How things work now is in `CLAUDE.md`.
 Everything before M7 is in [progress-old.md](progress-old.md).
 
+## Feedback from 1 v 1 tests (2026-12-22)
+- Judini's circle hits each box and barrel in it once. On touch the middle of its stick is around her, and an X cancels. The camera stands still
+  meanwhile. For that the touch camera shows a little more outside the far and side walls, for everyone.
+- Gregor's shield needs 5 hits instead of 3. Timed box effects last 15 s instead of 10.
+- Two new drops, a full special and ammo. Boxes show what they hold: it is decided when they appear. Bots know no more than that and only fetch what helps them.
+- `PROTOCOL` is 11: old pages do not know the new drops.
+- Found on the way: bots shook at the edge of healing circles, because the steering for circles went on with its direction from the last one. In 896 bot matches
+  no bot turns to and fro more than 7 times in a second now, before it was 45 of 6080 units in 448 matches.
+- These 896 matches, with and without skeletons, in all setups, ended, the longest after 4:58.
+
 ## M9.2, step 1: skeletons that only stand there (2026-12-22)
 - Finding 5 of [review.md](review.md): a unit is a player or a helper, and one table says what counts. Helpers wait in a reserve from the start.
 - The user decided that skeletons fight on after the death of their player, 10 s without any player in the team, and that they are solid.

@@ -30,6 +30,8 @@ Before you work on one of these, read its file. Change it too when you change ho
 - **M9.1 built**: Barbarian and Healer. **The user tests them and tunes their values.**
 - **M9.2, step 1 of 6 built** ([docs/m9-plan.md](docs/m9-plan.md)): helpers in the rules, skeletons that only stand there, a test switch in the lobby. **The user
   tests it on the phone.** Nothing goes to `release` before step 5 takes the switch out. The Shadow comes later, its special is undecided.
+- **Feedback from 1 v 1 built**: Judini's circle (boxes, stick with an X, still camera), Gregor's 5 hits, two new drops, 15 s effects, boxes show what they hold.
+  **The user tests it on the PC and the phone.**
 - **Review done** ([docs/review.md](docs/review.md)): findings 1, 2, 3, 7, 8 and 10 are built, **the user tests them on the phone**. 5 is built with
   M9.2 step 1. 4 and 6 come with its steps 2 and 4.
 - **Next:** finding 9 in its own session, once the user has tested locking the phone and coming back. Then M9.2 step 2. Then M8.2 (rare effects), M10 (boss, bigger map). Target: about 2 minutes per match with real players, tuned by the
@@ -104,6 +106,7 @@ Vite + TypeScript + three.js.
 - Maps are ASCII grids in `src/data/maps/`: `X` wall, `#` rock, `B` bush, `o` place for a box, `.` floor, `1` to `9` spawn of that team. The
   border must be all `X`. A tile is 2 x 2 units.
 - Walls never break. Only meteors and barrels break rocks and bushes. Meteors always do 60 damage.
+- A box shows what it holds from the start (`Crate.drop`), and bots may use only what a player can see.
 - Boxes and barrels have no HP: `hits` in `src/data/arena.ts` break them, the same for every champion. Players read "box", the code says `Crate`.
 - `canSee` in `targeting.ts` is the only visibility rule: drawing, auto-aim and bots use it. A bush hides a unit from other teams unless one of
   them is within 2.5 units or it attacked or took damage in the last second. Bushes hide for the whole match: hiding and healing there is valid.
@@ -135,7 +138,7 @@ Vite + TypeScript + three.js.
 
 ### Controls and screens
 - Touch: floating move stick on the left, attack stick and a smaller skill stick on the right. Tap = auto-aim at the nearest visible enemy, drag and
-  release = fire, back to the centre = cancel. Mouse: left click attacks, hold E or the right button for the special. R restarts, Esc leaves.
+  release = fire, back to the centre = cancel. Only Judini's special aims in the middle too, and an X cancels it. Mouse: left click attacks, hold E or the right button for the special. R restarts, Esc leaves.
 - The settings button in the corner has Continue, Restart, Fullscreen, Debug numbers and Quit. Against bots the match waits meanwhile,
   online it goes on.
 - The page reloads itself in the menus when there is a newer build. The result screen has the numbers that playtesters copy.

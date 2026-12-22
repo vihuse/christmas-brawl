@@ -91,7 +91,7 @@ export class Crates {
     // An explosive one that is lit goes off by itself.
     const most = hitsFor(crate);
     if (crate.lit || crate.hits >= most) return;
-    const { id, x, z } = crate;
+    const { id, x, z, drop: kind } = crate;
     const at = { x, z };
     world.change({ type: 'crateHit', crate: id, hits: Math.min(most, crate.hits + count), at });
     if (crate.hits < most) return;
@@ -101,8 +101,7 @@ export class Crates {
       return;
     }
     world.change({ type: 'crateGone', crate: id, at });
-    const kind = this.pickDrop();
-    if (kind !== 'nothing') world.change({ type: 'drop', drop: { id, kind, ...at } });
+    if (kind) world.change({ type: 'drop', drop: { id, kind, ...at } });
   }
 
   /** Hits every crate that a circle touches. Infinity breaks them, as something that goes off on the floor does. */
@@ -112,7 +111,8 @@ export class Crates {
 
   private place({ x, z }: Vec2, explosive: boolean): void {
     const half = BOXES.size / 2;
-    this.world.change({ type: 'crate', crate: { id: this.nextId++, x, z, hx: half, hz: half, hits: 0, explosive, lit: false } });
+    const drop = explosive ? 'nothing' : this.pickDrop();
+    this.world.change({ type: 'crate', crate: { id: this.nextId++, x, z, hx: half, hz: half, hits: 0, explosive, lit: false, ...(drop !== 'nothing' && { drop }) } });
   }
 
   private isFree(at: Vec2): boolean {

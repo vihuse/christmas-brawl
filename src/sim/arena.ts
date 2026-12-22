@@ -14,6 +14,8 @@ export interface Crate extends Box {
   explosive: boolean;
   /** About to explode. */
   lit: boolean;
+  /** What it leaves behind. Everyone sees it on the box. Not there: nothing, as in all explosive ones. */
+  drop?: DropKind;
 }
 
 /** What a crate left behind, for whoever comes first. */
