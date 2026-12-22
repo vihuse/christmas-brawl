@@ -42,12 +42,20 @@ If something here gets risky, the Trapper is left out.
 - [x] "Watch" for who is out, without anyone in a bush and without traps. The table comes by itself at the end.
 - [x] Bot matches and the online test with 6 players again, also with watchers who leave and come back.
 
+## Step 6. The last round
+- [x] Traps are aimed like Judini's circle: a tap puts one at his feet, a drag up to 4 away, an X cancels. Never into a rock or wall. One takes 1 s to be put, which everyone who sees the place can see.
+- [x] Shielded units set a trap off too, but only those without a shield are hurt. The trap itself bites, no more icon over the victims. Bots aim them simply.
+- [x] Who is out stays in the match: the camera goes to the killer or the nearest player, "Results" opens the table. At the end everyone sees the last kill for 2 s, then the table comes.
+- [x] Bot matches and the online test with 6 players again. Page and server are on `main`.
+- From here on only bugs are fixed. It waits for "release".
+
 ## The way back
 Page and server have to be from the same row, or players read "There is a new version of the game" and cannot join. From the newest to the oldest:
 
 | Version | Page (commit) | Server (version id) | `PROTOCOL` |
 |---|---|---|---|
-| Jatems, new traps, Watch | `1be0efe` or later | `cf808599-0432-48c0-8b8d-a0111d0f9c64` | 16 |
+| Aimed traps, who is out stays in the match | `8f5ad50` or later | `18f80684-47c6-432f-9bb3-7adab8daa125` | 17 |
+| Jatems, new traps, Watch | `1be0efe` to `9c67fb5` | `cf808599-0432-48c0-8b8d-a0111d0f9c64` | 16 |
 | With the first Trapper, no Watch | `4fab771` or `d2f9fc2` | `1338abdf-7523-434c-a123-4325ac81a222` | 15 |
 | Scores and end screen, no Trapper | `6954866` | `46f2b209-da75-4026-a72d-3150dd15f126` | 14 |
 | MissingNo online, no scores | `21ebfda` | `9036e505-9d61-4d7a-9cac-40fd21445daf` | 13 |

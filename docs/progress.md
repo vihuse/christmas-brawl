@@ -3,6 +3,15 @@
 One entry per milestone, newest first. How things work now is in `CLAUDE.md`.
 Everything before M7 is in [progress-old.md](progress-old.md).
 
+## Release, step 6: the last round (2026-12-22)
+- Aimed traps, and who is out stays in the match, see [release-plan.md](release-plan.md). `PROTOCOL` 17.
+- Decided while building: on the PC a quick tap of the special puts a trap, and now also Judini's circle, at the own feet; holding aims, X cancels. If the killer is dead or in a bush the camera takes the nearest player
+  that can be seen. If the last kill was off the screen, the camera goes there. Taps do nothing while the place is big.
+- Found on the way: who quit a match straight to the room had a lobby in the colour of sand. It was so before, and is fixed.
+- Checks: 1,840 bot matches in all setups, 1,200 at random and the rest of only Jatems, MissingNo or Judini: all ended, the longest after 385 s. 18 online matches with 6 players, 4 of them on the real server,
+  in 3 v 3, 2 v 2 v 2 and free-for-all, with someone who lost their line or left every 7 s, watchers too: no bug found. Two were cut off by the time limit of the script, after about 3 and 4 minutes.
+- Jatems wins as few duels in the hands of bots as before the aiming, 12% in the same test. Not tuned.
+
 ## Release, step 5: Jatems, new traps, Watch (2026-12-22)
 - What the user asked for after the first test, see [release-plan.md](release-plan.md). `PROTOCOL` 16.
 - Decided while building: a trap in a bush is seen while it is put only from as near as a unit in there. The explosion charges nothing, like the poison. Everyone may see it, but only the owner learns the names of
