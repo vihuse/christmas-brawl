@@ -49,7 +49,7 @@ describe('the reserve', () => {
     const skeleton = raise(world, world.all[0])!;
     kill(skeleton);
     run(STEP);
-    expect(run(RESPAWN.delay + 1).some((e) => e.type === 'respawn' || e.type === 'respawnSoon' || e.type === 'appear')).toBe(false);
+    expect(run(RESPAWN.delay[2] + 1).some((e) => e.type === 'respawn' || e.type === 'respawnSoon' || e.type === 'appear')).toBe(false);
     expect(raise(world, world.all[0])).toBe(skeleton);
     expect(skeleton.alive).toBe(true);
   });
@@ -126,7 +126,7 @@ describe('a skeleton', () => {
     put(mate, -5, 3);
     put(skeleton, 5, -3);
     kill(me);
-    const back = run(RESPAWN.delay + 0.1).find((e) => e.type === 'respawnSoon');
+    const back = run(RESPAWN.delay[2] + 0.1).find((e) => e.type === 'respawnSoon');
     expect(back).toBeDefined();
     expect(Math.hypot(me.x - mate.x, me.z - mate.z)).toBeLessThan(RESPAWN.distance + 0.1);
     expect(skeleton.alive).toBe(true);
@@ -139,7 +139,7 @@ describe('a skeleton', () => {
     raise(world, me);
     kill(me);
     // The first one would come back while the skeleton still stands.
-    run(RESPAWN.delay - RESPAWN.telegraph - 1);
+    run(RESPAWN.delay[2] - RESPAWN.telegraph - 1);
     kill(mate);
     const events = run(LAST_STAND + 1);
     expect(events.some((e) => e.type === 'respawnSoon' || e.type === 'respawn')).toBe(false);
@@ -151,7 +151,7 @@ describe('a skeleton', () => {
     const [me, mate] = world.all;
     const skeleton = raise(world, me)!;
     kill(me);
-    run(RESPAWN.delay - RESPAWN.telegraph + 0.2);
+    run(RESPAWN.delay[2] - RESPAWN.telegraph + 0.2);
     kill(mate);
     run(LAST_STAND + 1);
     expect(me.alive).toBe(true);

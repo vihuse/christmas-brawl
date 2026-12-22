@@ -87,7 +87,7 @@ The rules that always count are in `CLAUDE.md`. Change this file when you change
 - What kind of match it is is data in `src/data/modes.ts`: places and team size. `matchName` names it.
 - Teams are numbers. `teamColors.ts` gives colours as the viewer sees them: own team blue,
   each other team its own warm colour. Enemy shots are red.
-- The last team standing wins. In teams the dead come back after `RESPAWN.delay` (10 s) beside a living mate
+- The last team standing wins. In teams the dead come back after `RESPAWN.delay` (10 s in a team of 2, 15 s in one of 3; `Unit.respawnDelay`) beside a living mate
   (`World.bringBack`), so a team is out when all are dead at once and none has a circle yet. `world.all` has everyone. `world.units` loses a unit when its body is
   gone and gets the same object back. Views stay hidden meanwhile. Values in `rules.ts`.
 - `RESPAWN.telegraph` (1 s) before it the place is chosen and fixed, and a `respawnSoon` event tells everyone, enemies too.

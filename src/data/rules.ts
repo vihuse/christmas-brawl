@@ -1,3 +1,5 @@
+import type { TeamSize } from './modes';
+
 /** Healing outside combat. Kept low, so that a healer stays worth having. */
 export const REGEN = {
   /**
@@ -14,8 +16,8 @@ export const REGEN = {
  * dead at the same time and none of them has a mark on the ground yet, and in a free-for-all, with teams of one, nobody comes back.
  */
 export const RESPAWN = {
-  /** Seconds from the death. Longer than a body stays (`CORPSE_TIME`). */
-  delay: 10,
+  /** Seconds from the death, by the size of the team. Longer than a body stays (`CORPSE_TIME`). */
+  delay: { 2: 10, 3: 15 } satisfies Record<Exclude<TeamSize, 1>, number>,
   /**
    * The place is chosen and marked on the ground for everyone this many seconds before. It does not move any more,
    * and from then on the unit comes back even if its last team mate dies.

@@ -64,7 +64,7 @@ Build each once, for everything that needs it:
 - No release until the user says so, to save Netlify credits.
 
 ## To watch
-- **Respawn of 10 s** in team modes: maybe too long in 2 v 2. The value stays in `src/data/rules.ts`.
+- **Respawn** in team modes, 10 s with 2 and 15 s with 3: maybe too long in 2 v 2. The values stay in `src/data/rules.ts`.
 - **Spawn shield** also blocks stuns and slows, and bots do not shoot at it. Decided: it stays so.
 
 ## The game
@@ -72,7 +72,7 @@ Build each once, for everything that needs it:
 - Built in M7.3: a lobby with room codes for 2 to 8 players, free-for-all or teams of 2 or 3.
 
 ## Match rules
-- **Respawn in team modes.** Built in M7.4: after 10 s beside a living team mate, and the last team
+- **Respawn in team modes.** Built in M7.4: beside a living team mate, and the last team
   standing still wins. Maybe later another mode: first to N kills, or most kills when the time is up.
 - **Boxes** are reasons to move. **Meteors** are an occasional event and an experiment. See [m8-plan.md](m8-plan.md).
 - **Free-for-all is winner-takes-all.** Later, against teaming up in it: a "truce breaker".

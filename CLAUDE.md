@@ -119,7 +119,7 @@ Vite + TypeScript + three.js.
   circle that heals her team, the Necromancer is ranged and raises up to 3 skeletons. Circles of one team do not add up, or matches of Healers would never end. Specials charge by hits; there are no cooldowns.
 - Using a special empties its charge, and so does death. An uncharged one does nothing, also not to the controls.
 - Healing: after 4 s without attacking and without taking damage, 8% of max HP per second. Dealing damage does not reset it.
-- The last team standing wins. In teams the dead come back after 10 s beside a living mate. A team is out
+- The last team standing wins. In teams the dead come back after 10 s, in teams of 3 after 15 s, beside a living mate. A team is out
   when all are dead at once and no respawn circle is there yet. `spawnShield` protects for 3 s, until the unit attacks. Values are in `src/data/rules.ts`, kinds of
   match in `modes.ts`. Teams are numbers.
 - A unit is a player or a helper (skeleton, later clone and boss). `UnitKind` in `src/data/helpers.ts` says what counts: ask it, never "is this a skeleton?".

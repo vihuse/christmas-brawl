@@ -4,7 +4,6 @@ import { CHAMPIONS, type ChampionKey } from './data/champions';
 import { arena01 } from './data/maps/arena01';
 import { extrasOf, FIRST_EXTRAS, matchName, type Setup } from './data/modes';
 import { isPick, mayPlayOnline, type ChampionPick } from './data/picks';
-import { RESPAWN } from './data/rules';
 import { Controls } from './input/controls';
 import { onGameKey } from './input/gameKeys';
 import type { ScreenPoint } from './render/camera';
@@ -725,7 +724,7 @@ export class Game {
     const fighting = this.phase === 'playing' && world.resultFor(me.team) === 'playing';
     const stand = fighting ? world.lastStand(me.team) : null;
     if (stand !== null) this.respawnCount.update('Last chance:', stand, true);
-    else this.respawnCount.update('Respawn in', fighting && !me.alive ? RESPAWN.delay - me.deadTime : null);
+    else this.respawnCount.update('Respawn in', fighting && !me.alive ? me.respawnDelay - me.deadTime : null);
     this.mateFaces.update(fighting && stand === null ? this.view.mates : NO_MATES, this.camera, frameTime);
     this.updateStatus();
   }

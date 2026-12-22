@@ -27,7 +27,7 @@ describe('respawn', () => {
     const [me, mate] = all;
     me.superCharge = 0.5;
     kill(me);
-    expect(run(RESPAWN.delay - 0.2).some((e) => e.type === 'respawn')).toBe(false);
+    expect(run(RESPAWN.delay[2] - 0.2).some((e) => e.type === 'respawn')).toBe(false);
     expect(world.units).not.toContain(me);
     expect(run(0.3).filter((e) => e.type === 'respawn')).toEqual([{ type: 'respawn', unit: me.id }]);
     expect(world.units).toContain(me);
@@ -41,7 +41,7 @@ describe('respawn', () => {
     const [me, mate, , enemy] = all;
     const walk = new Map([[mate.id, { ...IDLE, move: { x: 0, z: -1 } }]]);
     kill(me);
-    expect(run(RESPAWN.delay - RESPAWN.telegraph - 0.1).some((e) => e.type === 'respawnSoon')).toBe(false);
+    expect(run(RESPAWN.delay[2] - RESPAWN.telegraph - 0.1).some((e) => e.type === 'respawnSoon')).toBe(false);
     const marks = run(0.2).filter((e) => e.type === 'respawnSoon');
     expect(marks).toMatchObject([{ unit: me.id, team: 1 }]);
     const { at } = marks[0];
@@ -63,8 +63,11 @@ describe('respawn', () => {
     const run = (seconds: number) => {
       for (let i = 0; i < Math.round(seconds / STEP); i++) events.push(...world.step(new Map()));
     };
+    // Three of them, so it takes longer than for two.
     world.damage(a, 1e9);
-    run(RESPAWN.delay - RESPAWN.telegraph / 2);
+    run(RESPAWN.delay[3] - RESPAWN.telegraph - 0.1);
+    expect(events.some((e) => e.type === 'respawnSoon')).toBe(false);
+    run(RESPAWN.telegraph / 2 + 0.1);
     world.damage(b, 1e9);
     run(1.1);
     const mark = events.find((e) => e.type === 'respawnSoon');
@@ -76,7 +79,7 @@ describe('respawn', () => {
     const { world, run, kill, all } = pairs();
     const [me, mate] = all;
     kill(me);
-    const mark = run(RESPAWN.delay - RESPAWN.telegraph / 2).find((e) => e.type === 'respawnSoon')!;
+    const mark = run(RESPAWN.delay[2] - RESPAWN.telegraph / 2).find((e) => e.type === 'respawnSoon')!;
     kill(mate);
     run(0.3);
     expect([me.alive, mate.alive]).toEqual([false, false]);
@@ -85,28 +88,28 @@ describe('respawn', () => {
     expect(me.alive).toBe(true);
     expect(Math.hypot(me.x - mark.at.x, me.z - mark.at.z)).toBeLessThan(0.1);
     // The mate then comes back beside the one who was saved.
-    expect(run(RESPAWN.delay).filter((e) => e.type === 'respawn')).toEqual([{ type: 'respawn', unit: mate.id }]);
+    expect(run(RESPAWN.delay[2]).filter((e) => e.type === 'respawn')).toEqual([{ type: 'respawn', unit: mate.id }]);
     expect(world.resultFor(1)).toBe('playing');
   });
 
   it('puts the team out if the one who came back falls before the mate is marked', () => {
     const { world, run, kill, all } = pairs();
     kill(all[0]);
-    run(RESPAWN.delay - RESPAWN.telegraph / 2);
+    run(RESPAWN.delay[2] - RESPAWN.telegraph / 2);
     kill(all[1]);
     run(2);
     all[0].status.clear();
     kill(all[0]);
     run(0.1);
     expect([world.resultFor(1), world.resultFor(2)]).toEqual(['lost', 'won']);
-    expect(run(2 * RESPAWN.delay).some((e) => e.type === 'respawn')).toBe(false);
+    expect(run(2 * RESPAWN.delay[2]).some((e) => e.type === 'respawn')).toBe(false);
   });
 
   it('decides nothing while both teams only have a mark', () => {
     const { world, run, kill, all } = pairs();
     kill(all[0]);
     kill(all[2]);
-    run(RESPAWN.delay - RESPAWN.telegraph / 2);
+    run(RESPAWN.delay[2] - RESPAWN.telegraph / 2);
     kill(all[1]);
     kill(all[3]);
     run(0.3);
@@ -123,15 +126,15 @@ describe('respawn', () => {
     kill(all[1]);
     run(0.1);
     expect([world.resultFor(1), world.resultFor(2)]).toEqual(['lost', 'won']);
-    expect(run(2 * RESPAWN.delay).some((e) => e.type === 'respawn')).toBe(false);
+    expect(run(2 * RESPAWN.delay[2]).some((e) => e.type === 'respawn')).toBe(false);
   });
 
   it('saves the team if one is back before the other falls', () => {
     const { world, run, kill, all } = pairs();
     kill(all[0]);
-    run(RESPAWN.delay + 0.1);
+    run(RESPAWN.delay[2] + 0.1);
     kill(all[1]);
-    run(RESPAWN.delay + 0.1);
+    run(RESPAWN.delay[2] + 0.1);
     expect(world.resultFor(1)).toBe('playing');
     expect(world.units).toHaveLength(4);
   });
@@ -156,7 +159,7 @@ describe('respawn', () => {
       const move = new Map([[mate.id, { ...IDLE, move: { x: Math.cos(a), z: Math.sin(a) } }]]);
       me.status.clear();
       world.damage(me, 1e9);
-      for (let s = 0; s < (RESPAWN.delay + 0.1) / STEP; s++) world.step(move);
+      for (let s = 0; s < (RESPAWN.delay[2] + 0.1) / STEP; s++) world.step(move);
       expect(me.alive).toBe(true);
       const r = me.def.radius - 0.01;
       const inside = world.solids.some((b) => Math.abs(me.x - b.x) < b.hx + r * 0.7 && Math.abs(me.z - b.z) < b.hz + r * 0.7);

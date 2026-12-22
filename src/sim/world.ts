@@ -157,6 +157,7 @@ export class World implements SkillApi {
       return new Unit(id, def, team, spawn, facing);
     });
     this.players = [...this.units];
+    for (const unit of this.players) unit.respawnDelay = used.get(unit.team) === 2 ? RESPAWN.delay[2] : RESPAWN.delay[3];
     this.all = [
       ...this.players,
       ...helpers.map(({ team, def, kind, owner }, i) => {
@@ -398,7 +399,7 @@ export class World implements SkillApi {
     for (let i = this.fallen.length - 1; i >= 0; i--) {
       const unit = this.fallen[i];
       unit.deadTime += dt;
-      if (unit.deadTime < RESPAWN.delay - RESPAWN.telegraph) continue;
+      if (unit.deadTime < unit.respawnDelay - RESPAWN.telegraph) continue;
       let spot = this.spots.get(unit.id);
       if (!spot) {
         const mate = this.nearestMate(unit);
@@ -407,7 +408,7 @@ export class World implements SkillApi {
         this.spots.set(unit.id, (spot = { x, z, facing: mate.facing }));
         this.events.push({ type: 'respawnSoon', unit: unit.id, team: unit.team, at: { x, z } });
       }
-      if (unit.deadTime < RESPAWN.delay) continue;
+      if (unit.deadTime < unit.respawnDelay) continue;
       this.fallen.splice(i, 1);
       this.spots.delete(unit.id);
       // Whoever stands there is pushed aside by the next step.

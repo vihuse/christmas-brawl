@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { CHAMPIONS } from '../data/champions';
 import { CHAMPION_KEYS } from '../data/picks';
-import { RESPAWN } from '../data/rules';
 import type { ShownMate } from '../render/matchView';
 import type { Unit } from '../sim/unit';
 import { edgeSpot, type Rect } from './edgeSpot';
@@ -107,7 +106,7 @@ export class MateFaces {
       face.hp.style.transform = `scaleX(${unit.hp / unit.def.hp})`;
       face.el.classList.toggle('dead', !unit.alive);
     }
-    const left = unit.alive ? 0 : Math.max(1, Math.ceil(RESPAWN.delay - unit.deadTime));
+    const left = unit.alive ? 0 : Math.max(1, Math.ceil(unit.respawnDelay - unit.deadTime));
     if (left !== face.left) {
       face.left = left;
       face.count.textContent = left ? String(left) : '';

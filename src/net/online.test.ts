@@ -284,7 +284,7 @@ describe('respawn online', () => {
     expect(me.alive).toBe(false);
     expect(rig.match.world.units).not.toContain(me);
     const { fixes } = rig.match.totals;
-    rig.run(RESPAWN.delay - 2);
+    rig.run(RESPAWN.delay[2] - 2);
     expect(me.alive).toBe(true);
     expect(rig.match.world.units).toContain(me);
     expect(me.status.has('spawnShield')).toBe(true);
@@ -297,7 +297,7 @@ describe('respawn online', () => {
   it('shows everyone where the dead come back, enemies too, 2 s before and exactly there', () => {
     for (const victim of [1, 2]) {
       const { rig, world } = rigged([victim]);
-      rig.run(RESPAWN.delay - RESPAWN.telegraph - 0.2);
+      rig.run(RESPAWN.delay[2] - RESPAWN.telegraph - 0.2);
       expect(rig.events.some((e) => e.type === 'respawnSoon')).toBe(false);
       rig.run(0.6);
       const marks = rig.events.filter((e) => e.type === 'respawnSoon');
@@ -330,7 +330,7 @@ describe('respawn online', () => {
         world.damage(world.all[id], 1e9);
       };
       kill(first);
-      rig.run(RESPAWN.delay - RESPAWN.telegraph / 2);
+      rig.run(RESPAWN.delay[2] - RESPAWN.telegraph / 2);
       kill(last);
       rig.run(2);
       expect(rig.match.world.resultFor(team)).toBe('playing');
@@ -349,7 +349,7 @@ describe('respawn online', () => {
     const { rig } = rigged([1, 2]);
     rig.run(3);
     expect(rig.match.world.units.map((u) => u.id)).toEqual([0, 3]);
-    rig.run(RESPAWN.delay);
+    rig.run(RESPAWN.delay[2]);
     expect(rig.match.world.units.map((u) => u.id).sort()).toEqual([0, 1, 2, 3]);
     expect(rig.match.world.units.every((u) => u.alive)).toBe(true);
     const back = rig.events.flatMap((e) => (e.type === 'respawn' ? [e.unit] : []));
