@@ -8,7 +8,8 @@ import { IDLE, type Intent } from '../sim/unit';
 import { STEP, World } from '../sim/world';
 import { SlowPipe } from './connection';
 import { InputQueue } from './inputQueue';
-import { randomBots } from './lobby';
+import { TEAM_SIZES, teamsOf } from '../data/modes';
+import { botsPlan, Lobby } from './lobby';
 import { packIntent, PROTOCOL, readClientMessage, readIntent, type ServerMessage } from './messages';
 import { FFA, playOnline } from './testRig';
 
@@ -261,7 +262,7 @@ describe('online match', () => {
 });
 
 describe('respawn online', () => {
-  const PAIRS = { places: 4, teamSize: 2 as const, bots: randomBots([1, 2]) };
+  const PAIRS = botsPlan(2, 2, {});
   /** Only the given units can die, by hand. */
   const rigged = (victims: number[]) => {
     const rig = playOnline({ plan: PAIRS, lag: { lag: 100, jitter: 40 } }, () => ({}));
@@ -357,22 +358,33 @@ describe('respawn online', () => {
 });
 
 describe('messages from a client', () => {
+  it('has room for the longest setup, and reads it back', () => {
+    for (const teamSize of TEAM_SIZES) {
+      const plan = new Lobby({ ...botsPlan(teamSize), bots: Array(teamsOf(teamSize)).fill(Array(teamSize).fill('barbarian')) }).plan;
+      const hello = { t: 'hello', v: PROTOCOL, key: 'k'.repeat(40), name: 'n'.repeat(12), champion: 'barbarian', guest: false, plan } as const;
+      expect(readClientMessage(JSON.stringify(hello))).toEqual(hello);
+    }
+  });
   it('refuses anything that is not exactly right', () => {
     const input = (i: unknown) => JSON.stringify({ t: 'input', match: 1, i: [i] });
     for (const text of [
       'nonsense',
-      '{"t":"plan","plan":{"places":2,"teamSize":1,"bots":[[],[]],"meteors":"yes"}}',
-      '{"t":"plan","plan":{"places":5,"teamSize":2,"bots":[]}}',
-      '{"t":"plan","plan":{"places":4,"teamSize":1,"bots":[0,99]}}',
+      '{"t":"plan","plan":{"teamSize":1,"off":[],"bots":[],"meteors":"yes"}}',
+      '{"t":"plan","plan":{"teamSize":4,"off":[],"bots":[]}}',
+      '{"t":"plan","plan":{"teamSize":2,"bots":[]}}',
+      '{"t":"plan","plan":{"teamSize":2,"off":[5],"bots":[]}}',
+      '{"t":"plan","plan":{"teamSize":2,"off":["1"],"bots":[]}}',
+      '{"t":"plan","plan":{"teamSize":3,"off":[],"bots":[[],[],[]]}}',
+      '{"t":"plan","plan":{"teamSize":1,"off":[],"bots":[0,99]}}',
       `{"t":"hello","v":${PROTOCOL},"key":"short","name":"Ana","champion":"tank"}`,
       `{"t":"hello","v":${PROTOCOL},"key":"0123456789abcdef","name":"<b>loud</b>","champion":"tank"}`,
       '{"t":"pick","champion":"__proto__"}',
       '{"t":"botPick","team":2,"nth":-1,"champion":"tank"}',
       '{"t":"botPick","team":2,"nth":0,"champion":"elf"}',
-      '{"t":"plan","plan":{"places":4,"teamSize":2,"bots":[["elf"],[]]}}',
+      '{"t":"plan","plan":{"teamSize":2,"off":[],"bots":[["elf"],[]]}}',
       '{"t":"team","team":9}',
-      '{"t":"bot","team":2}',
-      '{"t":"bot","team":0,"add":true}',
+      '{"t":"turn","team":2}',
+      '{"t":"turn","team":0,"on":true}',
       '{"t":"ready"}',
       '{"t":"hidden","on":1}',
       input([1, 'fast', 0, null, null, 0, 0]),

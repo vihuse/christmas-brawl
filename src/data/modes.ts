@@ -11,7 +11,7 @@ export interface TeamList {
 export const TEAM_SIZES = [1, 2, 3] as const;
 export type TeamSize = (typeof TEAM_SIZES)[number];
 
-/** What the host picks. Everyone against everyone is teams of 1. */
+/** A match with every place taken. Everyone against everyone is teams of 1. */
 export interface Setup {
   /** How many may play, people and bots. */
   places: number;
@@ -43,14 +43,8 @@ export function placesFor(teamSize: TeamSize): number[] {
   return all;
 }
 
-/** The setup with this team size that is closest to the places asked for. */
-export function fitSetup(teamSize: TeamSize, places: number): Setup {
-  const all = placesFor(teamSize);
-  return { teamSize, places: all.find((n) => n >= places) ?? all.at(-1)! };
-}
-
-export const isSetup = (v: { places?: unknown; teamSize?: unknown }): v is Setup =>
-  TEAM_SIZES.includes(v.teamSize as TeamSize) && placesFor(v.teamSize as TeamSize).includes(v.places as number);
+/** How many teams there is room for: 8, 4 or 2. The lobby always shows them all. */
+export const teamsOf = (teamSize: TeamSize): number => Math.floor(MOST_PLACES / teamSize);
 
 /** The size of each team when all places are taken. */
 export const fullTeams = ({ places, teamSize }: Setup): TeamSize[] => Array<TeamSize>(places / teamSize).fill(teamSize);

@@ -12,7 +12,7 @@ The rules that always count are in `CLAUDE.md`. Change this file when you change
 - Controls, touch first: floating move stick (left), attack and skill sticks (right)
   with tap to auto-aim and drag to aim. For development: WASD/arrows, mouse aim,
   left click = attack, right click or E = skill, R = restart.
-- Match: 2 to 8 players, free-for-all or teams of 2 or 3. The host adds and removes bots and teams.
+- Match: 2 to 8 players, free-for-all or teams of 2 or 3. The host turns places or teams of bots on and off.
 - Flow: home (name, champion), Play or "Join with code", the lobby, Ready, match, result, then Ready again or back.
 
 ## World and events
@@ -34,7 +34,8 @@ The rules that always count are in `CLAUDE.md`. Change this file when you change
   `X` wall, `#` rock, `B` bush, `o` place for a box, `.` floor, `1` to `9` spawn of that team, one tile per member.
   `src/sim/map.ts` parses them and reports the row of any mistake. The border must be all `X`.
 - A tile is 2 x 2 units. `arena01` is 23 x 20 tiles, 6 bush patches, mirror symmetry on both axes, with
-  3 spawns for each of teams 1 to 4 in the corners and one for teams 5 to 8 at the sides.
+  3 spawns for each of teams 1 to 4 in the corners and one for teams 5 to 8 at the sides. Teams that are off leave no gap: the first team that
+  plays starts at spawn 1, the second at spawn 2, opposite of it (`World`).
 - WALL: regular dark purple blocks, indestructible. ROCK: grey boulders. Only meteors and barrels break
   rocks and bushes (`World.breakCover`). Both block movement, projectiles and swings.
 - Boxes and barrels have no HP: they break after a number of hits (`hits` of each kind in `BOXES`, both 3), the same for every champion, special and

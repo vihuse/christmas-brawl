@@ -127,10 +127,12 @@ export class World implements SkillApi {
     this.solids = this.arena.solids;
     this.paths = this.arena.paths;
     const used = new Map<Team, number>();
+    // The teams that are there take the first corners, whatever their numbers: two start opposite each other.
+    const teams = [...new Set(slots.map((s) => s.team))].sort((a, b) => a - b);
     this.units = slots.map(({ team, def }, id) => {
       const nth = used.get(team) ?? 0;
       used.set(team, nth + 1);
-      const spawn = map.spawns.get(team)?.[nth];
+      const spawn = map.spawns.get(teams.indexOf(team) + 1)?.[nth];
       if (!spawn) throw new Error(`The map has no spawn tile for member ${nth + 1} of team ${team}`);
       const away = Math.hypot(spawn.x, spawn.z);
       const facing = away > 0 ? { x: -spawn.x / away, z: -spawn.z / away } : { x: 0, z: 1 };

@@ -67,8 +67,8 @@ export class OnlineClient {
   setPlan(plan: LobbyPlan): void {
     this.send({ t: 'plan', plan });
   }
-  setBot(team: Team, add: boolean): void {
-    this.send({ t: 'bot', team, add });
+  turn(team: Team, on: boolean): void {
+    this.send({ t: 'turn', team, on });
   }
   pickBot(team: Team, nth: number, champion: ChampionPick): void {
     this.send({ t: 'botPick', team, nth, champion });

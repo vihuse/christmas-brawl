@@ -41,6 +41,8 @@ The rules that always count are in `CLAUDE.md`. Change this file when you change
 - The champions in the menus are live models (`src/render/championStage.ts`). The game's renderer draws them into the
   empty `data-champion` elements of the screen, on the canvas behind it. So menus have no background of their
   own, and nothing around such a window may have one. The arena is not drawn meanwhile.
+- The lobby has the same size in every mode, and nothing in it moves: `.teams` always has two rows, of 4 places, 2 teams or 1 team. The switch is
+  at the right end of each place or team, and its space stays where there is none, such as for guests. Text that changes must not change the width of anything.
 - The name is changed at home only. In the lobby a tap on the own face, or as host on that of a bot, opens the champion
   grid. Faces are pictures that `ChampionStage.takeFaces` takes once, as `--face-tank` and so on in the styles.
 - `src/ui/mobileShell.ts` asks for fullscreen on a phone held sideways, and the match waits.

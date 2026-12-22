@@ -1,14 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import { arena01 } from '../data/maps/arena01';
+import { TEAM_SIZES, teamsOf } from '../data/modes';
 import { CHAMPION_KEYS } from '../data/picks';
 import { parseMap } from '../sim/map';
-import { randomBots, type LobbyPlan } from './lobby';
+import { botsPlan, type LobbyPlan } from './lobby';
 import { PROTOCOL, type Goodbye, type RoomMessage, type ServerMessage, type Snapshot, type StartMessage } from './messages';
 import { COUNTDOWN, Room, type Line, type SavedRoom, type Seat } from './room';
 
 const map = parseMap(arena01);
-const EMPTY: LobbyPlan = { places: 4, teamSize: 1, bots: randomBots([0, 0, 0, 0]) };
-const PAIRS: LobbyPlan = { places: 4, teamSize: 2, bots: randomBots([0, 0]) };
+/** A free-for-all where the host turns off every bot once a friend is there. See `Rig.connect`. */
+const EMPTY = botsPlan(1, undefined, {});
+const PAIRS = botsPlan(2, 2, {});
+/** No team is off, so friends get the places of the first bots: together. */
+const FULL_PAIRS = botsPlan(2, undefined, {});
+const randomBots = (...counts: number[]) => counts.map((n) => Array(n).fill('random'));
+const EMPTY_TEAMS = [1, 2, 3, 4, 5, 6, 7, 8];
 const SECOND = 1000;
 
 /** A server with one room and a clock that is turned by hand. */
@@ -16,6 +22,8 @@ class Rig {
   now = 1_000_000;
   readonly log: string[] = [];
   room = this.make();
+  /** Turns off all bots, as the host who made the room with EMPTY. */
+  private noBots = () => {};
 
   private make(): Room {
     return new Room(map, { random: () => 0.5, now: () => this.now, log: (line) => this.log.push(line) });
@@ -30,6 +38,9 @@ class Rig {
     const last = <T extends ServerMessage>(t: T['t']) => got.filter((m) => m.t === t).at(-1) as T | undefined;
     const say = (m: object) => seat.receive(JSON.stringify(m));
     say({ t: 'hello', v: PROTOCOL, key, name, champion: 'archer', guest, ...(plan && { plan }) });
+    if (plan === EMPTY) this.noBots = () => EMPTY_TEAMS.forEach((team) => say({ t: 'turn', team, on: false }));
+    else if (plan) this.noBots = () => {};
+    else this.noBots();
     return {
       name,
       seat,
@@ -132,14 +143,17 @@ describe('Room: who is in it', () => {
     expect(rig.connect('Bo').room.players).toHaveLength(2);
   });
 
-  it('turns people away when all places have people, but takes the place of bots', () => {
+  it('gives a friend a place that is off, then that of a bot, and turns people away when all have people', () => {
     const rig = new Rig();
-    const a = rig.connect('Ana', { places: 3, teamSize: 1, bots: randomBots([0, 1, 1]) });
+    const a = rig.connect('Ana', botsPlan(1, 3, {}));
     rig.connect('Bo');
-    rig.connect('Cy');
-    expect(a.room.plan.bots).toEqual(randomBots([0, 0, 0]));
-    // Without bots the game grows, up to 8.
-    for (const name of ['Di', 'Ed', 'Flo', 'Gus', 'Hal']) rig.connect(name);
+    expect(a.room.players[1].team).toBe(4);
+    expect(a.room.plan.bots).toEqual(randomBots(0, 1, 1, 0, 0, 0, 0, 0));
+    for (const name of ['Cy', 'Di', 'Ed', 'Flo']) rig.connect(name);
+    expect(a.room.plan.bots).toEqual(randomBots(0, 1, 1, 0, 0, 0, 0, 0));
+    rig.connect('Gus');
+    expect(a.room.plan.bots).toEqual(randomBots(0, 0, 1, 0, 0, 0, 0, 0));
+    rig.connect('Hal');
     expect(rig.connect('Ida').bye).toBe('full');
     expect(names(a.room)).toHaveLength(8);
     expect(new Set(a.room.players.map((p) => p.team)).size).toBe(8);
@@ -181,7 +195,7 @@ describe('Room: what everyone picks', () => {
 
   it('tells it to the own team, and hides it again from who changes sides', () => {
     const rig = new Rig();
-    const a = rig.connect('Ana', { ...PAIRS, bots: randomBots([1, 2]) });
+    const a = rig.connect('Ana', FULL_PAIRS);
     const b = rig.connect('Bo');
     b.say({ t: 'pick', champion: 'tank' });
     expect(a.room.players.map((p) => p.champion)).toEqual(['archer', 'tank']);
@@ -192,15 +206,15 @@ describe('Room: what everyone picks', () => {
 
   it('lets only the host pick for bots, in sight of all, and they play it', () => {
     const rig = new Rig();
-    const a = rig.connect('Ana', { ...PAIRS, bots: randomBots([0, 2]) });
+    const a = rig.connect('Ana', FULL_PAIRS);
     const b = rig.connect('Bo');
     b.say({ t: 'botPick', team: 2, nth: 0, champion: 'archer' });
     a.say({ t: 'botPick', team: 2, nth: 1, champion: 'tank' });
     a.say({ t: 'botPick', team: 2, nth: 2, champion: 'tank' });
-    expect(b.room.plan.bots).toEqual([[], ['random', 'tank']]);
+    expect(b.room.plan.bots).toEqual([[], ['random', 'tank'], ['random', 'random'], ['random', 'random']]);
     a.say({ t: 'botPick', team: 2, nth: 0, champion: 'tank' });
     rig.go(a, b);
-    expect(a.start!.slots.slice(2).map((s) => s.champion)).toEqual(['tank', 'tank']);
+    expect(a.start!.slots.slice(2, 4).map((s) => s.champion)).toEqual(['tank', 'tank']);
   });
 
   it('turns a random pick into a champion only as the match starts', () => {
@@ -222,9 +236,9 @@ describe('Room: what the host sets up', () => {
     const rig = new Rig();
     const a = rig.connect('Ana', EMPTY);
     const b = rig.connect('Bo');
-    a.say({ t: 'plan', plan: { ...PAIRS, bots: randomBots([0, 2]) } });
+    a.say({ t: 'plan', plan: PAIRS });
     expect(b.room.players.map((p) => p.team)).toEqual([1, 1]);
-    expect(b.room.plan.bots).toEqual(randomBots([0, 2]));
+    expect(b.room.plan.bots).toEqual(randomBots(0, 2, 0, 0));
     rig.go(a, b);
     expect(a.start!.slots.map((s) => s.team)).toEqual([1, 1, 2, 2]);
     expect([a.start!.you, b.start!.you]).toEqual([0, 1]);
@@ -236,41 +250,43 @@ describe('Room: what the host sets up', () => {
     const b = rig.connect('Bo');
     rig.connect('Cy');
     b.say({ t: 'plan', plan: PAIRS });
-    b.say({ t: 'bot', team: 4, add: true });
-    expect(a.room.plan).toEqual({ places: 3, teamSize: 1, bots: randomBots([0, 0, 0]) });
-    a.say({ t: 'plan', plan: { places: 2, teamSize: 1, bots: randomBots([0, 0]) } });
-    expect(a.room.plan.places).toBe(3);
+    b.say({ t: 'turn', team: 4, on: true });
+    a.say({ t: 'turn', team: 2, on: false });
+    expect(b.room.plan).toEqual({ teamSize: 1, off: [3, 4, 5, 6, 7, 8], bots: randomBots(0, 0, 0, 0, 0, 0, 0, 0) });
+    for (const name of ['Di', 'Ed', 'Flo', 'Gus']) rig.connect(name);
+    // Seven people do not fit into two teams of 3.
+    a.say({ t: 'plan', plan: botsPlan(3) });
+    expect(a.room.plan.teamSize).toBe(1);
   });
 
-  it('leaves empty places out of the match, and needs two teams', () => {
+  it('leaves places that are off out of the match', () => {
     const rig = new Rig();
-    const a = rig.connect('Ana', EMPTY);
-    rig.go(a);
-    expect(rig.room.playing).toBe(false);
+    const a = rig.connect('Ana', botsPlan(1, 5, {}));
     const b = rig.connect('Bo');
+    a.say({ t: 'turn', team: 3, on: false });
     rig.go(a, b);
-    expect(a.start!.slots).toHaveLength(2);
+    expect(a.start!.slots.map((s) => s.team)).toEqual([1, 2, 4, 5, 6]);
   });
 
   it('lets people change teams, also with a bot', () => {
     const rig = new Rig();
-    const a = rig.connect('Ana', { ...PAIRS, bots: randomBots([1, 2]) });
+    const a = rig.connect('Ana', FULL_PAIRS);
     const b = rig.connect('Bo');
     expect(a.room.players.map((p) => p.team)).toEqual([1, 1]);
     b.say({ t: 'team', team: 2 });
     expect(a.room.players.map((p) => p.team)).toEqual([1, 2]);
-    expect(a.room.plan.bots).toEqual(randomBots([1, 1]));
-    b.say({ t: 'team', team: 3 });
+    expect(a.room.plan.bots).toEqual(randomBots(1, 1, 2, 2));
+    b.say({ t: 'team', team: 5 });
     expect(a.room.players[1].team).toBe(2);
   });
 
   it('plays with 8 people, and with two teams of 3', () => {
-    for (const plan of [{ places: 8, teamSize: 1 }, { places: 8, teamSize: 2 }, { places: 6, teamSize: 3 }] as const) {
+    for (const teamSize of TEAM_SIZES) {
       const rig = new Rig();
-      const people = 'Ana Bo Cy Di Ed Flo Gus Hal'.split(' ').slice(0, plan.places);
-      const all = people.map((name, i) => rig.connect(name, i ? undefined : { ...plan, bots: randomBots(Array(plan.places / plan.teamSize).fill(0)) }));
+      const count = teamsOf(teamSize) * teamSize;
+      const all = 'Ana Bo Cy Di Ed Flo Gus Hal'.split(' ').slice(0, count).map((name, i) => rig.connect(name, i ? undefined : botsPlan(teamSize, undefined, {})));
       rig.go(...all);
-      expect(new Set(all.map((p) => p.start!.you)).size).toBe(plan.places);
+      expect(new Set(all.map((p) => p.start!.you)).size).toBe(count);
       rig.play(1, ...all);
       expect(all.at(-1)!.snapshot!.tick).toBeGreaterThan(20);
     }
@@ -307,7 +323,6 @@ describe('Room: leaving and coming back', () => {
     b.say({ t: 'leave' });
     rig.play(3);
     expect(rig.room.playing).toBe(false);
-    b.say({ t: 'bot', team: 1, add: true });
     rig.go(b);
     expect(b.start!.match).toBe(2);
   });
@@ -343,7 +358,7 @@ describe('Room: leaving and coming back', () => {
   });
 
   it('gives everyone the same names, also who comes back into the match', () => {
-    const { rig, all } = started(2, { places: 4, teamSize: 1, bots: randomBots([0, 0, 1, 1]) });
+    const { rig, all } = started(2, botsPlan(1, 4, {}));
     const [a, b] = all;
     const called = (p: typeof a) => p.start!.slots.map((s) => s.name);
     const first = called(a);
@@ -444,7 +459,7 @@ describe('Room: leaving and coming back', () => {
 
   it('keeps a place for a minute', () => {
     const rig = new Rig();
-    const a = rig.connect('Ana', { ...PAIRS, bots: randomBots([1, 2]) });
+    const a = rig.connect('Ana', PAIRS);
     const b = rig.connect('Bo');
     b.say({ t: 'team', team: 2 });
     b.drop();
@@ -456,7 +471,7 @@ describe('Room: leaving and coming back', () => {
     rig.wait(61 * SECOND);
     expect(names(a.room)).toEqual(['Ana']);
     // A bot has the place again.
-    expect(a.room.plan.bots).toEqual(randomBots([1, 2]));
+    expect(a.room.plan.bots).toEqual(randomBots(1, 2, 0, 0));
     expect(rig.connect('Bo').room.you).toBe(3);
   });
 
@@ -477,7 +492,7 @@ describe('Room: leaving and coming back', () => {
 
   it('is the same after the server slept, with the lines still open', () => {
     const rig = new Rig();
-    const a = rig.connect('Ana', { ...PAIRS, bots: randomBots([0, 2]) });
+    const a = rig.connect('Ana', FULL_PAIRS);
     const b = rig.connect('Bo');
     rig.restart([a, b]);
     const c = rig.connect('Cy');
@@ -628,7 +643,7 @@ describe('Room: the ready check', () => {
     a.say(ready);
     b.say(ready);
     rig.wait(2 * SECOND);
-    a.say({ t: 'bot', team: 3, add: true });
+    a.say({ t: 'turn', team: 3, on: true });
     expect(b.room.startsIn).toBe(COUNTDOWN);
     rig.wait(2 * SECOND);
     expect(rig.room.playing).toBe(false);
@@ -811,7 +826,7 @@ describe('Room: a match that is lost', () => {
 describe('Room: who is dead in a team', () => {
   it('can leave and come back while waiting for the respawn', () => {
     const rig = new Rig();
-    const a = rig.connect('Ana', { ...PAIRS, bots: randomBots([0, 2]) });
+    const a = rig.connect('Ana', PAIRS);
     const b = rig.connect('Bo');
     rig.go(a, b);
     const { world } = rig.room.current!;

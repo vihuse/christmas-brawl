@@ -2,7 +2,7 @@ import type * as THREE from 'three';
 import type { AssetLibrary } from './assets/loader';
 import { CHAMPIONS, type ChampionKey } from './data/champions';
 import { arena01 } from './data/maps/arena01';
-import { FIRST_EXTRAS, fullTeams, matchName, type Setup } from './data/modes';
+import { extrasOf, FIRST_EXTRAS, matchName, type Setup } from './data/modes';
 import { isPick, type ChampionPick } from './data/picks';
 import { RESPAWN } from './data/rules';
 import { Controls } from './input/controls';
@@ -13,7 +13,7 @@ import { MatchView, type ShownMate, type ShownUnit } from './render/matchView';
 import { OnlineClient } from './net/client';
 import type { Connection } from './net/connection';
 import { ActivityWatch, IDLE_LIMIT } from './net/idle';
-import { FIRST_PLAN, Lobby, randomBots, type LobbyPlan } from './net/lobby';
+import { botsPlan, FIRST_PLAN, Lobby, type LobbyPlan } from './net/lobby';
 import { isPlan, type Goodbye, type LostMatch, type RoomPlayer } from './net/messages';
 import type { OnlineMatch } from './net/onlineMatch';
 import { SocketConnection } from './net/socket';
@@ -102,16 +102,15 @@ function savedPlan(): LobbyPlan {
     const saved: unknown = JSON.parse(storage.get('plan') ?? 'null');
     // A saved game does not know new switches.
     const plan: unknown = saved && { ...FIRST_EXTRAS, ...saved };
-    const lobby = new Lobby();
     // One of another version may not fit.
-    if (isPlan(plan) && lobby.change(plan)) return lobby.plan;
+    if (isPlan(plan)) return plan;
   } catch {
     // Not JSON.
   }
   return FIRST_PLAN;
 }
 
-/** The lobby of one person, in the first empty place. */
+/** The lobby of one person, in the first place. */
 function soloLobby(plan: LobbyPlan): Lobby<{ team: number }> {
   const lobby = new Lobby<{ team: number }>(plan);
   lobby.join({ team: 0 });
@@ -178,6 +177,8 @@ export class Game {
   private readonly local: OnlineClient | null;
   /** The room this page is in, while it is in one. */
   private room: { code: string; name: string; plan?: LobbyPlan } | null = null;
+  /** This player set up teams or bots since they came into the room, so it is worth keeping for the next time. */
+  private changed = false;
   /** Others are in the room, by its last news: the line can be gone for a moment. */
   private friends = false;
   /** One sentence about what just happened, such as that the old room has closed. */
@@ -343,7 +344,7 @@ export class Game {
 
   /** Starts at once against bots, for the URL. */
   quick(setup: Setup | undefined, champion: ChampionKey | undefined): void {
-    if (setup) this.solo = soloLobby({ ...FIRST_EXTRAS, ...setup, bots: randomBots(fullTeams(setup)) });
+    if (setup) this.solo = soloLobby(botsPlan(setup.teamSize, setup.places / setup.teamSize));
     this.champion = champion ?? this.champion;
     this.rematch();
   }
@@ -366,6 +367,7 @@ export class Game {
   private enterRoom(code: string, plan?: LobbyPlan): void {
     this.room = { code, name: this.name, plan };
     this.tries = 0;
+    this.changed = plan !== undefined;
     this.friends = false;
     history.replaceState(null, '', roomUrl(code));
     this.setPhase('lobby');
@@ -505,9 +507,10 @@ export class Game {
       this.friends = room.players.length > 1;
       const me = room.players.find((p) => p.id === room.you);
       if (me?.champion) this.champion = me.champion;
+      // Not that of a friend who left, and made this player host.
+      if (this.changed && room.host === room.you) storage.set('plan', JSON.stringify(room.plan));
       if (me && room.players.length === 1) {
         this.solo = new Lobby(room.plan, [{ team: me.team }]);
-        storage.set('plan', JSON.stringify(room.plan));
         // Without friends the match runs here, so the server must not start one.
         if (me.ready) client.setReady(false);
       }
@@ -579,24 +582,23 @@ export class Game {
       storage.set('plan', JSON.stringify(solo.plan));
       this.lobby();
     };
+    /** The host changes the setup: in the room, or here. */
+    const setUp = (there: (room: OnlineClient) => void, here: () => unknown) => {
+      if (!online) return setSolo(here);
+      this.changed = true;
+      there(online);
+    };
+    const setPlan = (next: (now: LobbyPlan) => LobbyPlan) => setUp((room) => room.setPlan(next(room.room!.plan)), () => solo.change(next(solo.plan)));
     return {
-      size: (size) => {
-        const room = online?.room;
-        if (room) online!.setPlan(new Lobby(room.plan, [...room.players]).resized(size));
-        else setSolo(() => solo.change(solo.resized(size)));
-      },
-      extra: (key, on) => {
-        const room = online?.room;
-        if (room) online!.setPlan({ ...room.plan, [key]: on });
-        else setSolo(() => solo.change({ ...solo.plan, [key]: on }));
-      },
-      bot: (team, add) => (online ? online.setBot(team, add) : setSolo(() => (add ? solo.add(team) : solo.remove(team)))),
+      size: (size) => setPlan((now) => (size === now.teamSize ? now : botsPlan(size, undefined, extrasOf(now)))),
+      extra: (key, on) => setPlan((now) => ({ ...now, [key]: on })),
+      turn: (team, on) => setUp((room) => room.turn(team, on), () => solo.turn(team, on)),
       team: (team) => (online ? online.setTeam(team) : setSolo(() => solo.move(solo.people[0], team))),
       pick: (champion) => {
         this.pick(champion);
         if (!online) this.lobby();
       },
-      pickBot: (team, nth, champion) => (online ? online.pickBot(team, nth, champion) : setSolo(() => solo.pickBot(team, nth, champion))),
+      pickBot: (team, nth, champion) => setUp((room) => room.pickBot(team, nth, champion), () => solo.pickBot(team, nth, champion)),
       ready: () => this.rematch(),
       comeBack: () => online?.comeBack(),
       share: () => void this.share(),
@@ -644,7 +646,7 @@ export class Game {
       const on = room?.players.find((p) => p.id === room.you)?.ready ?? false;
       if (this.phase !== 'playing') this.online?.setReady(!on);
     } else if (!this.room && this.local) void this.startLocal(this.local);
-    else if (new Lobby(this.plan, [{ team: this.team }]).canStart) this.begin(this.newPlay());
+    else this.begin(this.newPlay());
   }
 
   /** With ?net=local every match runs on the server in the page. */

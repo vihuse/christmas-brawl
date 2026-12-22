@@ -1,7 +1,7 @@
 // What client and server say to each other, as JSON. Nothing in src/net may touch three.js
 // or the DOM: the Room runs in a page (?net=local) and on a server.
 import type { ChampionKey } from '../data/champions';
-import { EXTRA_KEYS, extrasOf, isSetup, MOST_PLACES } from '../data/modes';
+import { EXTRA_KEYS, extrasOf, MOST_PLACES, TEAM_SIZES, teamsOf } from '../data/modes';
 import { isPick, type ChampionPick } from '../data/picks';
 import type { LowHp, StatusKind } from '../data/types';
 import type { Vec2 } from '../sim/collision';
@@ -12,7 +12,7 @@ import type { SimEvent } from '../sim/world';
 import type { LobbyPlan } from './lobby';
 
 /** Goes up when an old page could not play with a new server. The page then has to reload. */
-export const PROTOCOL = 11;
+export const PROTOCOL = 12;
 
 /** The server sends a snapshot after every this many sim steps: 15 per second. */
 export const SNAPSHOT_EVERY = 2;
@@ -37,8 +37,8 @@ export type ClientMessage =
   | { t: 'hello'; v: number; key: string; name: string; champion: ChampionPick; plan?: LobbyPlan; guest?: boolean }
   /** The host decides about teams and bots, everyone about their champion and team. */
   | { t: 'plan'; plan: LobbyPlan }
-  /** One bot more or fewer, or a whole team of them in teams of 2 or 3. The team after the last one is a new one. */
-  | { t: 'bot'; team: Team; add: boolean }
+  /** Bots in a team, or nobody. Only the host's counts. */
+  | { t: 'turn'; team: Team; on: boolean }
   /** What the nth bot of a team plays, counted from 0. Only the host's counts. */
   | { t: 'botPick'; team: Team; nth: number; champion: ChampionPick }
   | { t: 'pick'; champion: ChampionPick }
@@ -183,11 +183,13 @@ export const KEY = /^[a-z0-9]{16,40}$/;
 export const isPlan = (v: unknown): v is LobbyPlan => {
   const plan = v as LobbyPlan | null;
   return (
-    typeof plan === 'object' && plan !== null && isSetup(plan) && EXTRA_KEYS.every((k) => plan[k] === undefined || typeof plan[k] === 'boolean') && Array.isArray(plan.bots) && plan.bots.length <= MOST_PLACES &&
+    typeof plan === 'object' && plan !== null && TEAM_SIZES.includes(plan.teamSize) && EXTRA_KEYS.every((k) => plan[k] === undefined || typeof plan[k] === 'boolean') &&
+    Array.isArray(plan.off) && plan.off.length <= MOST_PLACES && plan.off.every((team: unknown) => Number.isInteger(team) && (team as number) >= 1 && (team as number) <= teamsOf(plan.teamSize)) &&
+    Array.isArray(plan.bots) && plan.bots.length <= teamsOf(plan.teamSize) &&
     plan.bots.every((picks: unknown) => Array.isArray(picks) && picks.length <= plan.teamSize && picks.every(isPick))
   );
 };
-const readPlan = ({ places, teamSize, bots, ...extras }: LobbyPlan): LobbyPlan => ({ places, teamSize, ...extrasOf(extras), bots: bots.map((picks) => [...picks]) });
+const readPlan = ({ teamSize, off, bots, ...extras }: LobbyPlan): LobbyPlan => ({ teamSize, off: [...off], ...extrasOf(extras), bots: bots.map((picks) => [...picks]) });
 const readName = (v: unknown): string | null => {
   const name = typeof v === 'string' ? v.trim() : '';
   return NAME.test(name) ? name : null;
@@ -224,7 +226,7 @@ export function readClientMessage(text: string): ClientMessage | null {
     if (m.t === 'team') return { t: 'team', team };
     const { nth, champion } = m;
     if (m.t === 'botPick' && Number.isInteger(nth) && (nth as number) >= 0 && isPick(champion)) return { t: 'botPick', team, nth: nth as number, champion };
-    if (m.t === 'bot' && typeof m.add === 'boolean') return { t: 'bot', team, add: m.add };
+    if (m.t === 'turn' && typeof m.on === 'boolean') return { t: 'turn', team, on: m.on };
   }
   if (m.t === 'input' && isNumber(m.match) && Array.isArray(m.i) && m.i.length >= 1 && m.i.length <= MOST_INPUTS) {
     if (m.p !== undefined && !isNumber(m.p)) return null;

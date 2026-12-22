@@ -64,6 +64,14 @@ describe('Match', () => {
       expect(defs[2]).not.toBe(defs[3]);
     }
   });
+  it('starts two teams in opposite corners, whatever their numbers', () => {
+    for (const [first, second] of [[1, 2], [1, 4], [3, 4], [5, 7], [2, 8]]) {
+      const teams = Array.from({ length: 8 }, (_, i) => (i + 1 === first || i + 1 === second ? 1 : 0));
+      const [a, b] = new Match(map, { teams }, [], 1).world.units;
+      expect([a.team, b.team]).toEqual([first, second]);
+      expect([b.x, b.z]).toEqual([-a.x, -a.z]);
+    }
+  });
   it('takes people in any team', () => {
     const people: Person[] = [{ team: 2, champion: 'tank' }, { team: 1, champion: 'archer' }];
     expect(new Match(map, DUEL, people, 1).people).toEqual([1, 0]);

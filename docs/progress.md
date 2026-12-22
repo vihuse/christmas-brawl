@@ -3,6 +3,16 @@
 One entry per milestone, newest first. How things work now is in `CLAUDE.md`.
 Everything before M7 is in [progress-old.md](progress-old.md).
 
+## A lobby that does not move (2026-12-22)
+- All places of a mode are always there, in two rows of the same size: 8 places, 4 teams of 2 or 2 teams of 3. The host has a switch on each
+  place or team instead of + and ×. Guests see the same without switches.
+- Before, places that were removed disappeared and the teams after them moved up. Now numbers and colours stay, and `World` gives the
+  first spawns to the teams that play, so that two teams still start opposite each other.
+- The user decided that a friend takes a place that is off first. With a team of 2 off, the friend then plays against the host, where
+  before friends always started together. With all teams on they still do.
+- A new game starts full of bots. The setup that the player made as host is remembered, also with friends in the room. Setups from before are not read.
+- `PROTOCOL` is 12: the setup is another one.
+
 ## Feedback from 1 v 1 tests (2026-12-22)
 - Judini's circle hits each box and barrel in it once. On touch the middle of its stick is around her, and an X cancels. The camera stands still
   meanwhile. For that the touch camera shows a little more outside the far and side walls, for everyone.

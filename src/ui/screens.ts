@@ -1,5 +1,5 @@
 import { CHAMPIONS } from '../data/champions';
-import { EXTRA_KEYS, EXTRAS, type ExtraKey, MOST_PLACES, placesFor, TEAM_SIZES, type TeamSize } from '../data/modes';
+import { EXTRA_KEYS, EXTRAS, type ExtraKey, teamsOf, TEAM_SIZES, type TeamSize } from '../data/modes';
 import { CHAMPION_KEYS, PICKS, type ChampionPick } from '../data/picks';
 import { Lobby } from '../net/lobby';
 import { NAME, type RoomMessage } from '../net/messages';
@@ -22,8 +22,8 @@ export interface LobbyActions {
   size(teamSize: TeamSize): void;
   /** Switches meteors on or off. */
   extra(key: ExtraKey, on: boolean): void;
-  /** One bot more or fewer, or a whole team in teams of 2 or 3. The team after the last one is a new one. */
-  bot(team: Team, add: boolean): void;
+  /** Bots in a team, or nobody. A place in a free-for-all is a team of 1. */
+  turn(team: Team, on: boolean): void;
   pick(champion: ChampionPick): void;
   /** What the nth bot of a team plays, counted from 0. */
   pickBot(team: Team, nth: number, champion: ChampionPick): void;
@@ -187,7 +187,7 @@ export class Screens {
     if (onAlone) this.onTap('.alone', onAlone);
   }
 
-  /** Who plays, in which team and with which champion. Drawn again after every change. */
+  /** Who plays, in which team and with which champion. Every place is always there, so nothing moves. Drawn again after every change. */
   lobby(view: LobbyView, ready: ReadyButton, act: LobbyActions): void {
     this.redraw = () => this.lobby(view, ready, act);
     if (this.picking) return;
@@ -198,65 +198,57 @@ export class Screens {
     const { teamSize } = plan;
     const inTeams = teamSize > 1;
     const sizes = TEAM_SIZES.map((size) => {
-      const fits = placesFor(size).at(-1)! >= players.length;
+      const fits = teamsOf(size) * size >= players.length;
       return `<button class="pill size${size === teamSize ? ' on' : ''}" ${isHost && fits ? '' : 'disabled'}>${SIZE_NAMES[size]}</button>`;
     });
 
     const extras = EXTRA_KEYS.map(
-      (key) => `<button class="pill extra${plan[key] ? ' on' : ''}" aria-pressed="${!!plan[key]}" ${isHost ? '' : 'disabled'}>${plan[key] ? '✓ ' : ''}${EXTRAS[key]}</button>`,
+      (key) => `<button class="pill extra${plan[key] ? ' on' : ''}" aria-pressed="${!!plan[key]}" ${isHost ? '' : 'disabled'}><i>✓</i>${EXTRAS[key]}</button>`,
     );
 
     const teams = lobby.teams.map((_, i) => {
       const team = i + 1;
-      const who = (pick: ChampionPick | null, name: string) =>
-        `${face(pick)}<span>${name}<small>${pick ? pickName(pick) : 'Hidden'}</small></span>`;
+      const on = lobby.isOn(team);
+      const who = (pick: ChampionPick | null, name: string, mark = '') =>
+        `${face(pick)}${mark}<span>${name}<small>${pick ? pickName(pick) : 'Hidden'}</small></span>`;
       const people = lobby.peopleIn(team).map((p) => {
-        const text = who(p.champion, `${escape(p.name)}${p.id === host && players.length > 1 ? ' ♛' : ''}`);
-        const state = p.away ? '<em>away</em>' : p.ready ? '<b class="check">✓</b>' : '';
-        return p.id === you
-          ? `<div class="slot me"><button class="choose-mine">${text}</button>${state}</div>`
-          : `<div class="slot${p.away ? ' away' : ''}">${text}${state}</div>`;
+        const mark = p.away ? '<em>away</em>' : p.ready ? '<b class="check">✓</b>' : '';
+        const text = who(p.champion, `${escape(p.name)}${p.id === host && players.length > 1 ? ' ♛' : ''}`, mark);
+        return p.id === you ? `<button class="slot me">${text}</button>` : `<div class="slot${p.away ? ' away' : ''}">${text}</div>`;
       });
-      const remove = (label: string) =>
-        isHost && lobby.mayRemove(team) ? `<button class="drop" data-team="${team}" aria-label="${label}">×</button>` : '';
-      const bots = lobby.picksIn(team).map((pick, nth) => {
-        const text = who(pick, 'Bot');
-        const row = isHost ? `<button class="choose-bot" data-team="${team}" data-nth="${nth}">${text}</button>` : text;
-        return `<div class="slot bot">${row}${inTeams ? '' : remove('Remove this bot')}</div>`;
-      });
-      const free = isHost
-        ? `<button class="slot free" data-team="${team}" aria-label="Add a bot">+</button>`
-        : '<div class="slot free"><span>Empty</span></div>';
-      const slots = [...people, ...bots, ...Array(lobby.emptyIn(team)).fill(free)];
-      const open = inTeams && team !== me.team && lobby.botsIn(team) > 0;
-      const title = inTeams ? `<header><span>Team ${team}</span>${open ? `<button class="join" data-team="${team}">Join</button>` : ''}${remove('Remove this team')}</header>` : '';
-      return `<div class="team" style="--team:${css(teamColor(team, me.team))}">${title}${slots.join('')}</div>`;
+      const bots = lobby.picksIn(team).map((pick, nth) =>
+        isHost ? `<button class="slot bot" data-team="${team}" data-nth="${nth}">${who(pick, 'Bot')}</button>` : `<div class="slot bot">${who(pick, 'Bot')}</div>`,
+      );
+      // The host has the word on the switch.
+      const nobody = `<div class="slot"><i class="face nobody"></i><span>${isHost ? '&nbsp;' : 'Off'}<small>&nbsp;</small></span></div>`;
+      const slots = on ? [...people, ...bots] : Array<string>(teamSize).fill(nobody);
+      const open = team !== me.team && lobby.peopleIn(team).length < teamSize;
+      const title = inTeams ? `<div class="title">Team ${team}${open ? `<button class="join" data-team="${team}">Join</button>` : ''}</div>` : '';
+      // Nobody can turn off a person, so there is nothing to tap. The space stays.
+      const control = isHost && !people.length
+        ? `<button class="switch" role="switch" aria-checked="${on}" aria-label="${inTeams ? 'Team' : 'Place'} ${team}" data-team="${team}" ${on && !lobby.mayTurnOff(team) ? 'disabled' : ''}><i></i>${on ? 'On' : 'Off'}</button>`
+        : '<i class="switch"></i>';
+      return `<div class="team${on ? '' : ' off'}" style="--team:${css(teamColor(team, me.team))}">${title}<div class="slots">${slots.join('')}</div>${control}</div>`;
     });
-    if (isHost && lobby.mayGrow) {
-      const label = inTeams ? 'Add a team' : 'Add a bot';
-      teams.push(`<button class="team free new" data-team="${teams.length + 1}" aria-label="${label}">+${inTeams ? ' Team' : ''}</button>`);
-    }
 
     const start = canReturn
       ? '<button class="main return">Back to the match</button>'
-      : `<button class="main ready${ready.on ? ' on' : ''}" ${lobby.canStart ? '' : 'disabled'}>${escape(ready.label)}</button>`;
-    const next = lobby.canStart ? (busy ? 'A match is on. You play in the next one.' : ready.hint) : 'Add a bot or invite a friend to play against.';
-    const hint = `${note} ${next}`.trim();
-    const friends = code && players.length < MOST_PLACES ? `<button class="pill share">${canShare() ? 'Invite' : 'Copy link'}</button>` : '';
+      : `<button class="main ready${ready.on ? ' on' : ''}">${escape(ready.label)}</button>`;
+    const hint = `${note} ${busy ? 'A match is on. You play in the next one.' : ready.hint}`.trim();
+    const friends = code && !lobby.isFull ? `<button class="pill share">${canShare() ? 'Invite' : 'Copy link'}</button>` : '';
 
     this.show(`<header class="top"><button class="back">‹ ${code ? 'Leave' : 'Menu'}</button><h2>${code ? `Room ${escape(code)}` : 'Against bots'}</h2>${friends}</header>
       <div class="pills">${sizes.join('')}<i class="gap"></i>${extras.join('')}</div>
-      <div class="teams size${teamSize}" style="--columns:${teams.length > 4 ? Math.ceil(teams.length / 2) : teams.length}">${teams.join('')}</div>
+      <div class="teams size${teamSize}">${teams.join('')}</div>
       <div class="lobby-row">${start}<p class="hint">${escape(hint)}</p></div>`);
     const teamOf = (e: Event) => Number((e.currentTarget as HTMLElement).dataset.team);
     this.onTap('.top .back', act.leave);
     this.onTap('.size', (i) => act.size(TEAM_SIZES[i]));
     this.onTap('.extra', (i) => act.extra(EXTRA_KEYS[i], !plan[EXTRA_KEYS[i]]));
-    this.onTap('.drop', (_, e) => act.bot(teamOf(e), false));
-    this.onTap('button.free', (_, e) => act.bot(teamOf(e), true));
+    this.onTap('button.switch', (_, e) => act.turn(teamOf(e), !lobby.isOn(teamOf(e))));
     this.onTap('.join', (_, e) => act.team(teamOf(e)));
-    this.onTap('.choose-mine', () => this.pickChampion('Your champion', me.champion ?? 'random', act.pick));
-    this.onTap('.choose-bot', (_, e) => {
+    this.onTap('.me', () => this.pickChampion('Your champion', me.champion ?? 'random', act.pick));
+    this.onTap('button.bot', (_, e) => {
       const team = teamOf(e);
       const nth = Number((e.currentTarget as HTMLElement).dataset.nth);
       this.pickChampion('Champion of the bot', lobby.picksIn(team)[nth], (pick) => act.pickBot(team, nth, pick));

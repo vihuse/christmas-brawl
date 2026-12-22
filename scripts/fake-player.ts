@@ -3,7 +3,9 @@
 // Run with `npm run fake-player CODE`; see `usage` below for the options.
 import { CHAMPION_KEYS, isPick, PICKS, type ChampionPick } from '../src/data/picks';
 import { arena01 } from '../src/data/maps/arena01';
+import { matchName } from '../src/data/modes';
 import { OnlineClient } from '../src/net/client';
+import { Lobby } from '../src/net/lobby';
 import type { Goodbye } from '../src/net/messages';
 import type { OnlineMatch } from '../src/net/onlineMatch';
 import { SocketConnection } from '../src/net/socket';
@@ -23,7 +25,7 @@ const usage = `npm run fake-player CODE [count=1..7] [champion=${PICKS.join('|')
 
 Joins room CODE as players that the bot of the game moves. Create the room on the phone
 first: the phone is then the host. They are always ready, and take the places that are
-empty or have a bot, and a champion their team does not have yet, or a random one when they play
+off, then those of bots, and a champion their team does not have yet, or a random one when they play
 alone. Ctrl+C stops them.`;
 
 interface Options {
@@ -135,7 +137,7 @@ class FakePlayer {
       // Always wants the next match, as soon as it is out of the last one.
       if (me && !me.ready && !this.match) client.setReady(true);
       const line =
-        `room ${code}: ${room.plan.places} places, ${room.players.map((p) => `${p.name} (${p.champion ?? 'hidden'}, team ${p.team})`).join(', ')}` +
+        `room ${code}: ${matchName(new Lobby(room.plan, [...room.players]).teams)}, ${room.players.map((p) => `${p.name} (${p.champion ?? 'hidden'}, team ${p.team})`).join(', ')}` +
         (me && !room.players.some((p) => p !== me && !p.ready) ? '' : '. Waiting for the others.');
       if (line !== this.said) this.log(line);
       this.said = line;

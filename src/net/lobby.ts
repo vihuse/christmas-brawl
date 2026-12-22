@@ -1,38 +1,46 @@
 // Who plays where before a match. The room on the server and the game against bots without a
 // server use the same rules.
-//  - Everyone against everyone: each place has a person, a bot or nobody. An empty place is left
-//    out of the match, and from the third on it disappears.
-//  - Teams of 2 or 3: bots fill every place without a person, so teams always have the same size.
-//    Whole teams come and go.
-import { FIRST_EXTRAS, extrasOf, fitSetup, fullTeams, isSetup, MOST_PLACES, type Extras, type Setup, type TeamList, type TeamSize } from '../data/modes';
+//  - The places of a kind of match are always the same: 8 for everyone against everyone, 4 teams
+//    of 2, or 2 teams of 3. No team ever gets another number.
+//  - A team is on or off. In one that is on, bots fill every place without a person. For everyone
+//    against everyone each place is a team of 1.
+//  - A team with a person in it plays, also one that the host turned off. It is off again once they are gone.
+//  - At least two teams play.
+import { extrasOf, FIRST_EXTRAS, teamsOf, type Extras, type TeamList, type TeamSize } from '../data/modes';
 import type { ChampionPick } from '../data/picks';
 import type { Team } from '../sim/unit';
 
-/** What the host decides, as plain data. `bots` has what each bot plays, for each team. */
-export interface LobbyPlan extends Setup, Extras {
+/** What the host decides, as plain data. */
+export interface LobbyPlan extends Extras {
+  teamSize: TeamSize;
+  /** The teams without bots. Nobody plays there until a person comes. */
+  off: Team[];
+  /** What each bot plays, for each team. Random where nothing is said. */
   bots: ChampionPick[][];
 }
 
-/** This many bots in each team, with random champions. */
-export const randomBots = (counts: readonly number[]): ChampionPick[][] => counts.map((n) => Array<ChampionPick>(n).fill('random'));
+/** Bots in the first so many teams, or in all, with random champions. */
+export function botsPlan(teamSize: TeamSize, teams = teamsOf(teamSize), extras = FIRST_EXTRAS): LobbyPlan {
+  const off = Array.from({ length: teamsOf(teamSize) - teams }, (_, i) => teams + 1 + i);
+  return { teamSize, off, bots: [], ...extras };
+}
 
-/** The first time: a free-for-all of 4 with bots. */
-export const FIRST_PLAN: LobbyPlan = { places: 4, teamSize: 1, bots: randomBots([0, 1, 1, 1]), ...FIRST_EXTRAS };
+/** The first time: a free-for-all, full of bots. */
+export const FIRST_PLAN = botsPlan(1);
 
 export class Lobby<M extends { team: Team }> {
-  private setup: Setup;
-  private bots: ChampionPick[][];
-  private extras: Extras;
+  private teamSize: TeamSize = 1;
+  private readonly off = new Set<Team>();
+  private bots: ChampionPick[][] = [];
+  private extras: Extras = {};
 
-  /** Takes a plan and people that fit together already, such as from the server. */
-  constructor({ places, teamSize, bots, ...extras }: LobbyPlan = { places: 4, teamSize: 1, bots: [[], [], [], []] }, readonly people: M[] = []) {
-    this.setup = { places, teamSize };
-    this.extras = extrasOf(extras);
-    this.bots = bots.map((picks) => [...picks]);
+  /** @param people who have their places already, such as from the server */
+  constructor(plan: LobbyPlan = FIRST_PLAN, readonly people: M[] = []) {
+    this.take(plan);
   }
 
   get plan(): LobbyPlan {
-    return { ...this.setup, ...this.extras, bots: this.bots.map((picks) => [...picks]) };
+    return { teamSize: this.teamSize, off: [...this.off].sort(), bots: this.bots.map((picks) => [...picks]), ...this.extras };
   }
 
   /** The match that would start now. */
@@ -41,58 +49,41 @@ export class Lobby<M extends { team: Team }> {
   }
 
   get teamCount(): number {
-    return this.bots.length;
+    return teamsOf(this.teamSize);
   }
 
+  /** Fighters in each team if the match starts now. 0 for one that is off. */
+  get teams(): number[] {
+    return this.numbers.map((team) => (this.isOn(team) ? this.teamSize : 0));
+  }
+
+  /** Whether everyone who may come has come. */
+  get isFull(): boolean {
+    return this.people.length >= this.teamCount * this.teamSize;
+  }
+
+  isOn(team: Team): boolean {
+    return !this.off.has(team) || this.peopleIn(team).length > 0;
+  }
   peopleIn(team: Team): M[] {
     return this.people.filter((p) => p.team === team);
-  }
-  botsIn(team: Team): number {
-    return this.picksIn(team).length;
   }
   /** What the bots of a team play. */
   picksIn(team: Team): readonly ChampionPick[] {
     return this.bots[team - 1] ?? [];
   }
-  /** Empty places, for a person or a bot. */
-  emptyIn(team: Team): number {
-    return team > this.teamCount ? 0 : this.setup.teamSize - this.peopleIn(team).length - this.botsIn(team);
-  }
-
-  /** Fighters in each team if the match starts now. */
-  get teams(): number[] {
-    return this.bots.map((bots, i) => bots.length + this.peopleIn(i + 1).length);
-  }
-
-  /** A match needs two teams with someone in them. */
-  get canStart(): boolean {
-    return this.teams.filter((size) => size > 0).length >= 2;
-  }
-
-  /** Whether there is room for one more team. */
-  get mayGrow(): boolean {
-    return (this.teamCount + 1) * this.setup.teamSize <= MOST_PLACES;
-  }
-
-  /** Every place is taken, and bots are among them. Then bots also take the places of those who go. */
-  private get filled(): boolean {
-    return this.bots.some((picks) => picks.length > 0) && this.bots.every((_, i) => this.emptyIn(i + 1) === 0);
-  }
 
   /**
-   * Finds a place: the one asked for, else the first empty one, else that of a bot,
-   * else in a new team. Friends fill
-   * a team before the next one, so two of them play together against bots.
+   * Finds a place: in the team asked for, else in one that is off, else that of a bot. Bots go from
+   * the first teams first, so two friends play together. The first person takes a place that is on.
    * @returns false if people have taken every place
    */
   join(person: M, wanted: Team = 0): boolean {
-    const all = this.bots.map((_, i) => i + 1);
-    if (all.includes(wanted)) all.unshift(wanted);
-    const team = all.find((t) => this.emptyIn(t) > 0) ?? all.find((t) => this.botsIn(t) > 0);
-    if (!team && !this.mayGrow) return false;
-    if (!team) this.setBots([...this.bots, []]);
-    else if (this.emptyIn(team) === 0) this.bots[team - 1].pop();
-    person.team = team ?? this.teamCount;
+    const isOff = (team: Team) => !this.isOn(team);
+    const first = this.people.length ? undefined : this.numbers.find((team) => this.isOn(team));
+    const team = this.hasRoom(wanted) ? wanted : (first ?? this.numbers.find(isOff) ?? this.numbers.find((t) => this.hasRoom(t)));
+    if (!team) return false;
+    person.team = team;
     this.people.push(person);
     this.tidy();
     return true;
@@ -101,100 +92,77 @@ export class Lobby<M extends { team: Team }> {
   leave(person: M): void {
     const at = this.people.indexOf(person);
     if (at < 0) return;
-    const { filled } = this;
     this.people.splice(at, 1);
-    if (filled) this.bots[person.team - 1].push('random');
+    // A bot has to take the place if the match needs it.
+    if (this.playing < 2) this.off.delete(person.team);
     this.tidy();
   }
 
-  /** To another team, if it has an empty place or a bot, which then changes places. */
+  /** To another team, unless people fill it. A bot there changes places. */
   move(person: M, team: Team): boolean {
-    if (team === person.team || team < 1 || team > this.teamCount) return false;
-    if (this.emptyIn(team) === 0) {
-      const bot = this.bots[team - 1].pop();
-      if (!bot) return false;
-      this.bots[person.team - 1].push(bot);
-    }
+    if (team === person.team || !this.hasRoom(team)) return false;
+    const bot = this.bots[team - 1].pop();
+    if (bot) this.bots[person.team - 1].push(bot);
     person.team = team;
     this.tidy();
     return true;
   }
 
-  /** A bot in an empty place, or a new team of bots after the last one. */
-  add(team: Team): void {
-    if (this.emptyIn(team) > 0) this.bots[team - 1].push('random');
-    else if (team === this.teamCount + 1 && this.mayGrow) this.setBots([...this.bots, ...randomBots([this.setup.teamSize])]);
+  /** Whether the host may turn it off: not with a person in it, and two teams always play. */
+  mayTurnOff(team: Team): boolean {
+    return this.isOn(team) && this.peopleIn(team).length === 0 && this.playing > 2;
+  }
+
+  /** Fills a team with bots, or takes them all out. */
+  turn(team: Team, on: boolean): void {
+    if (on) this.off.delete(team);
+    else if (this.mayTurnOff(team)) this.off.add(team);
+    this.tidy();
   }
 
   /** What one bot plays. @param nth of its team, from 0 */
   pickBot(team: Team, nth: number, champion: ChampionPick): void {
-    if (nth < this.botsIn(team)) this.bots[team - 1][nth] = champion;
-  }
-
-  /** Whether `remove` does something: never to people, and two teams always stay. */
-  mayRemove(team: Team): boolean {
-    if (this.botsIn(team) === 0) return false;
-    return this.setup.teamSize === 1 || (this.teamCount > 2 && this.peopleIn(team).length === 0);
-  }
-
-  /** Takes out a bot that plays for itself, or a whole team of bots. */
-  remove(team: Team): void {
-    if (!this.mayRemove(team)) return;
-    if (this.setup.teamSize === 1) this.bots[team - 1].pop();
-    else this.removeTeam(team);
-    this.tidy();
+    if (nth < this.picksIn(team).length) this.bots[team - 1][nth] = champion;
   }
 
   /**
-   * Takes what the host wants, as far as everyone still fits.
-   * @returns false if the people do not fit; nothing changes then
+   * Takes what the host wants.
+   * @returns false if not everyone fits; nothing changes then
    */
-  change({ places, teamSize, bots, ...extras }: LobbyPlan): boolean {
-    if (!isSetup({ places, teamSize }) || places < this.people.length) return false;
-    this.extras = extrasOf(extras);
-    const before = this.setup;
-    this.setup = { places, teamSize };
-    this.bots = fullTeams(this.setup).map(() => []);
-    // Teams of another size: everyone anew, friends together. Otherwise only who lost their team.
-    const homeless = this.people.filter((p) => teamSize !== before.teamSize || p.team > this.teamCount);
-    for (const p of homeless) p.team = 0;
-    for (const p of homeless) p.team = this.bots.findIndex((_, i) => this.emptyIn(i + 1) > 0) + 1;
-    this.bots = this.bots.map((_, i) => (bots[i] ?? []).slice(0, this.emptyIn(i + 1)));
-    this.tidy();
+  change(plan: LobbyPlan): boolean {
+    if (this.people.length > teamsOf(plan.teamSize) * plan.teamSize) return false;
+    // Teams of another size: everyone anew, friends together.
+    if (plan.teamSize !== this.teamSize) this.people.forEach((p, i) => (p.team = Math.floor(i / plan.teamSize) + 1));
+    this.take(plan);
     return true;
   }
 
-  /** As many fighters in teams of another size, or a few more to fill them. */
-  resized(teamSize: TeamSize): LobbyPlan {
-    const fighters = this.teams.reduce((a, b) => a + b, 0);
-    const next = fitSetup(teamSize, fighters);
-    return { ...next, ...this.extras, bots: randomBots(fullTeams(next)) };
+  private take({ teamSize, off, bots, ...extras }: LobbyPlan): void {
+    this.teamSize = teamSize;
+    this.off.clear();
+    for (const team of off) this.off.add(team);
+    this.bots = bots.map((picks) => [...picks]);
+    this.extras = extrasOf(extras);
+    this.tidy();
+  }
+
+  /** All teams, from 1. */
+  private get numbers(): Team[] {
+    return Array.from({ length: this.teamCount }, (_, i) => i + 1);
+  }
+  private get playing(): number {
+    return this.numbers.filter((team) => this.isOn(team)).length;
+  }
+  private hasRoom(team: Team): boolean {
+    return team >= 1 && team <= this.teamCount && this.peopleIn(team).length < this.teamSize;
   }
 
   /** Makes the rules at the top true again after a change. */
   private tidy(): void {
-    // Before the first person is in, their place is the empty one.
-    if (!this.people.length) return;
-    const { teamSize } = this.setup;
-    if (teamSize > 1) {
-      this.bots = this.bots.map((picks, i) => {
-        const count = teamSize - this.peopleIn(i + 1).length;
-        return [...picks, ...Array<ChampionPick>(teamSize).fill('random')].slice(0, count);
-      });
-    }
-    for (let team = this.teamCount; team >= 1 && this.teamCount > 2; team--) {
-      if (this.teams[team - 1] === 0) this.removeTeam(team);
-    }
-  }
-
-  /** The teams after it move up. */
-  private removeTeam(team: Team): void {
-    this.setBots(this.bots.filter((_, i) => i !== team - 1));
-    for (const p of this.people) if (p.team > team) p.team--;
-  }
-
-  private setBots(bots: ChampionPick[][]): void {
-    this.bots = bots;
-    this.setup = { ...this.setup, places: bots.length * this.setup.teamSize };
+    for (const team of this.numbers) if (this.playing < 2 && !this.isOn(team)) this.off.delete(team);
+    this.bots = this.numbers.map((team) => {
+      const count = this.isOn(team) ? this.teamSize - this.peopleIn(team).length : 0;
+      return [...this.picksIn(team), ...Array<ChampionPick>(count).fill('random')].slice(0, count);
+    });
   }
 }

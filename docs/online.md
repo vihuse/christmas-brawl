@@ -17,10 +17,12 @@ The rules that always count are in `CLAUDE.md`. Change this file when you change
     corrects it from snapshots; others are drawn 100 ms late. Only the server decides hits,
     damage, charge and death.
   - `?net=local` runs the Room inside the page; `?lag=100&jitter=40&stall=2` makes the line bad.
-  - `lobby.ts` has the rules for who plays where: places (2 to 8), team size (1, 2, 3), people and bots. The server's
-    room and the game against bots share it. In a free-for-all a place may be empty; it is left out of the match, and
-    from the third on it disappears. Teams of 2 and 3 are always full and equal: bots fill them, and the host
-    adds and removes whole teams, never one with people and never the second last.
+  - `lobby.ts` has the rules for who plays where. The server's room and the game against bots share it. The places are always the same:
+    8 teams of 1 (free-for-all), 4 of 2 or 2 of 3, and no team ever gets another number. A team is on, and then bots fill it, or off.
+    The host turns teams on and off, never one with people, and two always play. Those that are off are left out of the match.
+  - Who joins gets a team that is off, else the place of the first bot. So with a team off, a friend starts there and not beside the host.
+    A team that is off plays while a person is in it, with bots as mates, and is off again when they go (`LobbyPlan.off` keeps it).
+  - A new game starts full of bots, later with the last setup that this player made as host (`plan` in the storage). Another team size starts full.
   - `LobbyPlan.bots` has the pick of every bot, per team. A pick (`src/data/picks.ts`) is a champion or 'random', which
     `Match` resolves from its seed. `tell()` sends each player the picks of their own team; those of people in other
     teams are null until `start`. Keep it so in every new message: nobody may pick against them.
@@ -50,7 +52,7 @@ The rules that always count are in `CLAUDE.md`. Change this file when you change
   - `socket.ts` is the WebSocket of the client. It notices a line that died in silence. The page
     retries: at once, then after 1, 2, 4, 8, then 10 s, and goes to the menu after 30 s. Hidden pages do not retry.
   - `npm run fake-player CODE` (`scripts/fake-player.ts`) joins a room over the real server from
-    this PC and plays with the game's `Bot` on the client's copy of the world (`BotView`). It takes the free places and a champion its team lacks. Options:
+    this PC and plays with the game's `Bot` on the client's copy of the world (`BotView`). It takes places as a friend does, and a champion its team lacks. Options:
     `count=1..7`, `champion=tank`, `name=`, `server=ws://localhost:8787`. Stopping its task leaves
     the node process running on Windows: end it by its process id.
   - `game.ts` plays a `Play` (`src/play.ts`): `OfflinePlay` or `OnlineMatch`. Draw from

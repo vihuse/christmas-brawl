@@ -160,7 +160,7 @@
 .screen input:focus { outline: none; border-color: #ffd23f; }
 .screen .problem { min-height: 1.3em; color: #ffb4a8; }
 
-/* The lobby: team size, teams, champion and Ready, on one phone screen without scrolling. */
+/* The lobby: team size, places and Ready, on one phone screen without scrolling. It has the same size in every mode. */
 .in-room .screen { gap: clamp(6px, 2.6vh, 18px); padding-top: 8px; padding-bottom: 8px; }
 .screen .top .back { min-height: 44px; padding: 0 20px; font-size: 17px; }
 .screen .pills { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 8px; }
@@ -175,64 +175,86 @@
   white-space: nowrap;
 }
 .screen .pills .gap { width: 10px; }
-.screen .pill.on { background: #ffd23f; color: #241f38; font-weight: 700; }
+/* As bold when off, and with room for the tick, so that nothing moves. */
+.screen .pills .pill { font-weight: 600; }
+.screen .pill.extra { padding-left: 10px; }
+.screen .pill.extra i { width: 1.2em; font-style: normal; visibility: hidden; }
+.screen .pill.extra.on i { visibility: visible; }
+.screen .pill.on { background: #ffd23f; color: #241f38; }
 .screen .pill.extra.on { background: #7be0a0; }
 .screen .pill:disabled:not(.on) { opacity: 0.4; cursor: default; }
+/* Two rows with all places, equally high for every kind of match. */
 .screen .teams {
   display: grid;
-  grid-template-columns: repeat(var(--columns), minmax(0, 220px));
-  justify-content: center;
-  gap: 6px 10px;
+  grid-template: repeat(2, minmax(0, 1fr)) / repeat(4, minmax(0, 1fr));
+  gap: 6px 8px;
   width: 100%;
   max-width: 920px;
+  height: clamp(156px, 46vh, 300px);
 }
-.screen .team {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  padding: 2px 4px;
-  border: 3px solid var(--team);
-  border-radius: 12px;
-  background: #3d3560;
-}
-.screen .team header { justify-content: space-between; gap: 6px; padding: 0 6px; box-sizing: border-box; min-height: 26px; font-size: 13px; opacity: 0.9; }
-.screen .team .join { min-height: 24px; padding: 0 12px; border-radius: 12px; background: #5a5185; font-size: 13px; }
+.screen .teams.size2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.screen .teams.size3 { grid-template-columns: minmax(0, 1fr); }
+.screen .team { display: flex; border: 3px solid var(--team); border-radius: 12px; box-sizing: border-box; background: #3d3560; }
+.screen .team.off { border-color: color-mix(in srgb, var(--team) 40%, #5a5185); background: #3d356066; }
+.screen .team.off .slots { opacity: 0.45; }
+.screen .title { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: 68px; font-size: 13px; }
+.screen .team .join { width: 60px; min-height: 44px; border-radius: 14px; background: #5a5185; font-size: 15px; font-weight: 700; }
+.screen .slots { display: flex; flex: 1; min-width: 0; }
 .screen .slot {
+  position: relative;
   display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
   align-items: center;
-  gap: 8px;
-  min-height: clamp(34px, 11vh, 52px);
-  padding: 0 6px 0 4px;
-  border-radius: 8px;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 0 3px;
+  border-radius: 9px;
   box-sizing: border-box;
   background: none;
-  font-size: clamp(13px, 4vh, 16px);
-  text-align: left;
+  font-size: clamp(12px, 3.6vh, 17px);
 }
-.screen .size1 .slot { min-height: clamp(40px, 13vh, 60px); }
-.screen .slot span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.15; }
-.screen .slot small { display: block; overflow: hidden; text-overflow: ellipsis; font-size: 0.8em; font-weight: 400; opacity: 0.75; }
-.screen .slot em { font-style: normal; font-size: 0.8em; }
-.screen :is(.choose-mine, .choose-bot) { display: flex; flex: 1; align-items: center; gap: 8px; min-width: 0; align-self: stretch; padding: 0; background: none; text-align: left; }
+.screen .slot .face { width: clamp(30px, 10vh, 64px); }
+.screen .slot span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.12; }
+.screen .slot small { display: block; overflow: hidden; text-overflow: ellipsis; font-size: 0.85em; font-weight: 400; opacity: 0.75; }
 /* Says that a tap changes it. */
-.screen :is(.choose-mine, .choose-bot) .face { box-shadow: 0 0 0 2px #fff9; }
-.screen .choose-mine .face { box-shadow: 0 0 0 2px #ffd23f; }
+.screen button.slot .face { box-shadow: 0 0 0 2px #fff9; }
+.screen .slot.me .face { box-shadow: 0 0 0 2px #ffd23f; }
 .screen .slot.me { font-weight: 700; background: #ffffff1c; }
-.screen .slot.bot { opacity: 0.85; }
-.screen .slot.free, .screen .slot.away { opacity: 0.5; }
-.screen button.free { border: 2px dashed #fff8; opacity: 0.85; }
-.screen button.slot.free { justify-content: center; font-size: 22px; line-height: 1; }
-.screen .team.new { align-items: center; justify-content: center; min-height: 40px; background: none; font-size: 22px; }
-.screen .drop { flex: none; width: 40px; height: 28px; margin-right: -4px; border-radius: 14px; background: #5a5185; font-size: 20px; line-height: 1; }
+.screen .slot.away { opacity: 0.5; }
+.screen .face.nobody { border: 2px dashed #fff8; box-sizing: border-box; background: none; }
+/* Beside the face, so that nothing moves when it comes. */
+.screen .slot :is(.check, em) { position: absolute; top: 4px; left: calc(50% + clamp(17px, 5.6vh, 36px)); font-size: 1.1em; font-style: normal; line-height: 1; }
+.screen .slot em { font-size: 0.8em; }
+/* The whole right end of a place turns it on or off, always there. */
+.screen .switch {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  width: 58px;
+  padding: 0;
+  background: none;
+  font-size: 13px;
+  font-weight: 700;
+}
+.screen .switch i { position: relative; width: 42px; height: 24px; border-radius: 12px; background: #17132a; box-shadow: inset 0 0 0 2px #fff6; }
+.screen .switch i::after { content: ''; position: absolute; left: 4px; top: 4px; width: 16px; height: 16px; border-radius: 50%; background: #fff; }
+.screen .switch[aria-checked='true'] i { background: #3fae6a; }
+.screen .switch[aria-checked='true'] i::after { left: 22px; }
+.screen .switch:disabled { opacity: 0.35; cursor: default; }
 .screen .check { color: #7be08a; }
 .screen .top .share { margin-left: auto; margin-right: 150px; min-height: 44px; border-radius: 22px; background: #5a5185; font-weight: 700; }
 
-.screen .lobby-row { display: flex; align-items: center; justify-content: center; gap: 16px; }
-.screen .lobby-row .main { min-height: 56px; }
+/* The button stays in the middle, whatever it and the hint say. */
+.screen .lobby-row { display: grid; grid-template-columns: 1fr 230px 1fr; align-items: center; gap: 16px; width: 100%; max-width: 920px; height: 56px; }
+.screen .lobby-row .main { grid-column: 2; height: 56px; min-height: 0; padding: 0 10px; white-space: nowrap; }
 .screen .ready { min-width: 170px; }
 .screen .ready.on { background: #7be08a; }
-.screen .lobby-row .hint { max-width: 15em; text-align: left; font-size: 14px; opacity: 0.85; }
-.screen .main:disabled { opacity: 0.4; cursor: default; }
+.screen .lobby-row .hint { max-height: 56px; overflow: hidden; text-align: left; font-size: 14px; line-height: 1.25; opacity: 0.85; }
 
 /* The last matches: the only screen that scrolls. */
 .screen .match-list {

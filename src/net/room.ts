@@ -454,12 +454,11 @@ export class Room {
       case 'botPick':
         if (isHost) this.lobby.pickBot(message.team, message.nth, message.champion);
         return this.tell();
-      case 'bot':
+      case 'turn':
       case 'plan':
         if (isHost) {
           if (message.t === 'plan') this.lobby.change(message.plan);
-          else if (message.add) this.lobby.add(message.team);
-          else this.lobby.remove(message.team);
+          else this.lobby.turn(message.team, message.on);
           // The countdown begins again, so that everyone sees the change.
           this.startAt = null;
         }
@@ -557,7 +556,7 @@ export class Room {
   /** Every person who is there wants to play, and can. Nobody waits for who is away. */
   private get allReady(): boolean {
     const here = this.players.filter(isHere);
-    return here.some((p) => !p.guest) && here.every((p) => p.ready) && !this.busy && this.lobby.canStart;
+    return here.some((p) => !p.guest) && here.every((p) => p.ready) && !this.busy;
   }
 
   private start(): void {

@@ -32,6 +32,7 @@ Before you work on one of these, read its file. Change it too when you change ho
   tests it on the phone.** Nothing goes to `release` before step 5 takes the switch out. The Shadow comes later, its special is undecided.
 - **Feedback from 1 v 1 built**: Judini's circle (boxes, stick with an X, still camera), Gregor's 5 hits, two new drops, 15 s effects, boxes show what they hold.
   **The user tests it on the PC and the phone.**
+- **New lobby built**: a fixed grid with a switch on every place or team. **The user tests it on the phone.**
 - **Review done** ([docs/review.md](docs/review.md)): findings 1, 2, 3, 7, 8 and 10 are built, **the user tests them on the phone**. 5 is built with
   M9.2 step 1. 4 and 6 come with its steps 2 and 4.
 - **Next:** finding 9 in its own session, once the user has tested locking the phone and coming back. Then M9.2 step 2. Then M8.2 (rare effects), M10 (boss, bigger map). Target: about 2 minutes per match with real players, tuned by the
@@ -88,8 +89,8 @@ Vite + TypeScript + three.js.
 ### Online
 - `room.ts` runs a match on the server and sends 15 snapshots per second. `onlineMatch.ts` is the client: it predicts the own unit with the
   same `Unit.step`, and draws the others 100 ms late. `server/` is only a thin adapter around `src/net`, one Durable Object per room.
-- `lobby.ts` has the rules for who plays where. The server's room and the game against bots share it. Teams of 2 and 3 are always full and
-  equal: bots fill them. The host only sets up teams, bots and switches such as meteors (`EXTRAS` in `modes.ts`).
+- `lobby.ts` has the rules for who plays where. The server's room and the game against bots share it. All places are always
+  there: 8, 4 teams of 2 or 2 of 3. The host turns teams on (bots fill them) or off, and switches such as meteors (`EXTRAS` in `modes.ts`).
   Rooms with friends ignore the skeletons until M9.2 step 2.
 - A player is the secret key of their device, and the same key gets the same place back. A bot plays for who leaves or is silent for 3 s.
 - A match starts 3 s after everyone who is there is ready. Nobody waits longer than 15 s for a hidden page; its player keeps the place, and the host role for 60 s. It ends when everyone there has a result, or after 60 s in which no person did
@@ -144,6 +145,7 @@ Vite + TypeScript + three.js.
 - The page reloads itself in the menus when there is a newer build. The result screen has the numbers that playtesters copy.
 - Listen to keys with `onGameKey` (`src/input/gameKeys.ts`) only: it leaves them to text fields. A test checks it.
 - Thumbs cover the lower corners: the player stays at or above the centre of the screen. Keep the fps line and everything new clear of the sticks.
+- The lobby has the same size in every mode, and nothing in it may move when something changes.
 - New things on the screen during a match belong in `BLOCKS` of `src/ui/mateFaces.ts`, so that faces keep clear of them.
 - The champions in the menus are drawn on the canvas behind the page: nothing around such a window may have a background.
 - Text fields need `user-select: text`, because the page turns selection off.

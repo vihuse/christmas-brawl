@@ -1,7 +1,7 @@
 // Plays an online match with a clock that is turned by hand, for tests. No waiting.
 import { arena01 } from '../data/maps/arena01';
 import type { ChampionPick } from '../data/picks';
-import { randomBots, type LobbyPlan } from './lobby';
+import { botsPlan, type LobbyPlan } from './lobby';
 import { parseMap } from '../sim/map';
 import { seededRandom } from '../sim/random';
 import { IDLE, type Intent } from '../sim/unit';
@@ -15,8 +15,8 @@ export const testMap = parseMap(arena01);
 const FPS = 90;
 
 /** The player against bots in all other places. */
-export const DUEL: LobbyPlan = { places: 2, teamSize: 1, bots: randomBots([0, 1]) };
-export const FFA: LobbyPlan = { places: 4, teamSize: 1, bots: randomBots([0, 1, 1, 1]) };
+export const DUEL: LobbyPlan = botsPlan(1, 2, {});
+export const FFA: LobbyPlan = botsPlan(1, 4, {});
 export const KEY = 'test0000000000000000';
 
 /** @param script what the player does, by number of the step */
