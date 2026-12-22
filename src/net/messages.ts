@@ -12,7 +12,7 @@ import type { SimEvent } from '../sim/world';
 import type { LobbyPlan } from './lobby';
 
 /** Goes up when an old page could not play with a new server. The page then has to reload. */
-export const PROTOCOL = 16;
+export const PROTOCOL = 17;
 
 /** The server sends a snapshot after every this many sim steps: 15 per second. */
 export const SNAPSHOT_EVERY = 2;
@@ -67,8 +67,8 @@ export type WireShot = [id: number, owner: number, special: 0 | 1, x: number, z:
 /** Of one player: `Score` with whole numbers. */
 export type WireScore = [unit: number, kills: number, deaths: number, assists: number, damage: number, healing: number];
 
-/** `armed` is 1 once it works. Team and size follow from the owner. */
-export type WireTrap = [id: number, owner: number, x: number, z: number, armed: 0 | 1];
+/** `arming` is how long it still took to work when it was sent, 0 once it works. Team and size follow from the owner. */
+export type WireTrap = [id: number, owner: number, x: number, z: number, arming: number];
 
 /** Who is in the room and what they picked. Comes after every change. */
 export interface RoomMessage {

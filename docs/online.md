@@ -30,7 +30,7 @@ The rules that always count are in `CLAUDE.md`. Change this file when you change
   - `scores` is in a snapshot only when it changed: the own ones during the match, those of everyone once the receiver has a result. Before that they would tell what enemies do in secret.
   - Who is out can watch (`Game.watch`) as long as another person plays: the snapshots go on as before. Their team sees nobody in a bush, because none of it lives. They get no traps at all, and
     not whom one caught unless they see them. While watching, 4 s without a snapshot mean a dead line. Whoever loses the line or leaves then gets the table and the room, not the match. A test in `room.test.ts` checks what they get.
-  - `traps` too: all that this team knows about, see `seesTrap`. The page adds and removes nothing itself, so who comes back has them at once. An enemy trap that works never leaves the server.
+  - `traps` too: all that this team knows about, see `seesTrap`. The page adds and removes nothing itself, so who comes back has them at once. An enemy trap that works never leaves the server. The last number is how long one still takes to be put; it is not sent again while it only counts down.
     The slow is a normal status: the page does not know that it stepped on a trap until the server says so, and that correction fades out like any other.
   - Skeletons: page and server make the same reserve from the slots (`reserve` in `match.ts`), so ids agree and the start message says nothing about them.
     One is there on the page when a snapshot shows it: `OnlineMatch.hasRisen`. Its 'appear' only starts the animation. One that a team cannot see is in no message.

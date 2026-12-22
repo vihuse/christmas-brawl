@@ -91,7 +91,9 @@ export class Controls {
     if (!this.shapes) return IDLE;
     const { keys, touch } = this;
     if (!this.touchMode) {
-      const intent = { move: keys.move(), ...this.mouseAim(player, aimPoint), attack: keys.takeAttack(), skill: keys.skill.take() };
+      const skill = keys.skill.take();
+      const aim = skill === 'tap' && isOnSelf(this.shapes.skill) ? { aim: null, reach: 0 } : this.mouseAim(player, aimPoint);
+      const intent = { move: keys.move(), ...aim, attack: keys.takeAttack(), skill: skill !== null };
       const { basic } = player.def;
       // Mouse only. An Intent has a single aim, and a skill in the same step needs the exact one.
       if (intent.attack && !intent.skill && basic.kind === 'melee') {

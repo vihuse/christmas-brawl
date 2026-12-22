@@ -38,7 +38,7 @@ import { storage } from './ui/storage';
 import { SkillIcon } from './ui/skillIcon';
 
 const KEYS =
-  'Move: <b>WASD</b> | Aim: <b>mouse</b> | Attack: <b>left click</b> | Special: <b>E</b> or <b>right click</b> | Restart: <b>R</b> | Menu: <b>Esc</b>';
+  'Move: <b>WASD</b> | Aim: <b>mouse</b> | Attack: <b>left click</b> | Special: <b>E</b> or <b>right click</b> (<b>X</b> cancels) | Restart: <b>R</b> | Menu: <b>Esc</b>';
 /** Seconds at the start of a match without network numbers for the report. */
 const NET_SETTLES = 1;
 

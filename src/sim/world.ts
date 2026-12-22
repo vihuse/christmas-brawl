@@ -19,7 +19,7 @@ import { Scores, type Score } from './scores';
 import { castSkill, type SkillApi } from './skills';
 import { TICK } from './status';
 import { canSee, type Locate } from './targeting';
-import { catches, Traps, type Trap, type TrapEffect } from './traps';
+import { catches, isShielded, Traps, trapSpot, type Trap, type TrapEffect } from './traps';
 import { collide, CORPSE_TIME, IDLE, Unit, type Intent, type Team } from './unit';
 
 /**
@@ -68,7 +68,7 @@ export type UnitEvent =
   /** A shot touched a unit. A hit follows. `shot` is the id of the projectile and `by` its shooter. */
   | { type: 'shotHit'; unit: number; heavy: boolean; dir: Vec2; shot: number; by: number }
   | { type: 'status'; unit: number; kind: StatusKind }
-  /** The trap of `unit` went off, and hurts all in `caught`. */
+  /** The trap of `unit` went off, and hurts all in `caught`: nobody if only someone with a shield was there. */
   | { type: 'trapBlast'; unit: number; at: Vec2; radius: number; caught: number[] }
   /** It got what a box left: it took it, or a mate near it did. */
   | { type: 'got'; unit: number; kind: DropKind };
@@ -318,8 +318,9 @@ export class World implements SkillApi {
     if (charges && by?.kind.player && by.team !== unit.team && unit.kind.killCharge > 0) by.charge(unit.kind.killCharge);
   }
 
-  setTrap(owner: Unit, effect: TrapEffect): void {
-    this.floor.put(owner, effect);
+  setTrap(owner: Unit, at: Vec2, effect: TrapEffect): void {
+    const spot = trapSpot(at, owner.def.radius, this.map, this.solids);
+    this.floor.put(owner, spot, bushAt(this.map, spot) !== undefined, effect);
   }
 
   /** Someone stepped on a trap. */
@@ -328,8 +329,11 @@ export class World implements SkillApi {
     const effect = from.def.skill?.effect;
     if (effect?.kind !== 'trap') return;
     const { x, z } = trap;
-    const caught = this.units.filter((u) => catches(trap, u, effect.blast));
+    const reached = this.units.filter((u) => catches(trap, u, effect.blast));
+    const caught = reached.filter((u) => !isShielded(u));
     this.events.push({ type: 'trapBlast', unit: from.id, at: { x, z }, radius: effect.blast, caught: caught.map((u) => u.id) });
+    // The shield shows that it held, as with any hit.
+    for (const unit of reached) if (!caught.includes(unit)) this.events.push({ type: 'hit', unit: unit.id, amount: 0 });
     for (const unit of caught) {
       this.damage(unit, effect.damage, from, false);
       for (const status of effect.statuses) this.applyStatus(unit, status, from);

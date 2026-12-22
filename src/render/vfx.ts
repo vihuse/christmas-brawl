@@ -6,10 +6,9 @@ import type { Vec2 } from '../sim/collision';
 import type { Unit } from '../sim/unit';
 import { ParticlePool } from './particles';
 import { DROP_ICONS, EDGE as EDGE_COLOR } from './dropIcons';
-import { plusGeometry, starGeometry, trapGeometry } from './shapes';
+import { plusGeometry, starGeometry } from './shapes';
 
 /** The pictures that can stand over a unit. */
-export type IconKind = DropKind | 'trap';
 
 const color = (hex: number) => new THREE.Color(hex);
 /** Glow of a heavy shot: yours or an enemy's. */
@@ -37,7 +36,7 @@ const FURY_SIZE = { normal: 3, low: 5.2 };
 const EDGE = color(EDGE_COLOR);
 const STAR = color(0xffc21a);
 const STAR_EDGE = color(0x6b3200);
-/** Of a trap: its explosion, and who is caught. */
+/** The explosion of a trap. */
 const VENOM = color(0x5fe02a);
 const VENOM_DARK = color(0x2c8a12);
 const MIRE = color(0x2f8fe8);
@@ -83,8 +82,8 @@ export class Vfx {
   private readonly glow: ParticlePool;
   private readonly stars: ParticlePool;
   private readonly pluses: ParticlePool;
-  /** The picture of each drop, and of a trap. */
-  private readonly icons: Record<IconKind, { pool: ParticlePool; color: THREE.Color }>;
+  /** The picture of each drop. */
+  private readonly icons: Record<DropKind, { pool: ParticlePool; color: THREE.Color }>;
   private readonly pools: ParticlePool[];
   private time = 0;
   private puffTimer = 0;
@@ -107,7 +106,7 @@ export class Vfx {
       return { pool: pool ?? signs(shape()), color: color(hex) };
     };
     // The plus and the star have other uses too.
-    this.icons = { heal: icon('heal', this.pluses), speed: icon('speed'), damage: icon('damage'), ammo: icon('ammo'), special: icon('special', this.stars), trap: { pool: signs(trapGeometry()), color: VENOM } };
+    this.icons = { heal: icon('heal', this.pluses), speed: icon('speed'), damage: icon('damage'), ammo: icon('ammo'), special: icon('special', this.stars) };
     this.pools = [...new Set([this.glow, this.stars, this.pluses, ...Object.values(this.icons).map((i) => i.pool)])];
     this.group.add(...this.pools.map((p) => p.mesh));
   }
@@ -201,8 +200,8 @@ export class Vfx {
     this.glow.add({ x: at.x, y: 0.8, z: at.z, size: 4, color, life: 0.25 });
   }
 
-  /** What a unit just got, or that a trap caught it, big over it, for one frame. It follows the unit. @param age from 0 to 1 */
-  gift(at: Vec2, scale: number, kind: IconKind, age: number): void {
+  /** What a unit just got, big over it, for one frame. It follows the unit. @param age from 0 to 1 */
+  gift(at: Vec2, scale: number, kind: DropKind, age: number): void {
     const { pool, color } = this.icons[kind];
     // Pops in too big, settles, and shrinks away at the end.
     const size = scale * 1.1 * (1 + 0.6 * Math.max(0, 1 - age * 6)) * Math.min(1, (1 - age) * 5);

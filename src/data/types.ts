@@ -106,8 +106,8 @@ export type SkillEffect =
   /** Brings `count` skeletons. Of more than `most` the oldest falls. */
   | { kind: 'summon'; count: number; most: number }
   /**
-   * Leaves a trap where the unit stands. It works after `arm` seconds. The first enemy within `radius` sets it off: all of them within `blast`
-   * get the damage and the statuses. It is gone after `lasts` seconds, and of more than `most` the oldest.
+   * Leaves a trap at the aimed spot, so it needs the aim 'circle'. It works after `arm` seconds. The first enemy within `radius` sets it off: all
+   * of them within `blast` get the damage and the statuses, but those with a shield. It is gone after `lasts` seconds, and of more than `most` the oldest.
    */
   | { kind: 'trap'; arm: number; radius: number; blast: number; damage: number; lasts: number; most: number; statuses: readonly StatusEffect[] };
 

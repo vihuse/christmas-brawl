@@ -189,7 +189,8 @@ export class Bot {
     const intent = plan === 'retreat' || plan === 'hide' || plan === 'hold' ? this.leave(me, enemy, plan, world) : this.engage(me, enemy, helped, world);
     if (me.casting) return intent;
     if (this.needsHelpers(me, world)) return { ...intent, attack: false, skill: true };
-    if (this.setsTrap(me, world)) return { ...intent, attack: false, skill: true };
+    const trap = this.setsTrap(me, plan === 'retreat' || plan === 'hide' || plan === 'hold', world);
+    if (trap) return { ...intent, attack: false, skill: true, ...trap };
     const circle = this.healingCircle(me, world);
     if (circle) return { ...intent, attack: false, skill: true, ...circle };
     const heals = this.goHeal(me, intent, world);
@@ -203,11 +204,17 @@ export class Bot {
     return world.units.filter((u) => u.owner === me.id && u.alive).length < effect.most;
   }
 
-  /** Leaves a trap while an enemy is near: where they fight, or behind it while it runs. */
-  private setsTrap(me: Unit, world: BotView): boolean {
-    if (me.def.skill?.effect.kind !== 'trap' || !me.skillReady || me.status.has('spawnShield')) return false;
-    if (world.traps.some((t) => t.team === me.team && apart(t, me) < TRAPS.apart)) return false;
-    return world.units.some((u) => u.alive && u.team !== me.team && u.kind.player && apart(u, me) <= TRAPS.within && canSee(me.team, u, world.units));
+  /** Leaves a trap while an enemy is near: between them, or behind it while it runs. */
+  private setsTrap(me: Unit, runs: boolean, world: BotView): Pick<Intent, 'aim' | 'reach'> | null {
+    const { skill } = me.def;
+    if (skill?.effect.kind !== 'trap' || skill.aim.kind !== 'circle' || !me.skillReady || me.status.has('spawnShield')) return null;
+    const enemy = nearestTo(me, world.units.filter((u) => u.alive && u.team !== me.team && u.kind.player && canSee(me.team, u, world.units)));
+    if (!enemy || apart(enemy, me) > TRAPS.within) return null;
+    const far = runs ? 0 : Math.min(skill.aim.castRange, apart(enemy, me) * TRAPS.ahead);
+    const way = direction(me, enemy);
+    const at = { x: me.x + way.x * far, z: me.z + way.z * far };
+    if (world.traps.some((t) => t.team === me.team && apart(t, at) < TRAPS.apart)) return null;
+    return { aim: far > 0 ? way : null, reach: far / skill.aim.castRange };
   }
 
   /** The circles on the floor, and the traps of enemies that it sees being put, if it noticed. */

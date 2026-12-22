@@ -21,7 +21,7 @@ function stage(lag = {}, plays: (step: number) => Partial<Intent> = () => ({})) 
     me.hp = me.def.hp;
     return step(intents);
   };
-  const trap = (x: number, z: number, of = enemy) => world.setTrap(Object.assign(Object.create(of), { x, z }), effect);
+  const trap = (x: number, z: number, of = enemy) => world.setTrap(of, { x, z }, effect);
   return { rig, world, me, enemy, trap };
 }
 
@@ -37,7 +37,9 @@ describe('traps online', () => {
     const ids = () => rig.match.world.traps.map((t) => t.id);
     rig.run(0.8);
     expect(ids()).toEqual([1, 2, 3]);
-    expect(rig.match.world.traps.every((t) => t.arming > 0)).toBe(true);
+    // The ring of each fills up here as on the server.
+    for (const t of rig.match.world.traps) expect(t.arming).toBeCloseTo(0.2, 0);
+    for (const t of rig.match.world.traps) expect(t.arming).toBeGreaterThan(0);
     rig.run(0.5);
     expect(world.traps).toHaveLength(4);
     expect(world.traps.filter((t) => seesTrap(me.team, t, world.units))).toHaveLength(1);

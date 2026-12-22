@@ -16,10 +16,12 @@ const MOVE_KEYS: Record<string, Vec2> = {
   ArrowRight: { x: 1, z: 0 },
 };
 
+const now = () => performance.now() / 1000;
+
 /** Raw keyboard and mouse state. Controls turns it into an Intent. */
 export class KeyboardMouse {
   readonly cursor: ScreenPoint = { x: 0, y: 0 };
-  /** E or the right button. */
+  /** E or the right button. X lets go without using it. */
   readonly skill = new SkillPress();
   private readonly held = new Set<string>();
   private attackHeld = false;
@@ -29,24 +31,25 @@ export class KeyboardMouse {
   constructor(surface: HTMLElement) {
     onGameKey((e) => {
       if (e.altKey) return;
-      if (e.code === 'KeyE' && !e.repeat) this.skill.press();
+      if (e.code === 'KeyE' && !e.repeat) this.skill.press(now());
+      if (e.code === 'KeyX') this.skill.cancel();
       if (!(e.code in MOVE_KEYS)) return;
       e.preventDefault();
       this.held.add(e.code);
     });
     window.addEventListener('keyup', (e) => {
       this.held.delete(e.code);
-      if (e.code === 'KeyE') this.skill.release();
+      if (e.code === 'KeyE') this.skill.release(now());
     });
     window.addEventListener('pointermove', (e) => this.moveCursor(e));
     // Mouse events, because pointerdown fires only for the first button that goes down.
     surface.addEventListener('mousedown', (e) => {
       if (e.button === 0) this.attackHeld = this.attackClicked = true;
-      if (e.button === 2) this.skill.press();
+      if (e.button === 2) this.skill.press(now());
     });
     window.addEventListener('mouseup', (e) => {
       if (e.button === 0) this.attackHeld = false;
-      if (e.button === 2) this.skill.release();
+      if (e.button === 2) this.skill.release(now());
     });
     surface.addEventListener('contextmenu', (e) => e.preventDefault());
     // Release events never arrive if the window loses focus mid-press.

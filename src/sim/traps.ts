@@ -1,7 +1,8 @@
 // Traps on the floor. They are not in the Arena, because everyone may know what is in there: a trap
 // is known only to the team that put it, and to enemies for a moment while it is put, see `seesTrap`.
 import type { SkillEffect } from '../data/types';
-import type { Vec2 } from './collision';
+import type { Box, Vec2 } from './collision';
+import { TILE, type ArenaMap } from './map';
 import type { Team, Unit } from './unit';
 
 export type TrapEffect = Extract<SkillEffect, { kind: 'trap' }>;
@@ -12,7 +13,8 @@ export interface Trap extends Vec2 {
   owner: number;
   team: Team;
   radius: number;
-  /** Seconds until it works, 0 from then on. */
+  /** Seconds that it takes to put, and until it works: 0 from then on. */
+  arm: number;
   arming: number;
   /** Seconds until it is gone. */
   left: number;
@@ -20,19 +22,43 @@ export interface Trap extends Vec2 {
   inBush: boolean;
 }
 
-/** Someone whom nothing can hurt yet walks over it. */
+/** Also someone with a shield. */
 export const catches = ({ team, x, z }: Trap, unit: Unit, radius: number): boolean =>
-  unit.alive && unit.team !== team && !unit.status.has('spawnShield') && Math.hypot(unit.x - x, unit.z - z) <= radius;
+  unit.alive && unit.team !== team && Math.hypot(unit.x - x, unit.z - z) <= radius;
+
+/** Any shield keeps all of a trap away: Gregor's, that after a respawn, and that of a new skeleton. */
+export const isShielded = ({ status }: Unit): boolean => status.has('spawnShield') || status.has('shield');
+
+/** Steps between two circles of places that `trapSpot` looks at, how many places each has, and how far it looks. */
+const SEARCH = { step: 0.1, places: 32, most: 8 };
+
+/** Where a trap for this spot goes: there, or the nearest place inside the arena where a unit of this radius could stand. */
+export function trapSpot(at: Vec2, radius: number, { halfWidth, halfDepth }: ArenaMap, solids: readonly Box[]): Vec2 {
+  // The border is one tile wide. A unit that touches something still puts one exactly at its feet.
+  const [mostX, mostZ, r] = [halfWidth - TILE - radius, halfDepth - TILE - radius, radius - 0.01];
+  const from = { x: Math.max(-mostX, Math.min(mostX, at.x)), z: Math.max(-mostZ, Math.min(mostZ, at.z)) };
+  const isFree = (x: number, z: number) =>
+    Math.abs(x) <= mostX && Math.abs(z) <= mostZ && !solids.some((s) => Math.hypot(Math.max(0, Math.abs(x - s.x) - s.hx), Math.max(0, Math.abs(z - s.z) - s.hz)) < r);
+  if (isFree(from.x, from.z)) return from;
+  for (let far = SEARCH.step; far <= SEARCH.most; far += SEARCH.step) {
+    for (let i = 0; i < SEARCH.places; i++) {
+      const a = (i / SEARCH.places) * Math.PI * 2;
+      const [x, z] = [from.x + Math.sin(a) * far, from.z + Math.cos(a) * far];
+      if (isFree(x, z)) return { x, z };
+    }
+  }
+  return from;
+}
 
 export class Traps {
   /** The oldest first. Always the same array. */
   readonly live: Trap[] = [];
   private next = 1;
 
-  put({ id: owner, team, x, z, bush }: Unit, { arm, radius, most, lasts }: TrapEffect): void {
+  put({ id: owner, team }: Unit, { x, z }: Vec2, inBush: boolean, { arm, radius, most, lasts }: TrapEffect): void {
     const own = this.live.filter((t) => t.owner === owner);
     if (own.length >= most) this.remove(own[0]);
-    this.live.push({ id: this.next++, owner, team, x, z, radius, arming: arm, left: lasts, inBush: bush !== undefined });
+    this.live.push({ id: this.next++, owner, team, x, z, radius, arm, arming: arm, left: lasts, inBush });
   }
 
   /** Those that a circle touches are gone. */

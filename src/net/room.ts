@@ -678,8 +678,9 @@ export class Room {
     const isNew = scored !== player.scored;
     player.scored = scored;
     // Who is out may watch, and tell others what they see.
-    const traps = (isOut ? [] : world.traps).filter((t) => seesTrap(me.team, t, units)).map(({ id, owner, x, z, arming }): WireTrap => [id, owner, round(x), round(z), arming > 0 ? 0 : 1]);
-    const trapped = JSON.stringify(traps);
+    const traps = (isOut ? [] : world.traps).filter((t) => seesTrap(me.team, t, units)).map(({ id, owner, x, z, arming }): WireTrap => [id, owner, round(x), round(z), round(arming, 2)]);
+    // Not again only because time goes by: the page counts too.
+    const trapped = traps.map(([id, , , , arming]) => (arming > 0 ? id : -id)).join();
     const otherTraps = trapped !== player.trapped;
     player.trapped = trapped;
     this.send(player, {

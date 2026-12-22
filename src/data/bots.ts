@@ -59,8 +59,10 @@ export const HEALING = {
 export const TRAPS = {
   /** How often it notices one that it sees, and walks around it. A player would not always do so either. */
   notices: 0.4,
-  /** It puts one while an enemy player is this close, also while it runs away, but not this close to another one of its team. */
+  /** It puts one while an enemy player is this close, but not this close to another one of its team. */
   within: 7,
+  /** Where: this share of the way to that enemy, as far as it reaches. While it runs away at its own feet. */
+  ahead: 0.5,
   apart: 2,
 };
 

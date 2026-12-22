@@ -36,7 +36,8 @@ export class AimIndicator {
     this.group.visible = false;
   }
 
-  update(from: Vec2, aim: AimPreview | null, solids: readonly Box[]): void {
+  /** @param at where a 'circle' really goes, if not where it is aimed */
+  update(from: Vec2, aim: AimPreview | null, solids: readonly Box[], at: Vec2 | null = null): void {
     this.group.visible = aim !== null;
     if (!aim) return;
     if (aim.shape !== this.shape) this.build(aim.shape);
@@ -46,7 +47,11 @@ export class AimIndicator {
     if (aim.shape.kind === 'line') {
       this.main.scale.z = aim.shape.length * openShare(from, aim.dir, aim.shape.length, solids);
     } else if (aim.shape.kind === 'circle') {
-      this.main.position.z = aim.reach * aim.shape.castRange;
+      const far = aim.reach * aim.shape.castRange;
+      // It is round, so nothing needs to turn.
+      this.group.rotation.y = 0;
+      this.main.position.x = at ? at.x - from.x : aim.dir.x * far;
+      this.main.position.z = at ? at.z - from.z : aim.dir.z * far;
     }
   }
 

@@ -29,7 +29,7 @@ export class TrapNote {
     else {
       this.left -= dt;
       for (const e of events) {
-        if (e.type !== 'trapBlast' || e.unit !== me.id) continue;
+        if (e.type !== 'trapBlast' || e.unit !== me.id || !e.caught.length) continue;
         this.names.textContent = victims(e.caught, names);
         this.left = STAYS;
         // Plays the animation again.

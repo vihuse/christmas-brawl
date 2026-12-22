@@ -128,7 +128,7 @@ Vite + TypeScript + three.js.
 - A unit is a player or a helper (skeleton, later clone and boss). `UnitKind` in `src/data/helpers.ts` says what counts: ask it, never "is this a skeleton?".
   Helpers wait in a reserve from the start (`World.summon`), so numbers of units never change. Skeletons have no time limit: their
   team is out only once they are dead too. Players walk through the helpers of their own team (`collide`), enemies do not.
-- Traps are known only to their own team, and to enemies during the second in which they are put (`seesTrap`). Never tell others about them, so no `ArenaEvent`s.
+- Any shield keeps all of a trap away, but whoever has it still sets it off. Traps are known only to their own team, and to enemies during the second in which they are put (`seesTrap`). Never tell others about them, so no `ArenaEvent`s.
 - Give `applyStatus` a source for anything that deals damage over time.
 - A skill is data plus one function per effect kind in `src/sim/skills.ts`. Add a kind there for new sorts of skill.
 
@@ -143,7 +143,7 @@ Vite + TypeScript + three.js.
 
 ### Controls and screens
 - Touch: floating move stick on the left, attack stick and a smaller skill stick on the right. Tap = auto-aim at the nearest visible enemy, drag and
-  release = fire, back to the centre = cancel. Only Judini's special aims in the middle too, and an X cancels it. Mouse: left click attacks, hold E or the right button for the special. R restarts, Esc leaves.
+  release = fire, back to the centre = cancel. Only the specials of Judini and Jatems aim in the middle too, and an X cancels them. Mouse: left click attacks, hold E or the right button for the special. R restarts, Esc leaves.
 - The settings button in the corner has Continue, Restart, Fullscreen, Debug numbers and Quit. Against bots the match waits meanwhile,
   online it goes on.
 - The page reloads itself in the menus when there is a newer build. The result screen has the scores, and with debug numbers on those that playtesters copy.

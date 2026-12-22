@@ -57,9 +57,9 @@ The rules that always count are in `CLAUDE.md`. Change this file when you change
 - Touch: floating move stick on the left half; attack stick near the corner takes any touch on
   the right half except on the skill stick, a smaller button up and to its left with a clear gap. Tap = auto-aim at the nearest visible enemy, drag and
   release = fire, back to the centre = cancel. Rules are in `src/input/stick.ts`.
-- Judini's special on touch (`tapOnSelf`): the middle of the stick puts the circle around her, also after a drag, and the distance grows
+- The specials of Judini and Jatems on touch (`tapOnSelf`): the middle of the stick puts the circle around them, or the trap at his feet, also after a drag, and the distance grows
   from 0 there (`Stick.middleAims`). Only an X (`.aim-cancel`) cancels; it is there from the first drag until the release. Others keep their controls.
-- Mouse: left click attacks; hold E or the right button to see the skill's aim, release to use it.
+- Mouse: left click attacks; hold E or the right button to see the skill's aim, release to use it, X lets go without using it. A press shorter than 0.2 s is a tap, which matters for `tapOnSelf` only: at the own feet, wherever the mouse is.
 - An uncharged special does nothing: no aim, no capture. Its touch area then belongs to the attack
   stick (`pickStick`), and E or the right button is ignored (`src/input/skillPress.ts`).
 - A tap that reaches no enemy goes for the nearest box in reach (`boxInReach`), never an explosive one that would hurt the player.
@@ -172,9 +172,10 @@ Stats and skills are data (hp, speed, radius, model, tint, scale, basic, skill)
    replaces the oldest. A hit by a skeleton on a player counts as a third of his own (`specialHitCharge`), not while he is dead. They fight on after his death.
 
 6. TRAPPER: hooded Rogue in black, no cape, two daggers.
-   Basic: fast stabs, short range, 4 in a row. Special: a trap at his feet, charged by 4 basic hits. Not aimed: a tap.
-   - `src/sim/traps.ts`. It works after `arm` seconds. The first enemy on it (`radius`), also a skeleton, sets it off: every enemy within `blast` gets the damage and the
-     `statuses` (poison and slow), also behind a rock. Someone under a spawn shield walks over it and is spared. Without that it is gone after `lasts` seconds. Meteors and barrels
+   Basic: fast stabs, short range, 4 in a row. Special: a trap at his feet or up to 4 away, charged by 4 basic hits. Aimed like Judini's circle, see Controls.
+   - It never goes into a rock, wall or box, but to the nearest place where he could stand (`trapSpot`). The aim circle shows that place.
+   - `src/sim/traps.ts`. It works after `arm` seconds, wherever it lands. The first enemy on it (`radius`), also a skeleton, sets it off: every enemy within `blast` gets the damage and the
+     `statuses` (poison and slow), also behind a rock. Someone with a shield (Gregor's, after a respawn, a new skeleton) sets it off too, but gets nothing of it: `isShielded`. Without that it is gone after `lasts` seconds. Meteors and barrels
      destroy those that they touch, without an explosion. It stays after his death. He has at most 4, a fifth replaces the oldest.
    - His team always sees it. Enemies see it only while it is put, until it works, and in a bush only from within 2.5 units: `seesTrap` in `targeting.ts` is the only rule. That is why traps are not in the `Arena`, whose events everyone gets.
    - Everyone may see the explosion (`trapBlast`). Whom it caught, its owner always learns, others only for those that their team sees.

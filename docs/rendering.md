@@ -21,7 +21,7 @@ The rules that always count are in `CLAUDE.md`. Change this file when you change
 - While aiming, the camera shifts so the whole range plus one tile is on screen (0.25 s in and
   out). The maths is in `src/render/framing.ts`. Every range in `champions.ts` must fit on a
   20:9 phone: the console warns and a test fails if not. The limit is about 15 units.
-- Aiming a circle (Judini's special) does not move the camera, nor does the mouse meanwhile; it only goes on following the player. The whole
+- Aiming a circle (the specials of Judini and Jatems) does not move the camera, nor does the mouse meanwhile; it only goes on following the player. The whole
   `castRange` has to be on the screen as it is: `camera.test.ts` checks it from every place of the map, while running too.
 - After an aimed skill shot the shift holds until the shot is gone, 1 s at most (`aimHold.ts`).
 
@@ -32,8 +32,9 @@ The rules that always count are in `CLAUDE.md`. Change this file when you change
   Restart (only against bots), Fullscreen, Debug numbers and Quit. Against bots the match waits while it is open, online it goes on.
 - `src/ui/perf.ts` is the fps line of every build, beside that button. Hidden unless debug numbers are on; it measures anyway. A tap opens all numbers, the quality button and "Copy stats". They close in menus
   and at the start of each match. Keep it clear of the sticks.
-- `src/render/trapViews.ts`: traps, instanced. Solid on a blue disc for the own team, a faint shape for an enemy's while it is put. They lie flat until they work.
-- A trap that goes off (`trapBlast`): a green circle as big as the explosion (`TrapViews.explode`), clouds that stop at its edge (`Vfx.venom`), and the picture of a trap over everyone it caught.
+- `src/render/trapViews.ts`: traps, instanced. While one is put its jaws open and a ring fills up, blue for the own team, red for an enemy's. Then it snaps with a white flash. That of the own team
+  stays open with a full ring; that of an enemy is gone. Online the server says only once how long it still takes, and the page counts on.
+- A trap that goes off (`trapBlast`): a green circle as big as the explosion (`TrapViews.explode`), clouds that stop at its edge (`Vfx.venom`), and big jaws that shut in its middle (`BITE`), so that everyone sees what it was.
   Poison makes a unit green (`uPoison` in `unitMaterial.ts`), slow puts a blue glow at its feet, and both have an icon beside the HP bar with the time left. The owner gets "Trap hit!" with the names (`src/ui/trapNote.ts`), also when it is off the screen.
 - `src/ui/scoreLine.ts` at the top right during a match: own kills, deaths (not in a free-for-all, here nor in the end table) and assists, and how many players or teams are left.
 - The result screen is a menu, so the arena is not drawn: my champion and my mates as live models, and a table of everyone (`src/ui/scoreTable.ts`) that goes on while others still

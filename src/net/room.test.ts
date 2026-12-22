@@ -937,14 +937,14 @@ describe('Room: who is out and watches', () => {
       }
     };
     // One of mine that already works, one of someone who hides, one that is just put in the open.
-    world.setTrap(Object.assign(Object.create(mine), { x: 5, z: 5 }), effect);
-    world.setTrap(Object.assign(Object.create(mine), { x: 0.5, z: 0 }), effect);
+    world.setTrap(mine, { x: 5, z: 5 }, effect);
+    world.setTrap(mine, { x: 0.5, z: 0 }, effect);
     play(0.2);
     world.damage(mine, 1e9);
     play(0.5);
     let from = a.got.length;
     const snapshots = () => a.got.slice(from).filter((m): m is Snapshot => m.t === 'snap');
-    world.setTrap(open, effect);
+    world.setTrap(open, open, effect);
     play(3);
     expect(world.resultFor(mine.team)).toBe('lost');
     const snaps = snapshots();
@@ -958,7 +958,7 @@ describe('Room: who is out and watches', () => {
     expect(rig.room.playing).toBe(true);
     // Now someone hidden is caught, but nothing hurts them, so nobody sees them.
     hidden.addStatus({ kind: 'shield', time: 9, amount: 1 });
-    world.setTrap(Object.assign(Object.create(mine), { ...spot }), effect);
+    world.setTrap(mine, spot, effect);
     from = a.got.length;
     play(1.5);
     const later = snapshots().flatMap((s) => s.events).filter(([, e]) => e.type === 'trapBlast');

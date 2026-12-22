@@ -49,6 +49,8 @@ const SKIPPED = 0.4;
 const WATCHING = 30;
 /** Own events this many steps apart can still be the same one. */
 const SAME = 15;
+/** A trap that is put stays so here until the server says that it works. */
+const ALMOST_SET = 1e-3;
 /** Seconds of corrections that the numbers look back on. */
 const STATS_TIME = 10;
 
@@ -193,11 +195,11 @@ export class OnlineMatch implements Play {
     this.snapshots.push(this.newest);
     this.bodies = snapshot.units.filter((u) => u[5] > 0 && collide(this.me, this.units[u[0]])).map(([id, x, z]) => ({ x, z, r: this.units[id].def.radius }));
     for (const [id, kills, deaths, assists, damage, healing] of snapshot.scores ?? []) Object.assign(this.world.scores[id], { kills, deaths, assists, damage, healing });
-    if (snapshot.traps) this.traps.splice(0, Infinity, ...snapshot.traps.flatMap(([id, owner, x, z, armed]): Trap[] => {
+    if (snapshot.traps) this.traps.splice(0, Infinity, ...snapshot.traps.flatMap(([id, owner, x, z, arming]): Trap[] => {
       const { team, def } = this.units[owner];
       const effect = def.skill?.effect;
       // The server says when it is gone, and only names those that this team sees.
-      return effect?.kind === 'trap' ? [{ id, owner, team, x, z, radius: effect.radius, arming: armed ? 0 : effect.arm, left: effect.lasts, inBush: false }] : [];
+      return effect?.kind === 'trap' ? [{ id, owner, team, x, z, radius: effect.radius, arm: effect.arm, arming, left: effect.lasts, inBush: false }] : [];
     }));
     this.pending.push(...snapshot.events);
     this.shots.receive(snapshot);
@@ -290,6 +292,7 @@ export class OnlineMatch implements Play {
     this.act(did, events);
 
     this.world.arena.tick(STEP);
+    for (const t of this.traps) if (t.arming > 0) t.arming = Math.max(ALMOST_SET, t.arming - STEP);
     this.showOthers();
     this.shots.step(tick, view, view + VIEW_DELAY);
     this.playEvents(events);
