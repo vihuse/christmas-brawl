@@ -30,7 +30,7 @@ Before you work on one of these, read its file. Change it too when you change ho
 - **M9.1 built**: Barbarian and Healer. **The user tests them and tunes their values.**
 - **M9.2, step 1 of 6 built** ([docs/m9-plan.md](docs/m9-plan.md)): helpers in the rules, skeletons that only stand there, a test switch in the lobby. **The user
   tests it on the phone.** Nothing goes to `release` before step 5 takes the switch out. The Shadow comes later, its special is undecided.
-- **Feedback from 1 v 1 built**: Judini's circle (boxes, stick with an X, still camera), Gregor's 5 hits, two new drops, 15 s effects, boxes show what they hold.
+- **Feedback from 1 v 1 built**: Judini's circle (boxes, stick with an X, still camera), Gregor's 5 hits, two new drops, 15 s effects.
   **The user tests it on the PC and the phone.**
 - **New lobby built**: a fixed grid with a switch on every place or team. **The user tests it on the phone.**
 - **Review done** ([docs/review.md](docs/review.md)): findings 1, 2, 3, 7, 8 and 10 are built, **the user tests them on the phone**. 5 is built with
@@ -107,7 +107,7 @@ Vite + TypeScript + three.js.
 - Maps are ASCII grids in `src/data/maps/`: `X` wall, `#` rock, `B` bush, `o` place for a box, `.` floor, `1` to `9` spawn of that team. The
   border must be all `X`. A tile is 2 x 2 units.
 - Walls never break. Only meteors and barrels break rocks and bushes. Meteors always do 60 damage.
-- A box shows what it holds from the start (`Crate.drop`), and bots may use only what a player can see.
+- What a box holds is decided when it breaks. Nothing shows it before, and bots cannot know it.
 - Boxes and barrels have no HP: `hits` in `src/data/arena.ts` break them, the same for every champion. Players read "box", the code says `Crate`.
 - `canSee` in `targeting.ts` is the only visibility rule: drawing, auto-aim and bots use it. A bush hides a unit from other teams unless one of
   them is within 2.5 units or it attacked or took damage in the last second. Bushes hide for the whole match: hiding and healing there is valid.

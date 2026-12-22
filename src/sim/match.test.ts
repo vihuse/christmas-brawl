@@ -372,19 +372,8 @@ describe('Bot', () => {
     const { world, run } = setup('tank', ['XXXXXXXXX', 'X1......X', 'X.......X', 'X...XXXXX', 'X...X2..X', 'XXXXXXXXX']);
     const half = BOXES.size / 2;
     world.units.pop();
-    world.change({ type: 'crate', crate: { id: 1, x: 5, z: -3, hx: half, hz: half, hits: 0, explosive: false, lit: false, drop: 'speed' } });
+    world.change({ type: 'crate', crate: { id: 1, x: 5, z: -3, hx: half, hz: half, hits: 0, explosive: false, lit: false } });
     expect(run(4).filter((i) => i.attack).length).toBeGreaterThan(1);
-  });
-  it('leaves boxes that show nothing for it: a heal with full HP, a full special with a charge', () => {
-    for (const drop of ['heal', 'special'] as const) {
-      const { world, run, me } = setup('tank', ['XXXXXXXXX', 'X1......X', 'X.......X', 'X...XXXXX', 'X...X2..X', 'XXXXXXXXX']);
-      const half = BOXES.size / 2;
-      world.units.pop();
-      world.change({ type: 'crate', crate: { id: 1, x: 5, z: -3, hx: half, hz: half, hits: 0, explosive: false, lit: false, drop } });
-      me.superCharge = 1;
-      run(4);
-      expect(world.arena.crates.map((c) => c.hits), drop).toEqual([0]);
-    }
   });
   it('walks around rocks to reach an enemy', () => {
     const { run, enemy } = setup('tank', ['XXXXXXX', 'X..2..X', 'X.###.X', 'X.#...X', 'X.#1#.X', 'X.....X', 'XXXXXXX']);

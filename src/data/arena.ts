@@ -19,7 +19,7 @@ export const BOXES = {
   awayFromUnits: 5,
   /** Width. They block the way and shots. */
   size: 1.5,
-  /** What a box holds is decided when it appears, and shows on it. How often each thing does, compared to the others: 2 is twice as often as 1, and 0 is never. */
+  /** What a box holds is a surprise until it breaks. How often each thing drops, compared to the others: 2 is twice as often as 1, and 0 is never. */
   dropChances: { heal: 1, speed: 1, damage: 1, ammo: 1, special: 0.5, nothing: 0 } satisfies Record<DropKind | 'nothing', number>,
   /** A unit this close to a drop takes it. */
   pickUpDistance: 1.1,

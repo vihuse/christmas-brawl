@@ -61,7 +61,6 @@ describe('boxes', () => {
     for (const kind of ['heal', 'speed', 'damage', 'ammo', 'special'] as const) {
       BOXES.dropChances = { heal: 0, speed: 0, damage: 0, ammo: 0, special: 0, nothing: 0, [kind]: 1 };
       const { run, arena, me, world, crate } = field('archer', false);
-      expect(crate.drop).toBe(kind);
       me.hp = 20;
       run(STEP);
       const hit = world.change.bind(world);
@@ -221,26 +220,30 @@ describe('boxes', () => {
   it('are not there when they are switched off', () => {
     expect(new Match(map, { teams: [1, 1], boxes: false }, [], 1).world.arena.crates).toHaveLength(0);
   });
-  it('show what is inside from the start, barrels and empty ones nothing', () => {
+  it('say nothing about what is inside, not even to a page that comes later', () => {
     const { world } = new Match(map, { teams: [1, 1] }, [], 5);
-    for (const c of world.arena.crates) expect(c.drop !== undefined).toBe(!c.explosive);
-    BOXES.dropChances = { heal: 0, speed: 0, damage: 0, ammo: 0, special: 0, nothing: 1 };
-    const { world: empty } = new Match(map, { teams: [1, 1] }, [], 5);
-    expect(empty.arena.crates.every((c) => c.drop === undefined)).toBe(true);
-    const [box] = empty.arena.crates.filter((c) => !c.explosive);
-    empty.mark({ kind: 'meteor', x: box.x, z: box.z, radius: 1, left: 0, damage: 0, breaksCover: false });
-    empty.step(new Map());
-    expect(empty.arena.crates).not.toContain(box);
-    expect(empty.arena.drops).toEqual([]);
+    expect(world.arena.crates).toHaveLength(BOXES.normal.count + BOXES.barrels.count);
+    for (const e of world.arena.saved()) if (e.type === 'crate') expect(Object.keys(e.crate).sort()).toEqual(['explosive', 'hits', 'hx', 'hz', 'id', 'lit', 'x', 'z']);
   });
-  it('hold a full special half as often as anything else', () => {
+  it('leave each thing as often as the values say, a full special half as often', () => {
     const found: Record<string, number> = {};
     for (let seed = 1; seed <= 400; seed++) {
-      for (const { drop } of new Match(map, { teams: [1, 1] }, [], seed).world.arena.crates) if (drop) found[drop] = (found[drop] ?? 0) + 1;
+      const { world } = new Match(map, { teams: [1, 1] }, [], seed);
+      for (const { x, z, explosive } of world.arena.crates) if (!explosive) world.mark({ kind: 'meteor', x, z, radius: 0.5, left: 0, damage: 0, breaksCover: false });
+      for (const e of world.step(new Map())) if (e.type === 'drop') found[e.drop.kind] = (found[e.drop.kind] ?? 0) + 1;
     }
     const { special, ...others } = found;
     for (const n of Object.values(others)) expect(special / n).toBeCloseTo(BOXES.dropChances.special, 0.5);
     expect(Object.keys(found)).toHaveLength(5);
+  });
+  it('may be empty', () => {
+    BOXES.dropChances = { heal: 0, speed: 0, damage: 0, ammo: 0, special: 0, nothing: 1 };
+    const { world } = new Match(map, { teams: [1, 1] }, [], 5);
+    const box = world.arena.crates.find((c) => !c.explosive)!;
+    world.mark({ kind: 'meteor', x: box.x, z: box.z, radius: 1, left: 0, damage: 0, breaksCover: false });
+    world.step(new Map());
+    expect(world.arena.crates).not.toContain(box);
+    expect(world.arena.drops).toEqual([]);
   });
   it('can be rebuilt from what is saved', () => {
     const { world } = new Match(map, { teams: [1, 1] }, [], 3);

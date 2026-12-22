@@ -74,8 +74,6 @@ The rules that always count are in `CLAUDE.md`. Change this file when you change
   into one while loading, so it stays one mesh with one texture.
 - Circles on the floor (`areaMarks.ts`): orange and filling up where something is about to happen. A healing circle runs empty: green with a plus for
   the player's own team, red with a cross for all others, so that shape tells them apart too. Pluses rise from it, or red smoke.
-- The sign on a box (`badgeGeometry`) is a light disc with the picture of the drop, turned to the camera, one draw call for each kind that is there. A drop on
-  the floor has no disc, glows and moves, so nobody takes one for the other.
 - Effects are pooled particles in `src/render/vfx.ts`, drawn in two draw calls. They fade by
   shrinking. Soft glows use a generated disc, because the Kenney glow looks dirty on sand.
 

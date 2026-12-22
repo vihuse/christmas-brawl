@@ -30,8 +30,8 @@ under 30% HP (archer). They respect bushes, cover and statuses.
   some 3 v 3 never end.
 - Bots never stand around: they go from spot to spot, move around what they hit, and step back if stuck (`giveWay`). Only a short stop in a
   bush with no enemy near. A test limits how long one stands in the open or where a visible enemy can hit it.
-- They see what a box holds, as players do (`Crate.drop`): they only fetch boxes and drops that do something for them (`isUseful`: no heal with 90% HP or more, no full special when
-  they have one), and a hurt one only breaks a box with a heal.
+- Nobody knows what a box holds before it breaks, bots neither. They take only drops that do something for them (`isUseful`: no heal with 90% HP or more, no
+  full special when they have one). A hurt one breaks any box, hoping for a heal.
 - With nobody in sight: boxes and drops, then `hunt`: the place where it last saw someone, then near bushes not looked into lately, often with an attack into
   them first (`HUNT`). With good HP the last place comes before boxes. They know only what their team sees.
 - `PLANS.on = false` in `src/data/bots.ts` gives exactly the bots from before the plans, to compare. `npm run balance` always uses those.

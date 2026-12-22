@@ -79,7 +79,7 @@ export const HUNT = {
  * - open: stays out of reach and keeps dodging
  * - bait: keeps its distance, dodges and shoots back
  * - fight: stays and fights anyway
- * - heal: takes a heal, or breaks a box that shows one if no enemy is near
+ * - heal: takes a heal, or breaks a box if no enemy is near
  * - mate: goes to a living mate. Only when it is outnumbered
  */
 export type Choice = 'bush' | 'cover' | 'open' | 'bait' | 'fight' | 'heal' | 'mate';
