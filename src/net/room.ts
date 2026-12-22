@@ -34,6 +34,7 @@ import {
   type RoomPlayer,
   type ServerMessage,
   type Snapshot,
+  type WireScore,
   type WireShot,
   type WireUnit,
 } from './messages';
@@ -118,6 +119,8 @@ interface Player extends Omit<RoomPlayer, 'away' | 'champion'> {
   inputs: InputQueue;
   activity: ActivityWatch;
   events: Snapshot['events'];
+  /** The last scores that they got, as text. */
+  scored: string;
 }
 
 type SavedPlayer = Pick<Player, 'id' | 'key' | 'guest' | 'name' | 'champion' | 'team' | 'awaySince' | 'hiddenSince' | 'asleep' | 'ready' | 'heard'>;
@@ -350,7 +353,7 @@ export class Room {
   }
 
   private player(saved: SavedPlayer): Player {
-    return { ...saved, heard: saved.heard ?? this.now(), hiddenSince: saved.hiddenSince ?? null, asleep: saved.asleep ?? false, missed: false, line: null, unit: null, playing: false, lastInput: 0, inputs: new InputQueue(), activity: new ActivityWatch(), events: [] };
+    return { ...saved, heard: saved.heard ?? this.now(), hiddenSince: saved.hiddenSince ?? null, asleep: saved.asleep ?? false, missed: false, line: null, unit: null, playing: false, lastInput: 0, inputs: new InputQueue(), activity: new ActivityWatch(), events: [], scored: '' };
   }
 
   private seat(line: Line, player: Player | null): Seat {
@@ -587,7 +590,7 @@ export class Room {
   /** Shows a player the match, from its start or in the middle of it. */
   private enter(player: Player): void {
     const { teams } = this;
-    Object.assign(player, { playing: true, missed: false, inputs: new InputQueue(), events: [] });
+    Object.assign(player, { playing: true, missed: false, inputs: new InputQueue(), events: [], scored: '' });
     this.send(player, {
       t: 'start',
       match: this.matchId,
@@ -666,6 +669,12 @@ export class Room {
 
   private sendSnapshot(player: Player, me: Unit, { world }: Match): void {
     const { units, projectiles, places } = world;
+    // Those of the others only after the end: they would tell what happens where nobody of this team looks.
+    const isOut = world.resultFor(me.team) !== 'playing';
+    const scores = world.scores.flatMap((s, id): WireScore[] => (isOut || id === me.id ? [[id, s.kills, s.deaths, s.assists, Math.round(s.damage), Math.round(s.healing)]] : []));
+    const scored = JSON.stringify(scores);
+    const isNew = scored !== player.scored;
+    player.scored = scored;
     this.send(player, {
       t: 'snap',
       match: this.matchId,
@@ -679,6 +688,7 @@ export class Room {
       }),
       events: player.events,
       places: [...places],
+      ...(isNew && { scores }),
       me: units.includes(me) ? me.save() : null,
     });
     player.events = [];

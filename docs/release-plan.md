@@ -9,7 +9,7 @@ commit per point, a deploy to `main` after each step. `release` is not touched u
 - [x] Tested: several MissingNos, reloading, leaving and coming back, slow lines.
 
 ## Step 2. Scores and end screen
-- [ ] Kills, deaths, assists, damage and healing are counted in the simulation, the same offline and online.
+- [x] Kills, deaths, assists, damage and healing are counted in the simulation, the same offline and online.
   - Kill: the last player who hurt the victim in the last 10 s, also if a meteor or barrel finishes it.
   - Assist: others of the killer's team who hurt it in that time; in a free-for-all, every other player who did.
   - Skeletons count for their owner. Killing one is no kill.

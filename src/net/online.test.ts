@@ -278,6 +278,27 @@ describe('respawn online', () => {
     return { rig, world, me };
   };
 
+  it('has the scores of the server: only the own ones during the match, all of them after the end', () => {
+    for (const lag of [{}, { lag: 160, jitter: 60, stall: 2 }]) {
+      const rig = playOnline({ plan: FFA, lag, seed: 2 }, busy);
+      const me = rig.match.me.id;
+      let early = 0;
+      const rounded = () => rig.real.world.scores.map((s) => ({ ...s, damage: Math.round(s.damage), healing: Math.round(s.healing) }));
+      let last = rounded();
+      for (let i = 0; i < 3000 && rig.server.room.playing; i++) {
+        last = rounded();
+        rig.run(0.1);
+        if (rig.match.world.resultFor(rig.match.me.team) !== 'playing') continue;
+        for (const [id, s] of rig.match.world.scores.entries()) if (id !== me) early += s.kills + s.damage + s.deaths;
+      }
+      expect(rig.server.room.playing).toBe(false);
+      rig.run(1);
+      expect(early).toBe(0);
+      expect(rig.match.world.scores).toEqual(last);
+      expect(last.reduce((sum, s) => sum + s.damage, 0)).toBeGreaterThan(100);
+    }
+  });
+
   it('brings my unit back where the server puts it, without counting it as a correction', () => {
     const { rig, world, me } = rigged([0]);
     rig.run(3);

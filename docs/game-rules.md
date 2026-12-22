@@ -107,6 +107,9 @@ The rules that always count are in `CLAUDE.md`. Change this file when you change
   - They are solid for enemies and for each other. Players of their own team walk through them, without a push or a loss of speed (`collide` in `unit.ts`). They step aside only for the look.
   - Hits on them charge nothing, but killing one charges the special of the player who did it by a third of a hit (`killCharge`), also with a special, a circle or a barrel. Not if a skeleton did it. They take no drops, start no box, never hit a barrel and find nobody in bushes. A tap aims at them like at everyone; `TAP.prefersPlayers` in `rules.ts` changes that.
   - They have no spawn shield, name, HP bar, damage number or face, and the camera never follows one.
+- Scores (`src/sim/scores.ts`, `World.scores`): the last enemy player who hurt someone within `CREDIT_TIME` (10 s) before their death gets the kill, whatever finished it. Others of
+  the killer's team who hurt them in that time get an assist, in a free-for-all every other player. A skeleton counts for its owner, and what is done to one counts nothing.
+  Damage is HP that enemy players really lost. Healing is HP from the own circle or from a box that the player took, for all who got it, not what comes back by itself. They stop with the match.
 - `spawnShield` is a status of 3 s at the start and after a respawn: no damage, no harmful status. `Unit.step` ends it when an
   attack or the special starts. `Match` gives it, not `World`, so most tests are without it.
   `World.places` has the order.

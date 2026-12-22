@@ -15,6 +15,7 @@ import { bushAt, type ArenaMap } from './map';
 import type { PathFinder } from './path';
 import { Projectiles, type OnHit, type Projectile } from './projectiles';
 import { seededRandom } from './random';
+import { Scores, type Score } from './scores';
 import { castSkill, type SkillApi } from './skills';
 import { TICK } from './status';
 import { canSee, type Locate } from './targeting';
@@ -70,7 +71,7 @@ export type UnitEvent =
   | { type: 'got'; unit: number; kind: DropKind };
 
 /** What is needed to draw a match and to aim in it. Offline the World itself, online a copy of the server's. */
-export type WorldView = Pick<World, 'map' | 'arena' | 'solids' | 'units' | 'all' | 'projectiles' | 'places' | 'resultFor' | 'hasPlayer'> & {
+export type WorldView = Pick<World, 'map' | 'arena' | 'solids' | 'units' | 'all' | 'projectiles' | 'places' | 'resultFor' | 'hasPlayer' | 'scores'> & {
   locate?: Locate;
 };
 
@@ -127,6 +128,7 @@ export class World implements SkillApi {
   /** When each helper came, as a number that only grows. */
   private readonly came = new Map<Unit, number>();
   private comings = 0;
+  private readonly tally: Scores;
   private readonly shots = new Projectiles();
   private readonly crates: Crates | null = null;
   private readonly meteors: Meteors | null = null;
@@ -158,6 +160,7 @@ export class World implements SkillApi {
       return new Unit(id, def, team, spawn, facing);
     });
     this.players = [...this.units];
+    this.tally = new Scores(this.players);
     for (const unit of this.players) unit.respawnDelay = used.get(unit.team) === 2 ? RESPAWN.delay[2] : RESPAWN.delay[3];
     this.all = [
       ...this.players,
@@ -175,6 +178,11 @@ export class World implements SkillApi {
 
   get projectiles() {
     return this.shots.live;
+  }
+
+  /** What each player did so far, by unit id. It stops with the match. */
+  get scores(): readonly Score[] {
+    return this.tally.list;
   }
 
   /** How the match went for a team so far. */
@@ -198,6 +206,7 @@ export class World implements SkillApi {
   /** @param intents by unit id; units without one do nothing */
   step(intents: ReadonlyMap<number, Intent>): SimEvent[] {
     const dt = STEP;
+    this.tally.step(dt);
     for (const unit of this.units) {
       this.lookAround(unit);
       const did = unit.step(intents.get(unit.id) ?? IDLE, this.solids, this.others, dt);
@@ -279,7 +288,9 @@ export class World implements SkillApi {
   damage(target: Unit, amount: number, from?: Unit): void {
     if (!target.alive) return;
     const taken = amount * target.status.damageRate;
-    target.hp = Math.max(0, target.hp - taken);
+    const before = target.hp;
+    target.hp = Math.max(0, before - taken);
+    if (!this.over) this.tally.damaged(target, before - target.hp, from);
     target.status.onDamaged();
     if (taken > 0) {
       target.enterCombat();
@@ -291,6 +302,7 @@ export class World implements SkillApi {
 
   private fall(unit: Unit, by?: Unit): void {
     unit.die();
+    if (!this.over) this.tally.fell(unit);
     this.events.push({ type: 'death', unit: unit.id, by: by?.id });
     if (by?.kind.player && by.team !== unit.team && unit.kind.killCharge > 0) by.charge(unit.kind.killCharge);
   }
@@ -305,6 +317,13 @@ export class World implements SkillApi {
   /** Puts a circle on the floor where something will happen. */
   mark(area: Omit<Area, 'id'>): void {
     this.change({ type: 'mark', area: { id: this.nextArea++, ...area } });
+  }
+
+  /** Gives HP back. @param from the player whose circle or box it was */
+  heal(target: Unit, hp: number, from?: Unit): void {
+    const before = target.hp;
+    target.hp = Math.min(target.def.hp, before + hp);
+    if (!this.over) this.tally.healed(target.hp - before, from);
   }
 
   /** Tells that a unit got something out of a box. */
@@ -330,7 +349,7 @@ export class World implements SkillApi {
     for (const u of this.units) {
       if (!u.alive || !isIn(u, area)) continue;
       if (u.team === team && this.healer(u) !== area) continue;
-      if (u.team === team) u.hp = Math.min(u.def.hp, u.hp + heal * TICK);
+      if (u.team === team) this.heal(u, heal * TICK, from);
       else this.damage(u, damage * TICK, from);
     }
   }

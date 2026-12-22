@@ -27,6 +27,12 @@ export const RESPAWN = {
   distance: 2.2,
 };
 
+/** Who hurt someone this many seconds before their death gets the kill, if they were the last to do so, or an assist. */
+export const CREDIT_TIME = 10;
+
+/** The star on the result screen goes to who has the most points: these, and one for each HP of damage and healing. */
+export const BEST = { kill: 100, assist: 50 };
+
 /** Who a tap aims at. */
 export const TAP = {
   /** false: the nearest enemy, whoever it is. true: a skeleton only if no player is in sight. */

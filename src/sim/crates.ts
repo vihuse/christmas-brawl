@@ -43,15 +43,18 @@ export class Crates {
       world.change({ type: 'taken', drop: id, kind, at });
       for (const u of world.units) {
         const shares = u.alive && u.team === unit.team && u.kind.usesThings && distance(u, unit) <= BOXES.shareWithin;
-        if ((u === unit || shares) && this.give(u, kind)) world.got(u, kind);
+        if ((u === unit || shares) && this.give(u, kind, unit)) world.got(u, kind);
       }
     }
     this.refill('normal', dt);
     this.refill('barrels', dt);
   }
 
-  /** @returns whether it did anything: a heal does nothing at full HP */
-  private give(unit: Unit, kind: DropKind): boolean {
+  /**
+   * @param taker who picked it up
+   * @returns whether it did anything: a heal does nothing at full HP
+   */
+  private give(unit: Unit, kind: DropKind, taker: Unit): boolean {
     const buff = (status: StatusKind, { time, share }: { time: number; share: number }) => {
       this.world.applyStatus(unit, { kind: status, time, amount: share });
       return true;
@@ -59,7 +62,7 @@ export class Crates {
     const { hp, superCharge } = unit;
     switch (kind) {
       case 'heal':
-        unit.hp = Math.min(unit.def.hp, unit.hp + unit.def.hp * BOXES.heal.share);
+        this.world.heal(unit, unit.def.hp * BOXES.heal.share, taker);
         return unit.hp > hp;
       case 'speed':
         return buff('haste', BOXES.speed);

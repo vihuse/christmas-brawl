@@ -159,6 +159,7 @@ export class OnlineMatch implements Play {
       units: base.units,
       all: base.all,
       places: base.places,
+      scores: base.scores,
       resultFor: (team) => base.resultFor(team),
       hasPlayer: (team) => base.players.some((u) => u.team === team && (u.alive || this.coming.has(u.id))),
       locate: (unit) => this.locate(unit),
@@ -187,6 +188,7 @@ export class OnlineMatch implements Play {
     this.newest = { snapshot, units: new Map(snapshot.units.map((u) => [u[0], u])) };
     this.snapshots.push(this.newest);
     this.bodies = snapshot.units.filter((u) => u[5] > 0 && collide(this.me, this.units[u[0]])).map(([id, x, z]) => ({ x, z, r: this.units[id].def.radius }));
+    for (const [id, kills, deaths, assists, damage, healing] of snapshot.scores ?? []) Object.assign(this.world.scores[id], { kills, deaths, assists, damage, healing });
     this.pending.push(...snapshot.events);
     this.shots.receive(snapshot);
     // At once, because my unit is ahead of the server: it must not bump into what is gone.

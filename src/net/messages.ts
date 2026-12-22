@@ -12,7 +12,7 @@ import type { SimEvent } from '../sim/world';
 import type { LobbyPlan } from './lobby';
 
 /** Goes up when an old page could not play with a new server. The page then has to reload. */
-export const PROTOCOL = 13;
+export const PROTOCOL = 14;
 
 /** The server sends a snapshot after every this many sim steps: 15 per second. */
 export const SNAPSHOT_EVERY = 2;
@@ -63,6 +63,9 @@ export type WireUnit = [
 ];
 /** `special` is 1 for the shot of a skill, 0 for a basic attack. `left` is how far it can still fly. */
 export type WireShot = [id: number, owner: number, special: 0 | 1, x: number, z: number, dx: number, dz: number, left: number];
+
+/** Of one player: `Score` with whole numbers. */
+export type WireScore = [unit: number, kills: number, deaths: number, assists: number, damage: number, healing: number];
 
 /** Who is in the room and what they picked. Comes after every change. */
 export interface RoomMessage {
@@ -133,6 +136,8 @@ export interface Snapshot {
   shots: WireShot[];
   events: [tick: number, event: SimEvent][];
   places: [Team, number][];
+  /** Only if it changed. The receiver's own; those of everyone once the receiver has a result. */
+  scores?: WireScore[];
   /** The receiver's own unit, complete, so that it can be predicted. Null once its body is gone. */
   me: SavedUnit | null;
 }
