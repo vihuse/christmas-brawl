@@ -65,10 +65,11 @@ export const COMBAT = {
   dualwield_chop: [{ clip: 'Melee_Dualwield_Attack_Chop' }],
   spellcast_shoot: [{ clip: 'Ranged_Magic_Shoot' }],
   spellcast_area: [{ clip: 'Ranged_Magic_Raise' }],
+  dualwield_stab: [{ clip: 'Melee_Dualwield_Attack_Stab' }],
+  put_down: [{ clip: 'PickUp' }],
   // Future champions:
   spellcast_charge: [{ clip: 'Ranged_Magic_Spellcasting', loop: true }],
   '2h_spin': [{ clip: 'Melee_2H_Attack_Spin' }],
-  dualwield_stab: [{ clip: 'Melee_Dualwield_Attack_Stab' }],
   throw: [{ clip: 'Throw' }],
 } satisfies Record<string, AnimStep[]>;
 export type CombatKey = keyof typeof COMBAT;
@@ -114,6 +115,7 @@ export const WEAPONS = {
   crossbowBolt: `${folder('weapons')}/arrow_crossbow.gltf`,
   knightShield: `${folder('weapons')}/shield_badge_color.gltf`,
   knightSword: `${folder('weapons')}/sword_1handed.gltf`,
+  dagger: `${folder('weapons')}/dagger.gltf`,
   barbarianAxe: `${folder('weapons')}/axe_1handed.gltf`,
   spellbook: `${folder('weapons')}/spellbook_open.gltf`,
   skeletonStaff: `${folder('weapons')}/Skeleton_Staff.gltf`,
@@ -179,6 +181,22 @@ export const CHARACTERS = {
     dyes: [{ from: 285, to: 4, strongerThan: 0.2, hue: 276, strength: 0.62, light: [1, 0.04, 0.6] }],
     basic: 'spellcast_shoot',
     skill: 'spellcast_area',
+  },
+  /** Trapper champion: the hooded Rogue in black, without his cape. */
+  trapper: {
+    url: `${folder('characters')}/Rogue_Hooded.glb`,
+    attachments: [
+      { weapon: 'dagger', bone: BONES.handRight },
+      { weapon: 'dagger', bone: BONES.handLeft },
+    ],
+    without: ['RogueHooded_Cape'],
+    dyes: [
+      // Green becomes black, brown leather dark grey.
+      { from: 60, to: 200, strongerThan: 0.1, hue: 255, strength: 0.14, light: [0.38, 0.02, 0.24] },
+      { from: 0, to: 60, strongerThan: 0.15, darkerThan: 0.5, hue: 255, strength: 0.1, light: [0.6, 0.02, 0.34] },
+    ],
+    basic: 'dualwield_stab',
+    skill: 'put_down',
   },
 } satisfies Record<string, CharacterAsset>;
 export type CharacterKey = keyof typeof CHARACTERS;

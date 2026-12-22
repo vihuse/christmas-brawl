@@ -55,6 +55,15 @@ export const HEALING = {
   bravedAbove: 0.4,
 };
 
+/** What bots do about traps. They see one from as close as a player does. */
+export const TRAPS = {
+  /** How often it notices one that it sees, and walks around it. A player would not always do so either. */
+  notices: 0.4,
+  /** It puts one while an enemy player is this close, also while it runs away, but not this close to another one of its team. */
+  within: 7,
+  apart: 2,
+};
+
 /** Nobody in sight: what it looks for. Low on HP it does not, because attacking would stop its healing. */
 export const HUNT = {
   /** With this share of its HP, or with more friends than enemies nearby, it goes after whom it last saw before it fetches a box. */

@@ -1,7 +1,7 @@
 // A computer player. It sees what a person in its place would see and returns an
 // Intent, like the touch controls do. It has no other way to act on the World.
 import { BOXES, type DropKind } from '../data/arena';
-import { AMBUSH, BOT, CAUTIOUS, CHARACTERS, ESCAPE, FLANK, HEALING, HELPERS, HOLD, HUNT, KITE, NATURE, OLD_CHARACTERS, PLANS, TEAM, type Character, type Choice } from '../data/bots';
+import { AMBUSH, BOT, CAUTIOUS, CHARACTERS, ESCAPE, FLANK, HEALING, HELPERS, HOLD, HUNT, KITE, NATURE, OLD_CHARACTERS, PLANS, TEAM, TRAPS, type Character, type Choice } from '../data/bots';
 import { aimReach } from '../data/types';
 import type { Area, Crate } from './arena';
 import { canHit, Escape, inSight } from './botEscape';
@@ -13,12 +13,12 @@ import { bushAt, type BushPatch } from './map';
 import { SHOT_CORE } from './projectiles';
 import { seededRandom, type Random } from './random';
 import { BODY_FIT, direction, Steering } from './steering';
-import { canSee } from './targeting';
+import { canSee, seesTrap } from './targeting';
 import { collide, IDLE, type Intent, type Unit } from './unit';
 import { STEP, type World } from './world';
 
 /** What a bot needs to know: a World, or the copy of one that an online client keeps. */
-export type BotView = Pick<World, 'map' | 'arena' | 'units' | 'solids' | 'paths'>;
+export type BotView = Pick<World, 'map' | 'arena' | 'units' | 'solids' | 'paths' | 'traps'>;
 
 /** Close enough to a place to call it reached. */
 const ARRIVED = 1.2;
@@ -90,6 +90,8 @@ export class Bot {
   private readonly steering = new Steering();
   /** For circles on the floor, which come on top of what it does. One for both would turn to and fro between the two. */
   private readonly toCircle = new Steering();
+  /** The traps of enemies that it has seen, as circles to stay out of. Null: it did not notice that one. */
+  private readonly foundTraps = new Map<number, Area | null>();
   /** When `toCircle` was last used, by its own clock. */
   private circledAt = -Infinity;
   /** The circle it goes around, on which side, and until when at least. */
@@ -187,6 +189,7 @@ export class Bot {
     const intent = plan === 'retreat' || plan === 'hide' || plan === 'hold' ? this.leave(me, enemy, plan, world) : this.engage(me, enemy, helped, world);
     if (me.casting) return intent;
     if (this.needsHelpers(me, world)) return { ...intent, attack: false, skill: true };
+    if (this.setsTrap(me, world)) return { ...intent, attack: false, skill: true };
     const circle = this.healingCircle(me, world);
     if (circle) return { ...intent, attack: false, skill: true, ...circle };
     const heals = this.goHeal(me, intent, world);
@@ -198,6 +201,30 @@ export class Bot {
     const effect = me.def.skill?.effect;
     if (effect?.kind !== 'summon' || !me.skillReady || me.status.has('spawnShield')) return false;
     return world.units.filter((u) => u.owner === me.id && u.alive).length < effect.most;
+  }
+
+  /** Leaves a trap while an enemy is near: where they fight, or behind it while it runs. */
+  private setsTrap(me: Unit, world: BotView): boolean {
+    if (me.def.skill?.effect.kind !== 'trap' || !me.skillReady || me.status.has('spawnShield')) return false;
+    if (world.traps.some((t) => t.team === me.team && apart(t, me) < TRAPS.apart)) return false;
+    return world.units.some((u) => u.alive && u.team !== me.team && u.kind.player && apart(u, me) <= TRAPS.within && canSee(me.team, u, world.units));
+  }
+
+  /** The circles on the floor, and the traps of enemies that it noticed. */
+  private dangers(me: Unit, { arena, traps, units }: BotView): readonly Area[] {
+    let found: Area[] | null = null;
+    for (const t of traps) {
+      if (t.team === me.team || !seesTrap(me.team, t, units)) continue;
+      let area = this.foundTraps.get(t.id);
+      if (area === undefined) {
+        const { team, x, z, radius } = t;
+        // Ids below 0 are never those of circles.
+        area = this.random() < TRAPS.notices ? { id: -t.id, kind: 'heal', x, z, radius, left: Infinity, damage: 0, breaksCover: false, field: { team, heal: 0, damage: 1 } } : null;
+        this.foundTraps.set(t.id, area);
+      }
+      if (area) (found ??= [...arena.areas]).push(area);
+    }
+    return found ?? arena.areas;
   }
 
   /** Where its own circle that heals is worth it: on a team mate or itself, moved a little towards the enemy, so that it hurts them too. */
@@ -395,7 +422,7 @@ export class Bot {
   /** Runs out of a circle on the floor, and does not walk into one. @param heals it is on its way to a circle of its team, or in it */
   private stayOutOfCircles(me: Unit, intent: Intent, heals: boolean, world: BotView): Intent {
     // One that heals itself stays for that, also if an enemy's circle is over its own.
-    const areas = world.arena.areas.filter((a) => !(a.field && heals) && !this.ignores(me, a));
+    const areas = this.dangers(me, world).filter((a) => !(a.field && heals) && !this.ignores(me, a));
     const inside = areas.find((a) => apart(a, me) < a.radius + CLEAR_OF);
     this.inDanger = inside ? this.inDanger + STEP : 0;
     // In a dead end it goes on, or it would stand in there.

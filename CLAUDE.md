@@ -36,7 +36,7 @@ Before you work on one of these, read its file. Change it too when you change ho
 - **New lobby and menus built**: a fixed grid with a small × or a + on every place or team, champions that face the player and attack when picked. **The user tests it on the phone.**
 - **Review done** ([docs/review.md](docs/review.md)): findings 1, 2, 3, 7, 8 and 10 are built, **the user tests them on the phone**. 4, 5 and 6 are built
   with M9.2.
-- **Release steps 1 and 2 built**: MissingNo online, scores, the new end screen. **The user tests them on the phone.**
+- **Release steps 1 to 3 built**: MissingNo online, scores, the new end screen, the Trapper. **The user tests them on the phone, tunes the Trapper and gives him a name.**
 - **Next, after the release:** finding 9 in its own session, once the user has tested locking the phone and coming back. Then M9.2 step 6, and the order in
   [docs/roadmap.md](docs/roadmap.md). Target: about 2 minutes per match with real players, tuned by the
   user from real matches. Bot matches only find crashes and endless matches.
@@ -119,7 +119,7 @@ Vite + TypeScript + three.js.
 - Stats are data in `src/data/champions.ts`; its top comment explains each one. The user tunes balance by hand: do not change
   those values unasked. Every range must fit on a 20:9 phone, about 15 units; a test fails if not.
 - The Archer is ranged and stuns, the Tank is melee and has a shield, the Barbarian is melee and has a frenzy, the Healer is ranged and puts a
-  circle that heals her team, the Necromancer is ranged and raises up to 3 skeletons. Circles of one team do not add up, or matches of Healers would never end. Specials charge by hits; there are no cooldowns.
+  circle that heals her team, the Necromancer is ranged and raises up to 3 skeletons, the Trapper is melee and leaves traps. Circles of one team do not add up, or matches of Healers would never end. Specials charge by hits; there are no cooldowns.
 - Using a special empties its charge, and so does death. An uncharged one does nothing, also not to the controls.
 - Healing: after 4 s without attacking and without taking damage, 8% of max HP per second. Dealing damage does not reset it.
 - The last team standing wins. In teams the dead come back after 10 s, in teams of 3 after 15 s, beside a living mate. A team is out
@@ -128,6 +128,7 @@ Vite + TypeScript + three.js.
 - A unit is a player or a helper (skeleton, later clone and boss). `UnitKind` in `src/data/helpers.ts` says what counts: ask it, never "is this a skeleton?".
   Helpers wait in a reserve from the start (`World.summon`), so numbers of units never change. Skeletons have no time limit: their
   team is out only once they are dead too. Players walk through the helpers of their own team (`collide`), enemies do not.
+- Traps are known only to their own team and to enemies within 2.5 units (`seesTrap`). Never tell others about them, so no `ArenaEvent`s.
 - Give `applyStatus` a source for anything that deals damage over time.
 - A skill is data plus one function per effect kind in `src/sim/skills.ts`. Add a kind there for new sorts of skill.
 
@@ -154,8 +155,8 @@ Vite + TypeScript + three.js.
 - Text fields need `user-select: text`, because the page turns selection off.
 
 ### Text that players see
-- "Special", never skill or super. The Tank is "Gregor", the Archer "HikkenDJ", the Barbarian "L4k3met0", the Healer "Judini" and the Necromancer "MissingNo". Code, docs
-  and logs keep `tank`, `archer`, `barbarian`, `healer`, `necromancer` and their own names.
+- "Special", never skill or super. The Tank is "Gregor", the Archer "HikkenDJ", the Barbarian "L4k3met0", the Healer "Judini", the Necromancer "MissingNo" and the Trapper "Trapper" for now. Code, docs
+  and logs keep `tank`, `archer`, `barbarian`, `healer`, `necromancer`, `trapper` and their own names.
 - A champion shows a name, numbers and one "Special" line, all written from the data by `src/ui/championCard.ts`. No descriptions
   or flavour text. A new status kind needs its words there.
 - The user edits the names of bots in `src/data/botNames.ts`.

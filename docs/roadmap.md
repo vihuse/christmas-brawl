@@ -89,14 +89,15 @@ some should wait in bushes.
 - Support: stays near a team mate.
 
 ## Champions
-Archer, Tank, Barbarian, Healer and Necromancer (only against bots) exist. **Show a lineup of the looks from the game camera, and get an OK, before building any champion.**
+Archer, Tank, Barbarian, Healer, Necromancer and Trapper exist. **Show a lineup of the looks from the game camera, and get an OK, before building any champion.**
 
 **First batch (M9):**
 | Champion | Look | What it does | |
 | --- | --- | --- | --- |
-| Necromancer | Purple Skeleton Mage | Summons up to 3 skeletons | built, only against bots |
+| Necromancer | Purple Skeleton Mage | Summons up to 3 skeletons | built |
+| Trapper | Hooded Rogue in black, two daggers | Traps that poison and slow | built, needs a name |
 | Healer | Orange hair, white and green, open spellbook | A circle that heals team mates and hurts enemies | built |
-| Shadow | Hooded, all black | Throws daggers from range; the special makes clones | later, special undecided |
+| Shadow | Needs another look: the Trapper has the black one | Throws daggers from range; the special makes clones | later, special undecided |
 | Barbarian | Bear hat, two axes | Frenzy that is stronger at low HP | built |
 
 **Second batch**, specials not decided:

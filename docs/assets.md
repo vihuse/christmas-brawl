@@ -27,6 +27,7 @@ hand-written notes live in `docs/assets-notes.md` and are copied in below.
 | Skeleton warrior | `Melee_1H_Attack_Slice_Diagonal` | none |
 | Skeleton archer | `Ranged_2H_Shoot` | none |
 | Necromancer | `Ranged_Magic_Shoot` | `Ranged_Magic_Raise` |
+| Trapper | `Melee_Dualwield_Attack_Stab`, the daggers are out at 0.45 s | `PickUp` |
 
 Slots for future champions (the pack's 1.1 names differ from the older KayKit names):
 
@@ -34,7 +35,6 @@ Slots for future champions (the pack's 1.1 names differ from the older KayKit na
 |---|---|
 | `spellcast_charge` | `Ranged_Magic_Spellcasting` (loop) |
 | `2h_spin` | `Melee_2H_Attack_Spin` |
-| `dualwield_stab` | `Melee_Dualwield_Attack_Stab` |
 | `throw` | `Throw` |
 
 Notes:

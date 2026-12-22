@@ -1,7 +1,8 @@
 import { BOXES } from '../data/arena';
-import { TAP } from '../data/rules';
+import { TAP, TRAP_SEEN } from '../data/rules';
 import type { Arena } from './arena';
 import { segmentHitsBox, type Box, type Vec2 } from './collision';
+import type { Trap } from './traps';
 import type { Team, Unit } from './unit';
 
 /** A unit in a bush is seen from this close. */
@@ -18,8 +19,16 @@ const ASSIST = { extraRange: 1, angleDeg: 45 };
 export function canSee(team: Team, target: Unit, units: readonly Unit[]): boolean {
   if (target.unseen) return false;
   if (target.team === team || !target.bush || !target.alive || target.revealed > 0) return true;
+  return findsAt(team, target, REVEAL_DISTANCE, units);
+}
+
+/** Whether a team knows about a trap: its own always, one of an enemy only from near. Drawing, bots and the server all use this rule. */
+export const seesTrap = (team: Team, trap: Trap, units: readonly Unit[]): boolean => trap.team === team || findsAt(team, trap, TRAP_SEEN, units);
+
+/** Whether someone of a team who finds hidden things is this close to a place. */
+function findsAt(team: Team, at: Vec2, distance: number, units: readonly Unit[]): boolean {
   for (const u of units) {
-    if (u.team === team && u.alive && u.kind.findsHidden && Math.hypot(target.x - u.x, target.z - u.z) <= REVEAL_DISTANCE) return true;
+    if (u.team === team && u.alive && u.kind.findsHidden && Math.hypot(at.x - u.x, at.z - u.z) <= distance) return true;
   }
   return false;
 }

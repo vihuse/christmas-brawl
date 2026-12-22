@@ -10,6 +10,7 @@ import type { Circle, Vec2 } from '../sim/collision';
 import { bushAt, type ArenaMap } from '../sim/map';
 import { reserve } from '../sim/match';
 import { damp } from '../sim/movement';
+import type { Trap } from '../sim/traps';
 import { collide, CORPSE_TIME, type Intent, type Team, type Unit, type UnitActions } from '../sim/unit';
 import { isArenaEvent, STEP, World, type SimEvent, type WorldView } from '../sim/world';
 import { guessIntent } from './inputQueue';
@@ -86,6 +87,8 @@ export class OnlineMatch implements Play {
   /** Those of others. */
   private readonly others: readonly Unit[];
   private readonly shots: OnlineShots;
+  /** Those that the server tells this team about. */
+  private readonly traps: Trap[] = [];
   /** The step my unit is in: early enough for its inputs to reach the server in time. */
   private readonly commands = new Timeline(0.8, EARLY);
   /** The step the others are drawn in. */
@@ -161,6 +164,7 @@ export class OnlineMatch implements Play {
       places: base.places,
       scores: base.scores,
       resultFor: (team) => base.resultFor(team),
+      traps: this.traps,
       hasPlayer: (team) => base.players.some((u) => u.team === team && (u.alive || this.coming.has(u.id))),
       locate: (unit) => this.locate(unit),
       get projectiles() {
@@ -189,6 +193,11 @@ export class OnlineMatch implements Play {
     this.snapshots.push(this.newest);
     this.bodies = snapshot.units.filter((u) => u[5] > 0 && collide(this.me, this.units[u[0]])).map(([id, x, z]) => ({ x, z, r: this.units[id].def.radius }));
     for (const [id, kills, deaths, assists, damage, healing] of snapshot.scores ?? []) Object.assign(this.world.scores[id], { kills, deaths, assists, damage, healing });
+    if (snapshot.traps) this.traps.splice(0, Infinity, ...snapshot.traps.flatMap(([id, owner, x, z, armed]): Trap[] => {
+      const { team, def } = this.units[owner];
+      const effect = def.skill?.effect;
+      return effect?.kind === 'trap' ? [{ id, owner, team, x, z, radius: effect.radius, arming: armed ? 0 : effect.arm }] : [];
+    }));
     this.pending.push(...snapshot.events);
     this.shots.receive(snapshot);
     // At once, because my unit is ahead of the server: it must not bump into what is gone.

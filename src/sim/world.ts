@@ -19,6 +19,7 @@ import { Scores, type Score } from './scores';
 import { castSkill, type SkillApi } from './skills';
 import { TICK } from './status';
 import { canSee, type Locate } from './targeting';
+import { Traps, type Trap, type TrapEffect } from './traps';
 import { collide, CORPSE_TIME, IDLE, Unit, type Intent, type Team } from './unit';
 
 /**
@@ -71,7 +72,7 @@ export type UnitEvent =
   | { type: 'got'; unit: number; kind: DropKind };
 
 /** What is needed to draw a match and to aim in it. Offline the World itself, online a copy of the server's. */
-export type WorldView = Pick<World, 'map' | 'arena' | 'solids' | 'units' | 'all' | 'projectiles' | 'places' | 'resultFor' | 'hasPlayer' | 'scores'> & {
+export type WorldView = Pick<World, 'map' | 'arena' | 'solids' | 'units' | 'all' | 'projectiles' | 'traps' | 'places' | 'resultFor' | 'hasPlayer' | 'scores'> & {
   locate?: Locate;
 };
 
@@ -130,6 +131,7 @@ export class World implements SkillApi {
   private comings = 0;
   private readonly tally: Scores;
   private readonly shots = new Projectiles();
+  private readonly floor = new Traps();
   private readonly crates: Crates | null = null;
   private readonly meteors: Meteors | null = null;
   private nextArea = 1;
@@ -180,6 +182,11 @@ export class World implements SkillApi {
     return this.shots.live;
   }
 
+  /** All of them. Who may know which one says `seesTrap`. */
+  get traps(): readonly Trap[] {
+    return this.floor.live;
+  }
+
   /** What each player did so far, by unit id. It stops with the match. */
   get scores(): readonly Score[] {
     return this.tally.list;
@@ -223,6 +230,7 @@ export class World implements SkillApi {
     this.shots.step(dt, this.solids, this.units, this.impacts);
     this.crates?.step(dt);
     this.meteors?.step(dt);
+    this.floor.step(dt, this.units, this.caught);
     this.stepAreas(dt);
     this.rankTeams();
     this.bringBack(dt);
@@ -284,8 +292,9 @@ export class World implements SkillApi {
   /**
    * @param amount before shields
    * @param from who did it, if it was a unit
+   * @param charges false for poison, which charges nothing, also if it kills a skeleton
    */
-  damage(target: Unit, amount: number, from?: Unit): void {
+  damage(target: Unit, amount: number, from?: Unit, charges = true): void {
     if (!target.alive) return;
     const taken = amount * target.status.damageRate;
     const before = target.hp;
@@ -297,15 +306,26 @@ export class World implements SkillApi {
       target.reveal();
     }
     this.events.push({ type: 'hit', unit: target.id, amount: taken });
-    if (!target.alive) this.fall(target, from);
+    if (!target.alive) this.fall(target, from, charges);
   }
 
-  private fall(unit: Unit, by?: Unit): void {
+  private fall(unit: Unit, by?: Unit, charges = true): void {
     unit.die();
     if (!this.over) this.tally.fell(unit);
     this.events.push({ type: 'death', unit: unit.id, by: by?.id });
-    if (by?.kind.player && by.team !== unit.team && unit.kind.killCharge > 0) by.charge(unit.kind.killCharge);
+    if (charges && by?.kind.player && by.team !== unit.team && unit.kind.killCharge > 0) by.charge(unit.kind.killCharge);
   }
+
+  setTrap(owner: Unit, effect: TrapEffect): void {
+    this.floor.put(owner, effect);
+  }
+
+  /** Someone stepped on a trap. */
+  private readonly caught = (unit: Unit, { owner }: Trap): void => {
+    const from = this.all[owner];
+    const effect = from.def.skill?.effect;
+    if (effect?.kind === 'trap') for (const status of effect.statuses) this.applyStatus(unit, status, from);
+  };
 
   /** Breaks the rocks and bushes whose middle is in a circle. Walls never break. */
   breakCover(at: Vec2, radius: number): void {
@@ -371,6 +391,7 @@ export class World implements SkillApi {
     if (area.field) return;
     if (crate !== undefined) this.change({ type: 'crateGone', crate, at });
     if (area.breaksCover) this.breakCover(at, radius);
+    this.floor.destroy(at, radius);
     const from = this.all.find((u) => u.id === by);
     for (const u of this.units) if (Math.hypot(u.x - x, u.z - z) <= radius) this.damage(u, area.damage, from);
     this.crates?.hitAround(at, radius, by, Infinity);
@@ -498,7 +519,7 @@ export class World implements SkillApi {
   private stepStatus(unit: Unit, dt: number): void {
     const { damage, healing, source } = unit.status.step(dt);
     if (healing > 0) unit.hp = Math.min(unit.def.hp, unit.hp + healing);
-    if (damage > 0) this.damage(unit, damage, source);
+    if (damage > 0) this.damage(unit, damage, source, false);
   }
 
   private strike(attacker: Unit): void {

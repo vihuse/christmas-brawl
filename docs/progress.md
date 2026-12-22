@@ -3,6 +3,13 @@
 One entry per milestone, newest first. How things work now is in `CLAUDE.md`.
 Everything before M7 is in [progress-old.md](progress-old.md).
 
+## Release, step 3: the Trapper (2026-12-22)
+- A sixth champion, `trapper`, with everything from the plan. He plays offline, online, as a bot and at random. `PROTOCOL` 15.
+- What the plan did not say, all in `champions.ts`: 4 stabs, one back every 0.5 s, 0.22 s between two, an arc of 90 degrees, and a trap catches within 0.9 of its middle.
+- Traps are in snapshots and not in the `ArenaEvent`s, because all players get those. The prediction of the own unit did not change. In tests with lines of 80 and 200 ms the slow corrects it
+  by less than 0.75 units, once, and no frame jumps.
+- In the hands of bots he is the weakest: they win 33% of duels and hardly any free-for-all of 8 with him. Not tuned: that is the user's.
+
 ## Release, step 2: scores and end screen (2026-12-22)
 - The simulation counts kills, deaths, assists, damage and healing (`src/sim/scores.ts`), so they are the same offline and online. The server sends only the own ones until the own team
   is out. `PROTOCOL` 14.

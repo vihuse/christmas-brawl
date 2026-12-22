@@ -151,7 +151,7 @@ class FakePlayer {
       this.doneAt = -1;
       this.bot = new Bot(match.me.id, this.seed + Date.now());
       const { world } = match;
-      this.view = { map: world.map, arena: world.arena, units: world.units, solids: world.solids, paths: world.arena.paths };
+      this.view = { map: world.map, arena: world.arena, units: world.units, solids: world.solids, paths: world.arena.paths, traps: world.traps };
       this.log(`match on, as ${match.me.def.name}`);
     };
     client.hello({ key: this.key, name: this.name, champion: this.champion, guest: true });

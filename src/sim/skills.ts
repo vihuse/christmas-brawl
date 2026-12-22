@@ -3,6 +3,7 @@
 import type { Shot, SkillEffect, StatusEffect } from '../data/types';
 import type { Area } from './arena';
 import type { Vec2 } from './collision';
+import type { TrapEffect } from './traps';
 import type { Unit } from './unit';
 
 /** What skills may do to the world. */
@@ -12,6 +13,8 @@ export interface SkillApi {
   mark(area: Omit<Area, 'id'>): void;
   /** Brings a helper of a unit, which has at most so many at a time. */
   summon(owner: Unit, most: number): void;
+  /** Leaves a trap where a unit stands. */
+  setTrap(owner: Unit, effect: TrapEffect): void;
   /** Hits every box and barrel that a circle touches. */
   hitCrates(by: Unit, at: Vec2, radius: number, hits: number): void;
 }
@@ -22,6 +25,7 @@ const EFFECTS: { [K in SkillEffect['kind']]: (effect: Extract<SkillEffect, { kin
   summon: ({ count, most }, unit, api) => {
     for (let i = 0; i < count; i++) api.summon(unit, most);
   },
+  trap: (effect, unit, api) => api.setTrap(unit, effect),
   area: ({ time, heal, damage, boxHits }, unit, api) => {
     const { aim } = unit.def.skill!;
     if (aim.kind !== 'circle') throw new Error(`The special of "${unit.def.name}" needs the aim 'circle'`);

@@ -171,10 +171,17 @@ Stats and skills are data (hp, speed, radius, model, tint, scale, basic, skill)
    Basic: a slow ball of light, medium range, 3 ammo. Special: raises a skeleton between him and the nearest enemy, never in his way, charged by 3 basic hits on players. Not aimed: a tap. Up to 3 live, a new one
    replaces the oldest. A hit by a skeleton on a player counts as a third of his own (`specialHitCharge`), not while he is dead. They fight on after his death.
 
+6. TRAPPER: hooded Rogue in black, no cape, two daggers.
+   Basic: fast stabs, short range, 4 in a row. Special: a trap at his feet, charged by 4 basic hits. Not aimed: a tap.
+   - `src/sim/traps.ts`. It works after `arm` seconds. The first enemy on it, also a skeleton, gets the `statuses` (poison and slow), and it is gone. Someone under a
+     spawn shield walks over it. Meteors and barrels destroy those that they touch. It stays after his death. He has at most 4, a fifth replaces the oldest.
+   - His team always sees it. Enemies see it faintly from within `TRAP_SEEN` (`rules.ts`): `seesTrap` in `targeting.ts` is the only rule. That is why traps are not in the `Arena`, whose events everyone gets.
+   - Poison is his damage, and a kill by it his kill, but it charges nothing, also not by killing a skeleton.
+
 ## Names and text
 - Players see "Special", never skill or super. Code names can stay.
-- Players see the Tank as "Gregor", the Archer as "HikkenDJ", the Barbarian as "L4k3met0", the Healer as "Judini" and the Necromancer as
-  "MissingNo" (`name` in `champions.ts`). Code, docs and logs say `tank`, `archer`, `barbarian`, `healer` and `necromancer`.
+- Players see the Tank as "Gregor", the Archer as "HikkenDJ", the Barbarian as "L4k3met0", the Healer as "Judini", the Necromancer as
+  "MissingNo" and the Trapper as "Trapper" until he gets a name (`name` in `champions.ts`). Code, docs and logs say `tank`, `archer`, `barbarian`, `healer`, `necromancer` and `trapper`.
 - Names over the units: `Match.names` (`src/sim/names.ts`), by unit id, for the whole match. Those of bots come from `src/data/botNames.ts`, which
   the user edits. Online the server picks them and sends them in `start`. `Hud` draws them behind all HP bars, only for units in `shown`, so never for someone hidden.
 - A champion shows a name, numbers and one "Special" line, all written from the data by

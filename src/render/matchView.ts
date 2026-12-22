@@ -4,7 +4,8 @@ import type { DropKind } from '../data/arena';
 import { aimReach } from '../data/types';
 import type { Vec2 } from '../sim/collision';
 import { crateState } from '../sim/crates';
-import { canSee } from '../sim/targeting';
+import { canSee, seesTrap } from '../sim/targeting';
+import type { Trap } from '../sim/traps';
 import type { Team, Unit } from '../sim/unit';
 import { isArenaEvent, type SimEvent, type WorldView } from '../sim/world';
 import type { ArenaEvent } from '../sim/arena';
@@ -19,6 +20,7 @@ import { MeteorView } from './meteor';
 import { ProjectileViews, weaponHeight } from './projectileViews';
 import { SpawnMarks } from './spawnMarks';
 import { teamColor } from './teamColors';
+import { TrapViews } from './trapViews';
 import { UnitView } from './unitView';
 import { Vfx } from './vfx';
 
@@ -61,6 +63,7 @@ export class MatchView {
   private readonly vfx: Vfx;
   private readonly marks: SpawnMarks;
   private readonly areas = new AreaMarks();
+  private readonly traps = new TrapViews();
   private readonly meteor = new MeteorView();
   private readonly crates: CrateViews;
   private readonly projectiles: ProjectileViews;
@@ -101,7 +104,7 @@ export class MatchView {
     this.marks = new SpawnMarks(this.vfx);
     this.projectiles = new ProjectileViews(lib, this.vfx);
     this.view = new TopDownCamera(map.halfWidth, map.halfDepth);
-    scene.add(this.arena.group, this.projectiles.group, this.marks.group, this.areas.group, this.crates.group, this.meteor.mesh, this.indicator.group, this.vfx.group);
+    scene.add(this.arena.group, this.projectiles.group, this.marks.group, this.areas.group, this.traps.group, this.crates.group, this.meteor.mesh, this.indicator.group, this.vfx.group);
     this.show(world, me);
   }
 
@@ -124,6 +127,7 @@ export class MatchView {
     this.vfx.clear();
     this.marks.clear();
     this.crates.clear();
+    this.traps.clear();
     this.hold.clear();
     // Helpers in reserve too: making a view during the match would stutter.
     for (const unit of world.all) if (!unit.kind.player || world.units.includes(unit)) this.add(unit);
@@ -179,6 +183,7 @@ export class MatchView {
     const { arena } = world;
     this.crates.update(arena.crates, dt);
     this.areas.update(arena.areas, this.team);
+    this.traps.update(world.traps, this.team, this.isTrapSeen, dt);
     for (const area of arena.areas) if (area.field) vfx.field(area, area.field.team === this.team);
     const falling = this.meteor.update(arena.areas);
     if (falling) vfx.burn(falling);
@@ -218,6 +223,8 @@ export class MatchView {
     this.view.follow(pose, this.look, this.hold.update(wanted, this.skillShot(), pose, dt), dt);
     vfx.draw(this.camera);
   }
+
+  private readonly isTrapSeen = (trap: Trap) => seesTrap(this.team, trap, this.world.units);
 
   private readonly isOut = (team: Team) => this.world.resultFor(team) !== 'playing';
 

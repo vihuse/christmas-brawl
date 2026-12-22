@@ -18,13 +18,13 @@ commit per point, a deploy to `main` after each step. `release` is not touched u
   damage, healing. My row marked, a star for the best. It fits 8 players on a 20:9 phone. fps numbers only with debug on. Pictures for the user.
 
 ## Step 3. New champion, key `trapper`, shown as "Trapper" until the user gives a name
-- [ ] Look: hooded Rogue in black, no cape, two daggers. The Shadow idea gets another look later.
-- [ ] 150 HP, speed 5.6. Basic: fast stabs, 16 damage, range 2.4.
-- [ ] Special: puts a trap at his feet, armed after 1 s. The first enemy who steps on it is poisoned (15 damage per second for 4 s) and 40% slower for
+- [x] Look: hooded Rogue in black, no cape, two daggers. The Shadow idea gets another look later.
+- [x] 150 HP, speed 5.6. Basic: fast stabs, 16 damage, range 2.4.
+- [x] Special: puts a trap at his feet, armed after 1 s. The first enemy who steps on it is poisoned (15 damage per second for 4 s) and 40% slower for
   2 s. It stays until used, at most 4, a fifth replaces the oldest. Charged by 4 hits. Poison charges nothing.
-- [ ] His team always sees his traps. Enemies see one only faintly within 2.5 units, and the server does not send them the others. Skeletons set them
+- [x] His team always sees his traps. Enemies see one only faintly within 2.5 units, and the server does not send them the others. Skeletons set them
   off, meteors and barrels destroy them. Bots only know what a player can see.
-- [ ] All values as data. He works everywhere the others do. The slow feels smooth online.
+- [x] All values as data. He works everywhere the others do. The slow feels smooth online.
 
 If something here gets risky, the Trapper is left out.
 

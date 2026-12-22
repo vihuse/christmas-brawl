@@ -15,7 +15,7 @@ import { CHAMPIONS, type ChampionKey } from '../data/champions';
 import { matchName } from '../data/modes';
 import type { ChampionPick } from '../data/picks';
 import type { UnitDef } from '../data/types';
-import { canSee } from '../sim/targeting';
+import { canSee, seesTrap } from '../sim/targeting';
 import type { ArenaMap } from '../sim/map';
 import { Match } from '../sim/match';
 import type { Intent, Unit } from '../sim/unit';
@@ -34,7 +34,7 @@ import {
   type RoomPlayer,
   type ServerMessage,
   type Snapshot,
-  type WireScore,
+  type WireScore, type WireTrap,
   type WireShot,
   type WireUnit,
 } from './messages';
@@ -121,6 +121,8 @@ interface Player extends Omit<RoomPlayer, 'away' | 'champion'> {
   events: Snapshot['events'];
   /** The last scores that they got, as text. */
   scored: string;
+  /** The traps as last sent, likewise. */
+  trapped: string;
 }
 
 type SavedPlayer = Pick<Player, 'id' | 'key' | 'guest' | 'name' | 'champion' | 'team' | 'awaySince' | 'hiddenSince' | 'asleep' | 'ready' | 'heard'>;
@@ -353,7 +355,7 @@ export class Room {
   }
 
   private player(saved: SavedPlayer): Player {
-    return { ...saved, heard: saved.heard ?? this.now(), hiddenSince: saved.hiddenSince ?? null, asleep: saved.asleep ?? false, missed: false, line: null, unit: null, playing: false, lastInput: 0, inputs: new InputQueue(), activity: new ActivityWatch(), events: [], scored: '' };
+    return { ...saved, heard: saved.heard ?? this.now(), hiddenSince: saved.hiddenSince ?? null, asleep: saved.asleep ?? false, missed: false, line: null, unit: null, playing: false, lastInput: 0, inputs: new InputQueue(), activity: new ActivityWatch(), events: [], scored: '', trapped: '' };
   }
 
   private seat(line: Line, player: Player | null): Seat {
@@ -590,7 +592,7 @@ export class Room {
   /** Shows a player the match, from its start or in the middle of it. */
   private enter(player: Player): void {
     const { teams } = this;
-    Object.assign(player, { playing: true, missed: false, inputs: new InputQueue(), events: [], scored: '' });
+    Object.assign(player, { playing: true, missed: false, inputs: new InputQueue(), events: [], scored: '', trapped: '' });
     this.send(player, {
       t: 'start',
       match: this.matchId,
@@ -675,6 +677,10 @@ export class Room {
     const scored = JSON.stringify(scores);
     const isNew = scored !== player.scored;
     player.scored = scored;
+    const traps = world.traps.filter((t) => seesTrap(me.team, t, units)).map(({ id, owner, x, z, arming }): WireTrap => [id, owner, round(x), round(z), arming > 0 ? 0 : 1]);
+    const trapped = JSON.stringify(traps);
+    const otherTraps = trapped !== player.trapped;
+    player.trapped = trapped;
     this.send(player, {
       t: 'snap',
       match: this.matchId,
@@ -689,6 +695,7 @@ export class Room {
       events: player.events,
       places: [...places],
       ...(isNew && { scores }),
+      ...(otherTraps && { traps }),
       me: units.includes(me) ? me.save() : null,
     });
     player.events = [];
