@@ -187,70 +187,53 @@
 .screen .pill.on { background: #ffd23f; color: #241f38; }
 .screen .pill.extra.on { background: #7be0a0; }
 .screen .pill:disabled:not(.on) { opacity: 0.4; cursor: default; }
-/* Two rows with all places, equally high for every kind of match. */
+/* All places, in the same space for every kind of match: 4 x 2 places, 4 teams of 2 or 2 teams of 3 side by side. */
 .screen .teams {
+  --face: clamp(44px, min(16vh, 8vw), 96px);
   display: grid;
   grid-template: repeat(2, minmax(0, 1fr)) / repeat(4, minmax(0, 1fr));
-  gap: 6px 8px;
+  gap: 8px;
   width: 100%;
   max-width: 920px;
-  height: clamp(156px, 46vh, 300px);
+  height: clamp(156px, 48vh, 320px);
 }
-.screen .teams.size2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.screen .teams.size3 { grid-template-columns: minmax(0, 1fr); }
-.screen .team { display: flex; border: 3px solid var(--team); border-radius: 12px; box-sizing: border-box; background: #3d3560; }
-.screen .team.off { border-color: color-mix(in srgb, var(--team) 40%, #5a5185); background: #3d356066; }
-.screen .team.off .slots { opacity: 0.45; }
-.screen .title { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: 68px; font-size: 13px; }
-.screen .team .join { width: 60px; min-height: 44px; border-radius: 14px; background: #5a5185; font-size: 15px; font-weight: 700; }
-.screen .slots { display: flex; flex: 1; min-width: 0; }
+.screen .teams.size2 { --face: clamp(40px, min(14.5vh, 7.5vw), 92px); grid-template-rows: minmax(0, 1fr); }
+.screen .teams.size3 { --face: clamp(50px, min(19vh, 10vw), 120px); grid-template: minmax(0, 1fr) / repeat(2, minmax(0, 1fr)); }
+.screen .team { position: relative; display: flex; flex-direction: column; min-width: 0; padding: 0; border: 1.5px solid var(--team); border-radius: 12px; box-sizing: border-box; background: #352e55; }
+.screen .team.off { align-items: center; justify-content: center; border-style: dashed; border-color: #7d779a; background: none; color: #a9a1cc; font-size: 30px; font-weight: 400; line-height: 1; }
+/* A small cross in the corner, with room for a thumb around it. */
+.screen .turn.x { position: absolute; top: 0; right: 0; display: flex; align-items: flex-start; justify-content: flex-end; width: 44px; height: 44px; padding: 5px 9px; background: none; font-size: 18px; line-height: 1; color: #a9a1cc; }
+.screen .title { display: flex; flex: none; align-items: center; gap: 8px; height: 34px; padding-left: 11px; font-size: 13px; color: #c9c3e2; }
+.screen .team .join { position: relative; min-height: 26px; padding: 0 12px; border-radius: 13px; background: #5a5185; color: #fff; font-size: 13px; font-weight: 700; }
+/* It looks smaller than what a thumb can hit. */
+.screen .team .join::after { content: ''; position: absolute; inset: -9px -6px; }
+.screen .slots { display: flex; flex: 1; min-height: 0; }
+.screen .size2 .slots { flex-direction: column; padding-bottom: 4px; }
 .screen .slot {
-  position: relative;
   display: flex;
   flex: 1 1 0;
-  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 2px;
+  gap: 9px;
   min-width: 0;
-  padding: 0 3px;
-  border-radius: 9px;
+  min-height: 0;
+  padding: 0 6px 0 10px;
   box-sizing: border-box;
   background: none;
-  font-size: clamp(12px, 3.6vh, 17px);
+  font-size: clamp(13px, 4vh, 18px);
+  text-align: left;
 }
-.screen .slot .face { width: clamp(30px, 10vh, 64px); }
-.screen .slot span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.12; }
-.screen .slot small { display: block; overflow: hidden; text-overflow: ellipsis; font-size: 0.85em; font-weight: 400; opacity: 0.75; }
-/* Says that a tap changes it. */
-.screen button.slot .face { box-shadow: 0 0 0 2px #fff9; }
-.screen .slot.me .face { box-shadow: 0 0 0 2px #ffd23f; }
-.screen .slot.me { font-weight: 700; background: #ffffff1c; }
-.screen .slot.away { opacity: 0.5; }
-.screen .face.nobody { border: 2px dashed #fff8; box-sizing: border-box; background: none; }
-/* Beside the face, so that nothing moves when it comes. */
-.screen .slot :is(.check, em) { position: absolute; top: 4px; left: calc(50% + clamp(17px, 5.6vh, 36px)); font-size: 1.1em; font-style: normal; line-height: 1; }
-.screen .slot em { font-size: 0.8em; }
-/* The whole right end of a place turns it on or off, always there. */
-.screen .switch {
-  display: flex;
-  flex: none;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  width: 58px;
-  padding: 0;
-  background: none;
-  font-size: 13px;
-  font-weight: 700;
-}
-.screen .switch i { position: relative; width: 42px; height: 24px; border-radius: 12px; background: #17132a; box-shadow: inset 0 0 0 2px #fff6; }
-.screen .switch i::after { content: ''; position: absolute; left: 4px; top: 4px; width: 16px; height: 16px; border-radius: 50%; background: #fff; }
-.screen .switch[aria-checked='true'] i { background: #3fae6a; }
-.screen .switch[aria-checked='true'] i::after { left: 22px; }
-.screen .switch:disabled { opacity: 0.35; cursor: default; }
-.screen .check { color: #7be08a; }
+.screen .size3 .slot { flex-direction: column; justify-content: center; gap: 6px; padding: 0 4px 6px; text-align: center; }
+.screen .portrait { position: relative; flex: none; display: block; }
+.screen .slot .face { width: var(--face); font-size: calc(var(--face) * 0.55); }
+.screen .who { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.2; font-weight: 600; }
+.screen .who small { display: block; overflow: hidden; text-overflow: ellipsis; font-size: 0.85em; font-weight: 400; opacity: 0.7; }
+.screen .slot.me .face { box-shadow: 0 0 0 3px #ffd23f; }
+.screen .slot.away :is(.face, .who) { opacity: 0.45; }
+/* Host, ready and away sit on the face. */
+.screen .portrait :is(.crown, .check, em) { position: absolute; font-style: normal; line-height: 1; }
+.screen .crown { top: -5px; left: -5px; padding: 2px 4px; border-radius: 9px; background: #2c2644; color: #ffd23f; font-size: 13px; }
+.screen .check { right: -5px; bottom: -4px; padding: 3px 5px; border-radius: 10px; background: #7be08a; color: #241f38; font-size: 13px; }
+.screen .portrait em { left: 50%; bottom: -3px; translate: -50% 0; padding: 2px 7px 3px; border-radius: 9px; background: #17132a; font-size: 12px; font-weight: 600; }
 .screen .top .share { margin-left: auto; margin-right: 150px; min-height: 44px; border-radius: 22px; background: #5a5185; font-weight: 700; }
 
 /* The button stays in the middle, whatever it and the hint say. */

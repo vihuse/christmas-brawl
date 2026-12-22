@@ -32,7 +32,7 @@ Before you work on one of these, read its file. Change it too when you change ho
   values.** In a room with others nobody can pick him until step 2 (`BOTS_ONLY` in `picks.ts`).
 - **Feedback from 1 v 1 built**: Judini's circle (boxes, stick with an X, still camera), Gregor's 5 hits, two new drops, 15 s effects.
   **The user tests it on the PC and the phone.**
-- **New lobby and menus built**: a fixed grid with a switch on every place or team, champions that face the player and attack when picked. **The user tests it on the phone.**
+- **New lobby and menus built**: a fixed grid with a small × or a + on every place or team, champions that face the player and attack when picked. **The user tests it on the phone.**
 - **Review done** ([docs/review.md](docs/review.md)): findings 1, 2, 3, 7, 8 and 10 are built, **the user tests them on the phone**. 5 and 6 are built
   with M9.2. 4 comes with its step 2.
 - **Next:** finding 9 in its own session, once the user has tested locking the phone and coming back. Then M9.2 step 2 (online), step 6, and the order in

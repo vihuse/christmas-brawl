@@ -44,8 +44,9 @@ The rules that always count are in `CLAUDE.md`. Change this file when you change
   They face the player and stand in their idle clip, never turned away. A tap marks a window with `data-attack`, and its champion attacks once,
   as in a match. Over the lobby the champions stay for `PICKED_TIME` after a tap, so that this is seen.
 - Home has the champions over the whole width, so that six and Random fit on a 20:9 phone, and the numbers and the ways into a game below.
-- The lobby has the same size in every mode, and nothing in it moves: `.teams` always has two rows, of 4 places, 2 teams or 1 team. The switch is
-  at the right end of each place or team, and its space stays where there is none, such as for guests. Text that changes must not change the width of anything.
+- The lobby has the same size in every mode, and nothing in it moves: `.teams` always has the same size, with 4 x 2 places, 4 teams of 2 or 2 teams of 3
+  side by side. The host has a small × in the corner of a place or team that is on, with 44 px to tap, and a dashed one with a + that is tapped as a whole when it is off. Guests see
+  the same without them. The crown, "ready" and "away" sit on the face, so that nothing moves when they come. Text that changes must not change the width of anything.
 - The name is changed at home only. In the lobby a tap on the own face, or as host on that of a bot, opens the champion
   grid. Faces are pictures that `ChampionStage.takeFaces` takes once, as `--face-tank` and so on in the styles.
 - `src/ui/mobileShell.ts` asks for fullscreen on a phone held sideways, and the match waits.
