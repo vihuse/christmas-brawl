@@ -1,6 +1,5 @@
 import type * as THREE from 'three';
 import type { AssetLibrary } from '../assets/loader';
-import type { DropKind } from '../data/arena';
 import { aimReach } from '../data/types';
 import type { Vec2 } from '../sim/collision';
 import { crateState } from '../sim/crates';
@@ -22,7 +21,7 @@ import { SpawnMarks } from './spawnMarks';
 import { teamColor } from './teamColors';
 import { TrapViews } from './trapViews';
 import { UnitView } from './unitView';
-import { Vfx } from './vfx';
+import { Vfx, type IconKind } from './vfx';
 
 /** A unit as drawn this frame, for the HP bars. */
 export interface ShownUnit {
@@ -40,7 +39,7 @@ export interface ShownMate {
   at: Vec2;
 }
 
-/** Seconds that the picture of what a unit got from a box stays over it. */
+/** Seconds that the picture of what a unit got from a box, or of a trap that caught it, stays over it. */
 const GIFT_TIME = 1.4;
 
 /** Damage that the player can see. */
@@ -77,8 +76,8 @@ export class MatchView {
   readonly mates: ShownMate[] = [];
   /** Damage numbers to show for this frame's events. The same array every frame. */
   readonly hits: ShownHit[] = [];
-  /** Who just got something from a box, and for how long that has been shown. */
-  private readonly gifts: { view: UnitView; kind: DropKind; age: number }[] = [];
+  /** Who just got something from a box or was caught by a trap, and for how long that has been shown. */
+  private readonly gifts: { view: UnitView; kind: IconKind; age: number }[] = [];
   /** Seconds that the picture should stand still from now on, for a heavy hit. */
   hitStop = 0;
   /** Where the camera leans to with the mouse. It stands still while a circle is aimed. */
@@ -271,14 +270,26 @@ export class MatchView {
         // One that heals just runs out.
         if (e.kind === 'heal') return;
         vfx.blast(e.at, e.radius);
-        const { x, z } = this.followed.pose;
-        if (Math.hypot(e.at.x - x, e.at.z - z) <= IMPACT_RANGE) this.view.shake();
+        this.shakeAt(e.at);
       }
     }
   }
 
+  private shakeAt(at: Vec2): void {
+    const { x, z } = this.followed.pose;
+    if (Math.hypot(at.x - x, at.z - z) <= IMPACT_RANGE) this.view.shake();
+  }
+
+  private onTrap({ at, radius, caught }: Extract<SimEvent, { type: 'trapBlast' }>): void {
+    this.traps.explode(at, radius);
+    this.vfx.venom(at, radius);
+    this.shakeAt(at);
+    for (const view of this.units) if (caught.includes(view.unit.id)) this.gifts.push({ view, kind: 'trap', age: 0 });
+  }
+
   private onEvent(e: SimEvent): void {
     if (isArenaEvent(e)) return this.onArenaEvent(e);
+    if (e.type === 'trapBlast') return this.onTrap(e);
     // Who comes back into a match may not have seen that unit yet.
     if (e.type === 'respawnSoon') this.marks.show(e.unit, e.team, e.at, teamColor(e.team, this.team));
     else if (e.type === 'respawn') this.marks.hide(e.unit);

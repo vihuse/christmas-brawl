@@ -22,6 +22,8 @@ const SINK_TIME = 0.8;
 const HIDE_RATE = 12;
 /** Seconds a unit is white after a hit, fading out. */
 const FLASH_TIME = 0.14;
+/** How green a poisoned unit is, and how much that goes up and down. */
+const POISONED = { least: 0.4, more: 0.25, rate: 7, fade: 8 };
 /** Seconds in which a unit that comes back grows to its size, and a bit over it on the way. */
 const POP_TIME = 0.35;
 
@@ -154,7 +156,10 @@ export class UnitView {
     // That of a new skeleton is only a glow, see `Vfx.status`.
     const shield = unit.alive && unit.kind.player ? unit.status.left('shield') : 0;
     this.bubble.update(spawn || shield, spawn > 0, dt);
-    const { uHidden, uFlash } = this.look;
+    const { uHidden, uFlash, uPoison } = this.look;
+    const poison = unit.status.left('poison');
+    const green = poison > 0 && unit.alive ? POISONED.least + POISONED.more * Math.sin(poison * POISONED.rate) : 0;
+    uPoison.value += (green - uPoison.value) * damp(POISONED.fade, dt);
     uHidden.value += ((unit.bush && unit.alive ? 1 : 0) - uHidden.value) * damp(HIDE_RATE, dt);
     uFlash.value = Math.max(0, uFlash.value - dt / FLASH_TIME);
   }

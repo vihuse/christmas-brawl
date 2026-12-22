@@ -7,6 +7,8 @@ const COLOR_LEFT = 0.7;
 const EDGE_COLOR = 'vec3(0.80, 1.0, 0.78)';
 const EDGE_STRENGTH = 0.6;
 
+const POISON_COLOR = 'vec3(0.28, 0.95, 0.12)';
+
 /** Line around a unit, in units of its model. */
 const OUTLINE_WIDTH = 0.035;
 
@@ -18,8 +20,10 @@ export interface UnitLook {
   uFlash: { value: number };
   /** From 0 to 1 while the unit fades in, after it came out of hiding. */
   uShow: { value: number };
+  /** How green it is while it is poisoned, from 0 to 1. */
+  uPoison: { value: number };
 }
-export const plainLook = (): UnitLook => ({ uHidden: { value: 0 }, uFlash: { value: 0 }, uShow: { value: 1 } });
+export const plainLook = (): UnitLook => ({ uHidden: { value: 0 }, uFlash: { value: 0 }, uShow: { value: 1 }, uPoison: { value: 0 } });
 
 /** Gives a character from the loader the cartoon look: flat light and an outline. */
 export function dressUnit(root: THREE.Object3D, look: UnitLook): void {
@@ -43,7 +47,7 @@ function unitMaterial(source: THREE.MeshStandardMaterial, look: UnitLook): THREE
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, look);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uHidden;\nuniform float uFlash;\nuniform float uShow;')
+      .replace('#include <common>', '#include <common>\nuniform float uHidden;\nuniform float uFlash;\nuniform float uShow;\nuniform float uPoison;')
       .replace(
         '#include <opaque_fragment>',
         `${DITHER}
@@ -51,6 +55,7 @@ function unitMaterial(source: THREE.MeshStandardMaterial, look: UnitLook): THREE
         float rim = pow(1.0 - abs(dot(normalize(normal), normalize(vViewPosition))), 4.0);
         outgoingLight = mix(outgoingLight, mix(vec3(grey), outgoingLight, ${COLOR_LEFT.toFixed(2)}), uHidden);
         outgoingLight = mix(outgoingLight, ${EDGE_COLOR}, uHidden * rim * ${EDGE_STRENGTH.toFixed(2)});
+        outgoingLight = mix(outgoingLight, ${POISON_COLOR} * (0.35 + grey), uPoison);
         outgoingLight = mix(outgoingLight, vec3(1.0), uFlash);
         #include <opaque_fragment>`,
       );

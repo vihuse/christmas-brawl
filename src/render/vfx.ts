@@ -6,7 +6,10 @@ import type { Vec2 } from '../sim/collision';
 import type { Unit } from '../sim/unit';
 import { ParticlePool } from './particles';
 import { DROP_ICONS, EDGE as EDGE_COLOR } from './dropIcons';
-import { plusGeometry, starGeometry } from './shapes';
+import { plusGeometry, starGeometry, trapGeometry } from './shapes';
+
+/** The pictures that can stand over a unit. */
+export type IconKind = DropKind | 'trap';
 
 const color = (hex: number) => new THREE.Color(hex);
 /** Glow of a heavy shot: yours or an enemy's. */
@@ -34,6 +37,12 @@ const FURY_SIZE = { normal: 3, low: 5.2 };
 const EDGE = color(EDGE_COLOR);
 const STAR = color(0xffc21a);
 const STAR_EDGE = color(0x6b3200);
+/** Of a trap: its explosion, and who is caught. */
+const VENOM = color(0x5fe02a);
+const VENOM_DARK = color(0x2c8a12);
+const MIRE = color(0x2f8fe8);
+/** Size of a puff, for those that have to be seen in a fight. */
+const PUFF_SIZE: Partial<Record<StatusKind, number>> = { poison: 1.5, slow: 1.2 };
 
 /** Colour of the small puffs a status gives off. Stun and shield have their own effects. */
 const PUFFS: Partial<Record<StatusKind, THREE.Color>> = {
@@ -74,8 +83,8 @@ export class Vfx {
   private readonly glow: ParticlePool;
   private readonly stars: ParticlePool;
   private readonly pluses: ParticlePool;
-  /** The picture of each drop. */
-  private readonly icons: Record<DropKind, { pool: ParticlePool; color: THREE.Color }>;
+  /** The picture of each drop, and of a trap. */
+  private readonly icons: Record<IconKind, { pool: ParticlePool; color: THREE.Color }>;
   private readonly pools: ParticlePool[];
   private time = 0;
   private puffTimer = 0;
@@ -92,12 +101,13 @@ export class Vfx {
     );
     this.stars = new ParticlePool(starGeometry(), new THREE.MeshBasicMaterial({ ...flat, depthTest: false }), 96);
     this.pluses = new ParticlePool(plusGeometry(), new THREE.MeshBasicMaterial({ ...flat, depthTest: false }), 64);
+    const signs = (shape: THREE.BufferGeometry) => new ParticlePool(shape, new THREE.MeshBasicMaterial({ ...flat, depthTest: false }), 32);
     const icon = (kind: DropKind, pool?: ParticlePool) => {
       const { shape, color: hex } = DROP_ICONS[kind];
-      return { pool: pool ?? new ParticlePool(shape(), new THREE.MeshBasicMaterial({ ...flat, depthTest: false }), 32), color: color(hex) };
+      return { pool: pool ?? signs(shape()), color: color(hex) };
     };
     // The plus and the star have other uses too.
-    this.icons = { heal: icon('heal', this.pluses), speed: icon('speed'), damage: icon('damage'), ammo: icon('ammo'), special: icon('special', this.stars) };
+    this.icons = { heal: icon('heal', this.pluses), speed: icon('speed'), damage: icon('damage'), ammo: icon('ammo'), special: icon('special', this.stars), trap: { pool: signs(trapGeometry()), color: VENOM } };
     this.pools = [...new Set([this.glow, this.stars, this.pluses, ...Object.values(this.icons).map((i) => i.pool)])];
     this.group.add(...this.pools.map((p) => p.mesh));
   }
@@ -191,8 +201,8 @@ export class Vfx {
     this.glow.add({ x: at.x, y: 0.8, z: at.z, size: 4, color, life: 0.25 });
   }
 
-  /** What a unit just got, big over it, for one frame. It follows the unit. @param age from 0 to 1 */
-  gift(at: Vec2, scale: number, kind: DropKind, age: number): void {
+  /** What a unit just got, or that a trap caught it, big over it, for one frame. It follows the unit. @param age from 0 to 1 */
+  gift(at: Vec2, scale: number, kind: IconKind, age: number): void {
     const { pool, color } = this.icons[kind];
     // Pops in too big, settles, and shrinks away at the end.
     const size = scale * 1.1 * (1 + 0.6 * Math.max(0, 1 - age * 6)) * Math.min(1, (1 - age) * 5);
@@ -248,6 +258,19 @@ export class Vfx {
     }
     this.glow.add({ x: at.x, y: 0.6, z: at.z, size: radius * 3, color: FIRE, life: 0.3 });
     this.glow.add({ x: at.x, y: 0.8, z: at.z, size: radius * 2.2, color: CORE, life: 0.2 });
+  }
+
+  /** A trap goes off: green clouds that fly to the edge of its circle and stop there. The circle itself is in TrapViews. */
+  venom(at: Vec2, radius: number): void {
+    for (let i = 0; i < 32; i++) {
+      const a = (i / 32) * Math.PI * 2 + Math.random() * 0.2;
+      const life = 0.35 + Math.random() * 0.2;
+      // The outer half gets as far as the edge, no further.
+      const s = ((i % 2 ? 0.95 : 0.3 + Math.random() * 0.5) * radius) / life;
+      this.glow.add({ x: at.x, y: 0.4, z: at.z, vx: Math.cos(a) * s, vy: i % 2 ? 0.6 : 2 + Math.random() * 3, vz: Math.sin(a) * s, size: i % 2 ? 1.6 : 2.2, color: i % 3 ? VENOM : VENOM_DARK, life });
+    }
+    this.glow.add({ x: at.x, y: 0.7, z: at.z, size: radius * 2.4, color: VENOM, life: 0.3 });
+    this.glow.add({ x: at.x, y: 0.9, z: at.z, size: radius * 1.2, color: CORE, life: 0.15 });
   }
 
   /** A rock, a bush or a box goes to pieces. */
@@ -368,6 +391,8 @@ export class Vfx {
       this.glow.add({ x: at.x, y: size * 0.3, z: at.z, size, color: FURY });
       if (low) this.flame(at, unit.def.scale);
     }
+    // Around its feet, as if the floor held it.
+    if (unit.status.has('slow')) this.glow.add({ x: at.x, y: 0.25, z: at.z, size: 3.4 * unit.def.scale * (1 + 0.08 * Math.sin(this.time * 8)), color: MIRE });
     if ((unit.regenerating || healed) && this.plusNow) {
       const side = () => (Math.random() - 0.5) * 1.3;
       this.pluses.add({ x: at.x + side(), y: 0.9, z: at.z + side(), vy: 1.7, size: 0.75, color: HEAL, life: 1.1 });
@@ -377,7 +402,7 @@ export class Vfx {
       const puff = PUFFS[kind];
       if (!puff) continue;
       const side = () => (Math.random() - 0.5) * 1.2;
-      this.glow.add({ x: at.x + side(), y: 0.6, z: at.z + side(), vy: 1.8, size: 0.8, color: puff, life: 0.7 });
+      this.glow.add({ x: at.x + side(), y: 0.6, z: at.z + side(), vy: 1.8, size: PUFF_SIZE[kind] ?? 0.8, color: puff, life: 0.7 });
     }
   }
 }

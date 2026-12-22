@@ -1,0 +1,27 @@
+/* Below the respawn countdown, which has the line at the top. */
+.trap-note {
+  position: absolute;
+  left: 50%;
+  top: calc(14px + clamp(30px, 10.5vh, 62px) + env(safe-area-inset-top));
+  translate: -50%;
+  box-sizing: border-box;
+  max-width: 50%;
+  padding: 3px 12px;
+  overflow: hidden;
+  border-radius: 12px;
+  background: #1f4d10e0;
+  color: #fff;
+  font-size: clamp(15px, 4.6vh, 24px);
+  font-weight: 700;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  animation: trap-note 0.2s ease-out;
+}
+.trap-note[hidden] { display: none; }
+.trap-note b { color: #a6f26d; }
+@keyframes trap-note { from { scale: 0.6; opacity: 0; } }
+/* On a phone that line is free while nobody waits. On a computer the keys are there. */
+@media (pointer: coarse) {
+  .respawn-count[hidden] ~ .trap-note { top: calc(8px + env(safe-area-inset-top)); }
+}

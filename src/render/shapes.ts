@@ -32,6 +32,16 @@ export function swordGeometry(): THREE.BufferGeometry {
   return new THREE.ShapeGeometry(new THREE.Shape(corners.map(([x, y]) => new THREE.Vector2(x, y))));
 }
 
+/** Open jaws with teeth from the side, 1 unit wide, like the picture of the special. */
+export function trapGeometry(): THREE.BufferGeometry {
+  const bowl = Array.from({ length: 13 }, (_, i) => {
+    const a = Math.PI + (i / 12) * Math.PI;
+    return [Math.cos(a) * 0.5, Math.sin(a) * 0.34 - 0.04];
+  });
+  const teeth = Array.from({ length: 9 }, (_, i) => [0.4 - i * 0.1, i % 2 ? -0.04 : 0.36]);
+  return new THREE.ShapeGeometry(new THREE.Shape([...bowl, ...teeth].map(([x, y]) => new THREE.Vector2(x, y))));
+}
+
 /** Three bullets side by side that point up, 1 unit wide. */
 export function bulletsGeometry(): THREE.BufferGeometry {
   const bullet = [[-0.13, -0.46], [0.13, -0.46], [0.13, 0.14], [0.08, 0.34], [0, 0.46], [-0.08, 0.34], [-0.13, 0.14]];

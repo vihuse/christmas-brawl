@@ -2,6 +2,7 @@
 // the own team are solid, on a blue disc. One of an enemy is a faint shape, only while it is put.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import type { Vec2 } from '../sim/collision';
 import type { Trap } from '../sim/traps';
 import type { Team } from '../sim/unit';
 import { hullOf, OUTLINE_LAYER, outlineMaterial, TOON_STEPS } from './toon';
@@ -14,6 +15,9 @@ const POISON = 0x6fd62f;
 const OWN = 0x2f7dff;
 const FAINT = 0.6;
 const TEETH = 10;
+/** The green circle of an explosion: seconds in which it grows, and in which it fades. */
+const BLAST = { grows: 0.12, time: 0.75, most: 6, disc: 0.45, edge: 0.95 };
+const VENOM = 0x4fc41c;
 /** Seconds in which one opens its jaws, once it works. */
 const OPENS = 0.2;
 /** How flat it lies before that. */
@@ -41,6 +45,14 @@ function jaws(): THREE.BufferGeometry {
   return mergeGeometries(parts)!;
 }
 
+interface Blast {
+  group: THREE.Group;
+  disc: THREE.MeshBasicMaterial;
+  edge: THREE.MeshBasicMaterial;
+  radius: number;
+  age: number;
+}
+
 export class TrapViews {
   readonly group = new THREE.Group();
   private readonly own: THREE.InstancedMesh;
@@ -49,6 +61,8 @@ export class TrapViews {
   /** How far each one is open, by its id: 0 to 1. */
   private readonly open = new Map<number, number>();
   private readonly place = new THREE.Object3D();
+  /** Used again, the oldest first. */
+  private readonly blasts: Blast[] = [];
 
   constructor() {
     const shape = jaws();
@@ -65,14 +79,46 @@ export class TrapViews {
       mesh.count = 0;
     }
     this.group.add(this.own, this.discs, this.faint);
+    const [flat, ring] = [new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2), new THREE.RingGeometry(0.92, 1, 40).rotateX(-Math.PI / 2)];
+    for (let i = 0; i < BLAST.most; i++) {
+      const [disc, edge] = [new THREE.MeshBasicMaterial({ ...clear, color: VENOM }), new THREE.MeshBasicMaterial({ ...clear, color: VENOM })];
+      const group = new THREE.Group();
+      group.add(new THREE.Mesh(flat, disc), new THREE.Mesh(ring, edge));
+      group.visible = false;
+      this.blasts.push({ group, disc, edge, radius: 1, age: BLAST.time });
+      this.group.add(group);
+    }
   }
 
   clear(): void {
     this.open.clear();
+    for (const blast of this.blasts) blast.age = BLAST.time;
+  }
+
+  /** Shows how far an explosion reached. */
+  explode({ x, z }: Vec2, radius: number): void {
+    const blast = this.blasts.shift()!;
+    this.blasts.push(blast);
+    blast.group.position.set(x, 0.05, z);
+    Object.assign(blast, { radius, age: 0 });
+  }
+
+  private stepBlasts(dt: number): void {
+    for (const blast of this.blasts) {
+      const { group, disc, edge, radius } = blast;
+      group.visible = blast.age < BLAST.time;
+      if (!group.visible) continue;
+      group.scale.setScalar(radius * Math.min(1, 0.3 + blast.age / BLAST.grows));
+      const left = 1 - Math.max(0, blast.age - BLAST.grows) / (BLAST.time - BLAST.grows);
+      disc.opacity = BLAST.disc * left;
+      edge.opacity = BLAST.edge * left;
+      blast.age += dt;
+    }
   }
 
   /** @param isSeen whether the player's team knows about a trap */
   update(traps: readonly Trap[], mine: Team, isSeen: (trap: Trap) => boolean, dt: number): void {
+    this.stepBlasts(dt);
     let [own, faint] = [0, 0];
     for (const trap of traps) {
       if (!isSeen(trap)) continue;

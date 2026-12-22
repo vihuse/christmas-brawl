@@ -31,6 +31,7 @@ import { copyText } from './ui/perf';
 import { RespawnCount } from './ui/respawnCount';
 import { ScoreLine } from './ui/scoreLine';
 import { scoreRows } from './ui/scoreTable';
+import { TrapNote } from './ui/trapNote';
 import { canShare, placeName, Screens, type LobbyActions, type LobbyView, type ReadyButton } from './ui/screens';
 import { storage } from './ui/storage';
 import { SkillIcon } from './ui/skillIcon';
@@ -152,6 +153,7 @@ export class Game {
   private readonly respawnCount: RespawnCount;
   private readonly mateFaces: MateFaces;
   private readonly scoreLine: ScoreLine;
+  private readonly trapNote: TrapNote;
   private readonly screens: Screens;
   private phase: Phase = 'menu';
   /** The last setup of this player without friends: where a new room starts from, and the game if the server is away. */
@@ -246,6 +248,7 @@ export class Game {
     this.respawnCount = new RespawnCount(overlay);
     this.mateFaces = new MateFaces(overlay);
     this.scoreLine = new ScoreLine(overlay);
+    this.trapNote = new TrapNote(overlay);
     this.screens = new Screens(overlay);
     onGameKey((e) => {
       if (e.repeat || this.phase === 'menu') return;
@@ -729,6 +732,7 @@ export class Game {
     this.mateFaces.update(hope ? this.view.mates : NO_MATES, this.camera, frameTime);
     this.scoreLine.update(inMatch ? world.scores[me.id] : null, Math.max(1, this.teams.length - world.places.size), this.teams[0] > 1);
     this.followScores(frameTime);
+    this.trapNote.update(inMatch ? this.events : null, me, play.names, frameTime);
     this.updateStatus();
   }
 

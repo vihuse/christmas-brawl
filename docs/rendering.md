@@ -33,6 +33,8 @@ The rules that always count are in `CLAUDE.md`. Change this file when you change
 - `src/ui/perf.ts` is the fps line of every build, beside that button. Hidden unless debug numbers are on; it measures anyway. A tap opens all numbers, the quality button and "Copy stats". They close in menus
   and at the start of each match. Keep it clear of the sticks.
 - `src/render/trapViews.ts`: traps, instanced. Solid on a blue disc for the own team, a faint shape for an enemy's while it is put. They lie flat until they work.
+- A trap that goes off (`trapBlast`): a green circle as big as the explosion (`TrapViews.explode`), clouds that stop at its edge (`Vfx.venom`), and the picture of a trap over everyone it caught.
+  Poison makes a unit green (`uPoison` in `unitMaterial.ts`), slow puts a blue glow at its feet, and both have an icon beside the HP bar with the time left. The owner gets "Trap hit!" with the names (`src/ui/trapNote.ts`), also when it is off the screen.
 - `src/ui/scoreLine.ts` at the top right during a match: own kills, deaths (not in a free-for-all, here nor in the end table) and assists, and how many players or teams are left.
 - The result screen is a menu, so the arena is not drawn: my champion and my mates as live models, and a table of everyone (`src/ui/scoreTable.ts`) that goes on while others still
   fight. Eight rows fit on a phone 330 px high, also with debug numbers. The star is for the most `points` (`BEST` in `rules.ts`).
