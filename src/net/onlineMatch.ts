@@ -105,6 +105,8 @@ export class OnlineMatch implements Play {
   private readonly unsent: WireIntent[] = [];
   /** My unit has been where the server says. Who comes back starts somewhere else. */
   private placed: boolean;
+  /** Whose mark is on the ground: they come back whatever happens. By unit id. */
+  private readonly coming = new Set<number>();
   /** My unit just came back from the dead, and the picture does not know yet. */
   private back = false;
   /** Steps since something was sent. */
@@ -158,8 +160,7 @@ export class OnlineMatch implements Play {
       all: base.all,
       places: base.places,
       resultFor: (team) => base.resultFor(team),
-      // The server has no skeletons yet.
-      lastStand: () => null,
+      hasPlayer: (team) => base.players.some((u) => u.team === team && (u.alive || this.coming.has(u.id))),
       locate: (unit) => this.locate(unit),
       get projectiles() {
         return shots.live;
@@ -213,6 +214,7 @@ export class OnlineMatch implements Play {
     if (this.fresh) this.correct();
     if (this.back) {
       this.back = false;
+      this.coming.delete(this.me.id);
       this.join(this.me);
       events.push({ type: 'respawn', unit: this.me.id });
     }
@@ -505,6 +507,8 @@ export class OnlineMatch implements Play {
         this.diedAt.set(unit.id, tick);
       }
       if (comes) this.bringIn(unit);
+      if (e.type === 'respawnSoon') this.coming.add(unit.id);
+      else if (e.type === 'respawn') this.coming.delete(unit.id);
       if (!unit.unseen || e.type === 'death' || e.type === 'respawn' || e.type === 'respawnSoon') events.push(e);
       return false;
     });

@@ -4,7 +4,7 @@
 import type { DropKind } from '../data/arena';
 import { GUARD, type UnitKind } from '../data/helpers';
 import type { Extras } from '../data/modes';
-import { LAST_STAND, RESPAWN } from '../data/rules';
+import { RESPAWN } from '../data/rules';
 import type { Shot, StatusEffect, StatusKind, UnitDef } from '../data/types';
 import { Arena, type Area, type ArenaEvent, type Field } from './arena';
 import type { Box, Circle, Vec2 } from './collision';
@@ -70,7 +70,7 @@ export type UnitEvent =
   | { type: 'got'; unit: number; kind: DropKind };
 
 /** What is needed to draw a match and to aim in it. Offline the World itself, online a copy of the server's. */
-export type WorldView = Pick<World, 'map' | 'arena' | 'solids' | 'units' | 'all' | 'projectiles' | 'places' | 'resultFor' | 'lastStand'> & {
+export type WorldView = Pick<World, 'map' | 'arena' | 'solids' | 'units' | 'all' | 'projectiles' | 'places' | 'resultFor' | 'hasPlayer'> & {
   locate?: Locate;
 };
 
@@ -127,8 +127,6 @@ export class World implements SkillApi {
   /** When each helper came, as a number that only grows. */
   private readonly came = new Map<Unit, number>();
   private comings = 0;
-  /** How long the helpers of a team have fought on without a living player. */
-  private readonly standing = new Map<Team, number>();
   private readonly shots = new Projectiles();
   private readonly crates: Crates | null = null;
   private readonly meteors: Meteors | null = null;
@@ -192,10 +190,9 @@ export class World implements SkillApi {
     return [...this.places.values()].includes(1);
   }
 
-  /** Seconds that the helpers of a team still have after its last player fell, or null if none of that is so. Nobody of the team comes back then. */
-  lastStand(team: Team): number | null {
-    const time = this.standing.get(team);
-    return time === undefined || this.resultFor(team) !== 'playing' ? null : LAST_STAND - time;
+  /** A living player, or one that comes back in a moment. Without one only the helpers of a team fight on, and nobody of it comes back. */
+  hasPlayer(team: Team): boolean {
+    return this.players.some((u) => u.team === team && (u.alive || this.spots.has(u.id)));
   }
 
   /** @param intents by unit id; units without one do nothing */
@@ -218,7 +215,6 @@ export class World implements SkillApi {
     this.crates?.step(dt);
     this.meteors?.step(dt);
     this.stepAreas(dt);
-    this.stepLastStands(dt);
     this.rankTeams();
     this.bringBack(dt);
     this.units = this.units.filter((u) => {
@@ -370,23 +366,6 @@ export class World implements SkillApi {
   change(e: ArenaEvent): void {
     this.arena.apply(e);
     this.events.push(e);
-  }
-
-  /** A living player, or one that comes back in a moment. */
-  private hasPlayer(team: Team): boolean {
-    return this.players.some((u) => u.team === team && (u.alive || this.spots.has(u.id)));
-  }
-
-  /** Helpers without a living player fall after a while, or a match could go on for ever. */
-  private stepLastStands(dt: number): void {
-    if (this.over || this.all.length === this.players.length) return;
-    const teams = new Set(this.units.filter((u) => u.alive && !u.kind.player && u.kind.holds && !this.hasPlayer(u.team)).map((u) => u.team));
-    for (const team of teams) {
-      const time = (this.standing.get(team) ?? 0) + dt;
-      this.standing.set(team, time);
-      if (time < LAST_STAND - 1e-6) continue;
-      for (const u of this.units) if (u.team === team && u.alive) this.fall(u);
-    }
   }
 
   private rankTeams(): void {

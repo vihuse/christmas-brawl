@@ -103,8 +103,7 @@ The rules that always count are in `CLAUDE.md`. Change this file when you change
     (`Unit.box`, only if `helpsWithBoxes`); stay in his bush and keep still; follow him side by side while he runs; wander around him with stops,
     never all at once. Once he is dead they hunt the nearest enemy anywhere. They keep away from a barrel that the next hit sets off, but not in a fight. Values are in `GUARD`.
   - Nothing hurts a new one for `GUARD.shield` (1 s), also if it attacks: a `shield` status that `World.summon` gives. It stops shots meanwhile. Swings go through it, as through every unit.
-  - A team is out without living players and skeletons. Without players its skeletons fall after `LAST_STAND` (10 s); `World.lastStand` has the seconds left, for the line
-    at the top. They bring nobody back. Two teams that are gone in the same step share the place, so it can be a draw.
+  - A team is out without living players and skeletons. Skeletons have no time limit: they fight until something kills them. They bring nobody back. Two teams that are gone in the same step share the place, so it can be a draw.
   - They are solid for enemies and for each other. Players of their own team walk through them, without a push or a loss of speed (`collide` in `unit.ts`). They step aside only for the look.
   - Hits on them charge nothing, but killing one charges the special of the player who did it by a third of a hit (`killCharge`), also with a special, a circle or a barrel. Not if a skeleton did it. They take no drops, start no box, never hit a barrel and find nobody in bushes. A tap aims at them like at everyone; `TAP.prefersPlayers` in `rules.ts` changes that.
   - They have no spawn shield, name, HP bar, damage number or face, and the camera never follows one.

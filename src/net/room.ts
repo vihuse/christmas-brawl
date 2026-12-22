@@ -442,6 +442,8 @@ export class Room {
         if (message.match !== this.matchId || !player.unit || !player.playing) return;
         for (const wire of message.i) player.inputs.add(wire, this.tick + 1);
         player.lastInput = this.tick;
+        // Who only watches their skeletons can do nothing, but is there.
+        if (!player.guest && this.match && !this.match.world.hasPlayer(player.unit.team)) this.heard = this.tick;
         // Every one of them, so that the watch knows the last aim.
         for (const wire of message.i) if (player.activity.active(readIntent(wire)) && !player.guest) this.heard = this.tick;
         if (message.p !== undefined) this.send(player, { t: 'pong', id: message.p });

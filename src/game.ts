@@ -206,7 +206,9 @@ export class Game {
   private readonly hooks: PlayHooks = {
     intent: () => {
       const intent = this.controls.intent(this.play.world, this.play.me, this.aimPoint);
-      this.idleFor = this.activity.active(intent) ? 0 : this.idleFor + STEP;
+      const { world, me } = this.play;
+      // Who only watches their skeletons can do nothing.
+      this.idleFor = this.activity.active(intent) || !world.hasPlayer(me.team) ? 0 : this.idleFor + STEP;
       return intent;
     },
     stepped: () => this.view.step(),
@@ -712,10 +714,10 @@ export class Game {
     this.countDown();
     const { me, world } = play;
     const fighting = this.phase === 'playing' && world.resultFor(me.team) === 'playing';
-    const stand = fighting ? world.lastStand(me.team) : null;
-    if (stand !== null) this.respawnCount.update('Last chance:', stand, true);
-    else this.respawnCount.update('Respawn in', fighting && !me.alive ? me.respawnDelay - me.deadTime : null);
-    this.mateFaces.update(fighting && stand === null ? this.view.mates : NO_MATES, this.camera, frameTime);
+    // Without a living player nobody of the team comes back, also while its skeletons fight on.
+    const hope = fighting && world.hasPlayer(me.team);
+    this.respawnCount.update('Respawn in', hope && !me.alive ? me.respawnDelay - me.deadTime : null);
+    this.mateFaces.update(hope ? this.view.mates : NO_MATES, this.camera, frameTime);
     this.updateStatus();
   }
 

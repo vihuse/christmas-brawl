@@ -3,7 +3,7 @@ import { BOXES } from '../data/arena';
 import { CHAMPIONS } from '../data/champions';
 import { GUARD, PLAYER, SKELETON, SKELETON_DEF, type UnitKind } from '../data/helpers';
 import { arena01 } from '../data/maps/arena01';
-import { LAST_STAND, RESPAWN, TAP } from '../data/rules';
+import { RESPAWN, TAP } from '../data/rules';
 import { resolveCollisions } from './collision';
 import { parseMap } from './map';
 import { Match } from './match';
@@ -66,20 +66,19 @@ describe('the reserve', () => {
 });
 
 describe('a skeleton', () => {
-  it('holds its team for a while after the last player died, and then falls', () => {
+  it('holds its team without any limit after the last player died, until something kills it', () => {
     const { world, run, kill } = stage([1, 2]);
     const [me] = world.all;
     const skeleton = raise(world, me)!;
-    run(LAST_STAND + 5);
-    expect(skeleton.alive).toBe(true);
+    expect(world.hasPlayer(1)).toBe(true);
     kill(me);
-    run(LAST_STAND - 0.2);
+    run(120);
     expect(world.resultFor(1)).toBe('playing');
-    expect(world.lastStand(1)).toBeCloseTo(0.2);
+    expect(world.hasPlayer(1)).toBe(false);
     expect(skeleton.alive).toBe(true);
-    expect(run(0.3)).toContainEqual({ type: 'death', unit: skeleton.id, by: undefined });
+    kill(skeleton);
+    run(STEP);
     expect([world.resultFor(1), world.resultFor(2)]).toEqual(['lost', 'won']);
-    expect(world.lastStand(1)).toBeNull();
   });
 
   it('is the last hope only: without one the team is out at once', () => {
@@ -101,7 +100,7 @@ describe('a skeleton', () => {
     world.damage(enemy, 1e9, skeleton);
     run(STEP);
     expect([world.resultFor(1), world.resultFor(2)]).toEqual(['won', 'lost']);
-    run(LAST_STAND + 1);
+    run(11);
     expect(skeleton.alive).toBe(true);
     expect(world.places).toEqual(new Map([[1, 1], [2, 2]]));
   });
@@ -113,8 +112,8 @@ describe('a skeleton', () => {
     kill(...both);
     run(1);
     expect(world.over).toBe(false);
-    // Their time runs out together.
-    run(LAST_STAND);
+    kill(...skeletons);
+    run(STEP);
     expect(skeletons.some((s) => s.alive)).toBe(false);
     expect([world.resultFor(1), world.resultFor(2)]).toEqual(['draw', 'draw']);
   });
@@ -130,7 +129,7 @@ describe('a skeleton', () => {
     expect(back).toBeDefined();
     expect(Math.hypot(me.x - mate.x, me.z - mate.z)).toBeLessThan(RESPAWN.distance + 0.1);
     expect(skeleton.alive).toBe(true);
-    expect(world.lastStand(1)).toBeNull();
+    expect(world.hasPlayer(1)).toBe(true);
   });
 
   it('brings nobody back when all players of its team are dead', () => {
@@ -141,19 +140,20 @@ describe('a skeleton', () => {
     // The first one would come back while the skeleton still stands.
     run(RESPAWN.delay[2] - RESPAWN.telegraph - 1);
     kill(mate);
-    const events = run(LAST_STAND + 1);
+    const events = run(30);
     expect(events.some((e) => e.type === 'respawnSoon' || e.type === 'respawn')).toBe(false);
-    expect(world.resultFor(1)).toBe('lost');
+    expect(world.resultFor(1)).toBe('playing');
   });
 
-  it('does not start to count while a player is about to come back', () => {
+  it('stays while a player is about to come back', () => {
     const { world, run, kill } = stage([1, 1, 2]);
     const [me, mate] = world.all;
     const skeleton = raise(world, me)!;
     kill(me);
     run(RESPAWN.delay[2] - RESPAWN.telegraph + 0.2);
     kill(mate);
-    run(LAST_STAND + 1);
+    expect(world.hasPlayer(1)).toBe(true);
+    run(3);
     expect(me.alive).toBe(true);
     expect(skeleton.alive).toBe(true);
     expect(world.resultFor(1)).toBe('playing');

@@ -580,6 +580,27 @@ describe('Room: leaving and coming back', () => {
     expect([a.room.playing, b.room.playing]).toEqual([false, false]);
   });
 
+  it('does not end for someone who watches their skeletons fight on', () => {
+    const rig = new Rig();
+    const a = rig.connect('Ana', EMPTY);
+    const b = rig.connect('Bo');
+    a.say({ t: 'pick', champion: 'necromancer' });
+    rig.go(a, b);
+    const { world } = rig.room.current!;
+    const skeleton = world.summon(world.players[0])!;
+    Object.defineProperty(skeleton, 'hp', { get: () => 1, set: () => {} });
+    Object.defineProperty(world.players[1], 'hp', { get: () => 100, set: () => {} });
+    // Until nothing protects them any more.
+    rig.play(4, a, b);
+    world.damage(world.players[0], 1e9);
+    rig.play(100, a, b);
+    expect(rig.room.playing).toBe(true);
+    expect(world.resultFor(1)).toBe('playing');
+    // Nobody there any more: a minute later it is over.
+    rig.play(70, b);
+    expect(rig.room.playing).toBe(false);
+  });
+
   it('ends for the last one who is there, however busy fake players are', () => {
     const rig = new Rig();
     const a = rig.connect('Ana', EMPTY);

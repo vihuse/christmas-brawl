@@ -27,12 +27,6 @@ export const RESPAWN = {
   distance: 2.2,
 };
 
-/**
- * Seconds that the skeletons of a team fight on after its last player died. Then they fall and the team is out, so that
- * no match goes on for ever. While a mate lives they stay until something kills them.
- */
-export const LAST_STAND = 10;
-
 /** Who a tap aims at. */
 export const TAP = {
   /** false: the nearest enemy, whoever it is. true: a skeleton only if no player is in sight. */

@@ -7,7 +7,7 @@ import type { UnitDef } from './types';
 export interface UnitKind {
   /** Somebody's place in a team: it comes back, others come back beside it, and it has a name, an HP bar and a face at the edge. */
   player: boolean;
-  /** Its team is not out while it lives. For a helper only `LAST_STAND` seconds once all players of the team are dead. */
+  /** Its team is not out while it lives. */
   holds: boolean;
   /** A hit on it charges a special. */
   charges: boolean;

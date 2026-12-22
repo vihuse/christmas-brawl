@@ -64,7 +64,7 @@ one goes back to the reserve.
 | | Player | Skeleton | Clone (later) | Boss (later) |
 | --- | --- | --- | --- | --- |
 | Comes back by itself, others come back beside it | yes | no | no | no |
-| Its team is not out while it lives | yes | yes, 10 s at most once all players of the team are dead | proposed: no | no |
+| Its team is not out while it lives | yes | yes, until something kills it | proposed: no | no |
 | A hit on it charges a special | yes | **no** | open | open |
 | Breaks boxes and barrels, picks things up | yes | no, but helps with a box that its player began | no | open |
 | Solid for everyone, and stops enemy shots | yes | yes | yes, or it gives itself away | yes |
@@ -168,7 +168,7 @@ All made by the user on 2026-12-22. Hits **on** skeletons charge nothing. Change
 | | Question | Decided |
 | --- | --- | --- |
 | A | Do hits **by** skeletons charge him? | No, or he would summon without end. Changed after the user's test: a third of a hit each, not while he is dead. |
-| B | He dies. What happens to his skeletons? | They fight on. A team is out only without living players and skeletons, and if its skeletons kill the last enemy, it wins. Once all its players are dead they have 10 s, a value. While a mate lives, they stay until killed. They bring nobody back. Both teams gone in the same step: a draw. |
+| B | He dies. What happens to his skeletons? | They fight on. A team is out only without living players and skeletons, and if its skeletons kill the last enemy, it wins. Without a time limit since the release plan; before, they had 10 s once all its players were dead. While a mate lives, they stay until killed. They bring nobody back. Both teams gone in the same step: a draw. |
 | C | How far do they go for an enemy? | While he lives: the enemy with the lowest HP within 10 units of him, otherwise back to him. When he is dead: the nearest enemy anywhere. The distance is a value. |
 | D | Are they in the way? | Solid for enemies, like champions, and they stop enemy shots. Their own team shoots and walks through them. Changed after the user's tests: before, he and his mates had to push them aside. |
 | E | Does a tap aim at them? | Yes, at the nearest enemy, as now. From step 5 one value can make it prefer players. |
