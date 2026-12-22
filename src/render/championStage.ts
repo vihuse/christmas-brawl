@@ -98,6 +98,8 @@ export class ChampionStage {
 
     const { renderer, camera } = this;
     const { x: width, y: height } = renderer.getSize(this.size);
+    // The arena left its own colour, and a lobby without models would keep that.
+    renderer.setClearColor(BACKGROUND, 1);
     renderer.clear();
     renderer.setScissorTest(true);
     for (const el of windows) {
