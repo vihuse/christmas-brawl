@@ -76,6 +76,9 @@ export interface ResultView {
 const SIZE_NAMES: Record<TeamSize, string> = { 1: 'Free-for-all', 2: 'Teams of 2', 3: 'Teams of 3' };
 const css = (color: number) => `#${color.toString(16).padStart(6, '0')}`;
 
+/** Milliseconds that the champions stay over the lobby after a tap. */
+const PICKED_TIME = 900;
+
 const BAD_NAME = 'Names use letters, digits, spaces, _ and -.';
 const nameInput = (name: string) =>
   `<input class="name" maxlength="12" placeholder="Your name" aria-label="Your name" autocomplete="nickname" autocorrect="off" spellcheck="false" enterkeyhint="done" value="${escape(name)}">`;
@@ -101,6 +104,8 @@ export class Screens {
   models: readonly HTMLElement[] = [];
   /** The champion grid is open over the lobby. News from the room must not take it away. */
   private picking = false;
+  /** Closes it a moment after a tap. */
+  private closing = 0;
   /** Draws the lobby with the last news. */
   private redraw = () => {};
 
@@ -112,6 +117,7 @@ export class Screens {
 
   hide(): void {
     this.picking = false;
+    clearTimeout(this.closing);
     this.el.hidden = true;
     this.el.replaceChildren();
     this.models = [];
@@ -120,15 +126,16 @@ export class Screens {
   /** Home: who I am, and the way into a game. Everything is changed in place. */
   menu({ name, champion, problem, rename, pick, play, join, matches, back }: MenuActions): void {
     this.show(`<div class="home">
-        <div class="choose">${championRow(champion)}<table class="numbers">${numbers(champion)}</table></div>
-        <div class="home-side"><h1>Christmas Brawl</h1>
-          <label class="rename">${nameInput(name)}<span>✎</span></label>
+        <div class="home-top"><h1>Christmas Brawl</h1><label class="rename">${nameInput(name)}<span>✎</span></label><button class="pill matches">Last matches</button></div>
+        ${championRow(champion)}
+        <table class="numbers">${numbers(champion)}</table>
+        <div class="home-side">
           <p class="problem">${escape(problem)}</p>
           ${back ? `<button class="main again">Back to your game</button>` : ''}
           <div class="ways${back ? ' beside' : ''}"><button class="main play">${back ? 'New game' : 'Play'}</button><button class="back join">${back ? 'Join code' : 'Join with code'}</button></div>
         </div>
       </div>
-      <button class="pill matches">Last matches</button><p class="build">${__BUILD__}</p>`);
+      <p class="build">${__BUILD__}</p>`);
     const input = this.el.querySelector<HTMLInputElement>('.name')!;
     let saved = name;
     const save = () => {
@@ -264,8 +271,11 @@ export class Screens {
     this.picking = true;
     this.onTap('.back', () => this.closePicker());
     this.onPick((champion) => {
-      this.closePicker();
       act(champion);
+      clearTimeout(this.closing);
+      // Its attack is seen before the lobby comes back.
+      if (champion === 'random') this.closePicker();
+      else this.closing = window.setTimeout(() => this.closePicker(), PICKED_TIME);
     });
   }
 
@@ -273,6 +283,7 @@ export class Screens {
   closePicker(): boolean {
     if (!this.picking) return false;
     this.picking = false;
+    clearTimeout(this.closing);
     this.redraw();
     return true;
   }
@@ -294,11 +305,12 @@ export class Screens {
     if (p) p.textContent = text;
   }
 
-  /** Marks the champion at once; the room may take a moment to say the same. */
+  /** Marks the champion at once, which attacks; the room may take a moment to say the same. */
   private onPick(act: (champion: ChampionPick) => void): void {
     const all = [...this.el.querySelectorAll('.champion')];
     this.onTap('.champion', (picked) => {
       all.forEach((el, i) => el.classList.toggle('on', i === picked));
+      all[picked].querySelector('[data-champion]')?.setAttribute('data-attack', '');
       act(PICKS[picked]);
     });
   }
@@ -335,6 +347,7 @@ export class Screens {
 
   private show(html: string): void {
     this.picking = false;
+    clearTimeout(this.closing);
     this.el.className = 'screen';
     this.el.hidden = false;
     this.el.innerHTML = html;
