@@ -36,7 +36,7 @@ Each with what is proposed, if the user has no other wish.
 1. **Looks:** Barbarian and Healer built as proposed, the Necromancer keeps the purple hat. Open: The Shadow has the same body and hood as the Archer, in black and with daggers. Proposed: keep.
 2. **Skeletons:** decided, see above.
 3. **Do hits on skeletons charge a special?** Decided: no. For clones it is open, proposed: no.
-4. **Do hits by skeletons charge the Necromancer?** Decided: no.
+4. **Do hits by skeletons charge the Necromancer?** Decided: no. Changed after the user's test: a third of a hit each.
 5. **Healer alone:** the circle also heals the Healer, so that it works in duels and free-for-alls. Decided: yes.
 6. **Clones:** is a hit on one harmless for who attacks, and are their daggers harmless? Proposed: yes, only a trick.
 7. **Frenzy:** decided: live, two levels.
@@ -168,7 +168,7 @@ All made by the user on 2026-12-22. Hits **on** skeletons charge nothing.
 
 | | Question | Decided |
 | --- | --- | --- |
-| A | Do hits **by** skeletons charge him? | No, or he would summon without end. |
+| A | Do hits **by** skeletons charge him? | No, or he would summon without end. Changed after the user's test: a third of a hit each, not while he is dead. |
 | B | He dies. What happens to his skeletons? | They fight on. A team is out only without living players and skeletons, and if its skeletons kill the last enemy, it wins. Once all its players are dead they have 10 s, a value. While a mate lives, they stay until killed. They bring nobody back. Both teams gone in the same step: a draw. |
 | C | How far do they go for an enemy? | While he lives: the enemy with the lowest HP within 10 units of him, otherwise back to him. When he is dead: the nearest enemy anywhere. The distance is a value. |
 | D | Are they in the way? | Solid for everyone, also for him, like champions, and they stop enemy shots. Their own team shoots past them. He can always push his way out, and so can his team mates, who cannot kill them either. |

@@ -403,17 +403,40 @@ describe('The Necromancer', () => {
     }
   });
 
-  it('charges with three of his own hits on players, not with those of skeletons', () => {
-    const { world, me, enemy, run } = start();
+  it('gets a third of a hit for each hit of a skeleton on a player, none on a skeleton, and none while he is dead', () => {
+    const match = new Match(map, { teams: [1, 1], bots: [[], ['necromancer']], boxes: false }, [{ team: 1, champion: 'necromancer' }], 1);
+    const { world } = match;
+    const [me, enemy] = world.players;
+    const [mine, theirs] = [world.summon(me)!, world.summon(enemy)!];
+    /** One swing of my skeleton at someone beside it. */
+    const swing = (at: Unit) => {
+      for (const [i, u] of [me, enemy, theirs].entries()) put(u, -6 + 6 * i, -14);
+      put(mine, at.x - 1, at.z);
+      const hit: SimEvent[] = [];
+      for (let i = 0; i < 1.2 / STEP; i++) hit.push(...world.step(new Map([[mine.id, i ? IDLE : shoot(1, 0)]])).filter((e) => e.type === 'hit' && e.unit === at.id));
+      expect(hit).toHaveLength(1);
+    };
+    for (let i = 0; i < 4 / STEP; i++) world.step(new Map());
+    const { chargeHits, specialHitCharge } = necromancer.skill;
+    for (let i = 1; i <= 3; i++) {
+      swing(enemy);
+      expect(me.superCharge).toBeCloseTo((i * specialHitCharge) / chargeHits);
+    }
+    expect(me.superCharge).toBeCloseTo(1 / chargeHits);
+    const before = me.superCharge;
+    swing(theirs);
+    expect(me.superCharge).toBe(before);
+    expect(enemy.superCharge).toBe(0);
+    world.damage(me, 1e9);
+    swing(enemy);
+    expect(me.superCharge).toBe(0);
+  });
+
+  it('charges with three of his own hits on players', () => {
+    const { me, enemy, run } = start();
     run(4);
-    const mine = world.summon(me)!;
     put(me, 0, -7);
     put(enemy, 0, -2);
-    put(mine, 0, -3.4);
-    for (let i = 0; i < 40; i++) world.step(new Map([[mine.id, shoot(0, 1)]]));
-    expect(enemy.hp).toBeLessThan(enemy.def.hp);
-    expect(me.superCharge).toBe(0);
-    put(mine, 5, -7);
     let hits = 0;
     while (me.superCharge < 1 && hits < 9) hits += run(STEP, shoot(0, 1)).filter((e) => e.type === 'shotHit').length;
     expect(hits).toBe(necromancer.skill.chargeHits);

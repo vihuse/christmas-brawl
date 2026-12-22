@@ -473,7 +473,11 @@ export class World implements SkillApi {
       if (target.team === attacker.team || !target.alive) continue;
       if (!meleeHits(attacker, attacker.attackDir, target.body, attack, this.solids)) continue;
       this.damage(target, attack.damage * attacker.status.power, attacker);
-      if (target.kind.charges) attacker.charge();
+      if (!target.kind.charges) continue;
+      attacker.charge();
+      // What a helper hits is a hit of the special that brought it. A dead owner gets nothing.
+      const owner = attacker.owner === null ? null : this.all[attacker.owner];
+      owner?.charge(owner.def.skill?.specialHitCharge);
     }
     if (!attacker.kind.usesThings) return;
     for (const crate of [...this.arena.crates]) {

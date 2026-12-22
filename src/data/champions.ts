@@ -220,7 +220,8 @@ export const CHAMPIONS = {
       name: 'Skeletons',
       icon: 'skull',
       chargeHits: 3,
-      specialHitCharge: 0,
+      // Each hit of a skeleton on a player.
+      specialHitCharge: 1 / 3,
       windup: 0.3,
       aim: { kind: 'self', radius: 1.6 },
       // The skeletons themselves are in helpers.ts.

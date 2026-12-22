@@ -39,7 +39,8 @@ describe('SkeletonBrain', () => {
     const hits = (enemy.def.hp - enemy.hp) / damage;
     expect(hits).toBeGreaterThanOrEqual(2);
     expect(hits).toBeLessThanOrEqual(4);
-    expect(me.superCharge).toBe(0);
+    const { chargeHits, specialHitCharge } = me.def.skill!;
+    expect(me.superCharge).toBeCloseTo((hits * specialHitCharge) / chargeHits);
   });
 
   it('takes the weakest of them, not the nearest', () => {
