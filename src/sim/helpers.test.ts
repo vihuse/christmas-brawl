@@ -159,7 +159,7 @@ describe('a skeleton', () => {
     expect(world.resultFor(1)).toBe('playing');
   });
 
-  it('dies in one hit, stops an enemy shot and charges nothing', () => {
+  it('dies in one hit, stops an enemy shot and charges only a little', () => {
     const { world, run } = stage([1, 2]);
     const [me, enemy] = world.all;
     const skeleton = raise(world, enemy)!;
@@ -172,10 +172,10 @@ describe('a skeleton', () => {
     // The first shot met the skeleton, the later ones the enemy.
     const hits = events.filter((e) => e.type === 'shotHit').map((e) => e.unit);
     expect(hits[0]).toBe(skeleton.id);
-    expect(me.superCharge).toBeCloseTo(hits.filter((id) => id === enemy.id).length / me.def.skill!.chargeHits);
+    expect(me.superCharge).toBeCloseTo((hits.filter((id) => id === enemy.id).length + SKELETON.killCharge) / me.def.skill!.chargeHits);
   });
 
-  it('charges nothing for a swing either', () => {
+  it('charges as little for a swing', () => {
     const world = new World(parseMap(OPEN.join('\n')), [{ team: 1, def: CHAMPIONS.tank }, { team: 2, def: CHAMPIONS.archer }], { helpers: [{ team: 2, owner: 1, def: SKELETON_DEF, kind: SKELETON }] });
     const [tank, enemy] = world.all;
     const skeleton = raise(world, enemy)!;
@@ -183,7 +183,7 @@ describe('a skeleton', () => {
     put(skeleton, 0, 1.5);
     for (let i = 0; i < 10; i++) world.step(new Map([[tank.id, shoot(0, 1)]]));
     expect(skeleton.alive).toBe(false);
-    expect(tank.superCharge).toBe(0);
+    expect(tank.superCharge).toBeCloseTo(SKELETON.killCharge / tank.def.skill!.chargeHits);
   });
 
   it('lets shots of its own team pass', () => {
@@ -266,6 +266,45 @@ describe('the shield of a new skeleton', () => {
     const first = world.summon(world.all[0], 1)!;
     world.summon(world.all[0], 1);
     expect(first.alive).toBe(false);
+  });
+});
+
+describe('killing a skeleton', () => {
+  /** Someone of team 1 hits the skeleton of team 2, which stands beside everyone. */
+  const duel = (shielded: boolean) => {
+    const s = stage([1, 2]);
+    const [me, enemy] = s.world.all;
+    put(me, 0, 0);
+    put(enemy, -6, -4);
+    const guard = shielded ? s.world.summon(enemy)! : raise(s.world, enemy)!;
+    put(guard, 0, 2);
+    return { ...s, me, enemy, guard };
+  };
+  const third = SKELETON.killCharge / CHAMPIONS.archer.skill!.chargeHits;
+
+  it('charges the special of the player by a part of a hit', () => {
+    const { run, me, guard } = duel(false);
+    run(0.5, new Map([[me.id, shoot(0, 1)]]));
+    expect(guard.alive).toBe(false);
+    expect(me.superCharge).toBeCloseTo(third);
+    expect(SKELETON.killCharge).toBeCloseTo(1 / 3);
+  });
+
+  it('charges nothing while its shield blocks the hit', () => {
+    const { run, me, guard } = duel(true);
+    const events = run(0.5, new Map([[me.id, shoot(0, 1)]]));
+    expect(events.some((e) => e.type === 'hit' && e.unit === guard.id && e.amount === 0)).toBe(true);
+    expect(guard.alive).toBe(true);
+    expect(me.superCharge).toBe(0);
+  });
+
+  it('charges nobody if a skeleton did it, or its own team, or nobody', () => {
+    const { world, me, enemy, guard } = duel(false);
+    const mine = raise(world, me)!;
+    world.damage(guard, 1e9, mine);
+    world.damage(raise(world, enemy)!, 1e9);
+    world.damage(raise(world, enemy)!, 1e9, enemy);
+    expect([me.superCharge, enemy.superCharge]).toEqual([0, 0]);
   });
 });
 

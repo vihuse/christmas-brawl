@@ -11,6 +11,8 @@ export interface UnitKind {
   holds: boolean;
   /** A hit on it charges a special. */
   charges: boolean;
+  /** Killing one charges the special of the player who did it by this many basic hits. 0: nothing. */
+  killCharge: number;
   /** Breaks boxes and barrels, and picks things up. */
   usesThings: boolean;
   /** Helps to break a box that its player has hit, but never starts one, and never touches a barrel. False: it leaves boxes alone. */
@@ -21,8 +23,8 @@ export interface UnitKind {
   counts: number;
 }
 
-export const PLAYER: UnitKind = { player: true, holds: true, charges: true, usesThings: true, helpsWithBoxes: false, findsHidden: true, counts: 1 };
-export const SKELETON: UnitKind = { player: false, holds: true, charges: false, usesThings: false, helpsWithBoxes: true, findsHidden: false, counts: 0.1 };
+export const PLAYER: UnitKind = { player: true, holds: true, charges: true, killCharge: 0, usesThings: true, helpsWithBoxes: false, findsHidden: true, counts: 1 };
+export const SKELETON: UnitKind = { player: false, holds: true, charges: false, killCharge: 1 / 3, usesThings: false, helpsWithBoxes: true, findsHidden: false, counts: 0.1 };
 
 /** What skeletons do. Distances in units, times in seconds. */
 export const GUARD = {

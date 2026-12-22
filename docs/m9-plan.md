@@ -164,7 +164,7 @@ lobby, "Skeletons". Step 5 took it out.
 - **You test:** a free-for-all of 8 Necromancers on the phone, once more for speed. Then you tune the values.
 
 ## Decisions
-All made by the user on 2026-12-22. Hits **on** skeletons charge nothing.
+All made by the user on 2026-12-22. Hits **on** skeletons charge nothing. Changed after the user's tests: killing one charges a third of a hit, for players only.
 
 | | Question | Decided |
 | --- | --- | --- |

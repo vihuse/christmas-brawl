@@ -105,7 +105,7 @@ The rules that always count are in `CLAUDE.md`. Change this file when you change
   - A team is out without living players and skeletons. Without players its skeletons fall after `LAST_STAND` (10 s); `World.lastStand` has the seconds left, for the line
     at the top. They bring nobody back. Two teams that are gone in the same step share the place, so it can be a draw.
   - They are solid for enemies and for each other. Players of their own team walk through them, without a push or a loss of speed (`collide` in `unit.ts`). They step aside only for the look.
-  - Hits on them charge nothing. They take no drops, start no box, never hit a barrel and find nobody in bushes. A tap aims at them like at everyone; `TAP.prefersPlayers` in `rules.ts` changes that.
+  - Hits on them charge nothing, but killing one charges the special of the player who did it by a third of a hit (`killCharge`), also with a special, a circle or a barrel. Not if a skeleton did it. They take no drops, start no box, never hit a barrel and find nobody in bushes. A tap aims at them like at everyone; `TAP.prefersPlayers` in `rules.ts` changes that.
   - They have no spawn shield, name, HP bar, damage number or face, and the camera never follows one.
 - `spawnShield` is a status of 3 s at the start and after a respawn: no damage, no harmful status. `Unit.step` ends it when an
   attack or the special starts. `Match` gives it, not `World`, so most tests are without it.
@@ -166,7 +166,7 @@ Stats and skills are data (hp, speed, radius, model, tint, scale, basic, skill)
 
 5. NECROMANCER: Skeleton Mage in purple, with hat and staff.
    Basic: a slow ball of light, medium range, 3 ammo. Special: raises a skeleton between him and the nearest enemy, never in his way, charged by 3 basic hits on players. Not aimed: a tap. Up to 3 live, a new one
-   replaces the oldest. A hit by a skeleton on a player counts as a third of his own (`specialHitCharge`), not while he is dead. Hits on skeletons charge nothing. They fight on after his death.
+   replaces the oldest. A hit by a skeleton on a player counts as a third of his own (`specialHitCharge`), not while he is dead. They fight on after his death.
    - Only against bots until M9.2 step 2: `BOTS_ONLY` in `src/data/picks.ts`.
 
 ## Names and text

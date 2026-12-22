@@ -292,6 +292,7 @@ export class World implements SkillApi {
   private fall(unit: Unit, by?: Unit): void {
     unit.die();
     this.events.push({ type: 'death', unit: unit.id, by: by?.id });
+    if (by?.kind.player && by.team !== unit.team && unit.kind.killCharge > 0) by.charge(unit.kind.killCharge);
   }
 
   /** Breaks the rocks and bushes whose middle is in a circle. Walls never break. */
