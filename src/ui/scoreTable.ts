@@ -1,7 +1,7 @@
 // The rows of the table on the result screen.
 import { CHAMPIONS, type ChampionKey } from '../data/champions';
 import { CHAMPION_KEYS } from '../data/picks';
-import { points, type Score } from '../sim/scores';
+import { isEveryoneAlone, points, type Score } from '../sim/scores';
 import type { Team, Unit } from '../sim/unit';
 
 export interface ScoreRow extends Score {
@@ -12,7 +12,7 @@ export interface ScoreRow extends Score {
   /** Null while the team still fights. */
   place: number | null;
   me: boolean;
-  /** The most points of the match. */
+  /** The most points of the match, also below zero. */
   best: boolean;
 }
 
@@ -24,10 +24,12 @@ export function scoreRows(
   names: readonly string[],
   me: Unit,
 ): ScoreRow[] {
-  const most = Math.max(...scores.map(points));
-  const best = most > 0 ? scores.findIndex((s) => points(s) === most) : -1;
-  return all
-    .filter((u) => u.kind.player)
+  const players = all.filter((u) => u.kind.player);
+  const alone = isEveryoneAlone(players.map((u) => u.team));
+  const total = scores.map((s) => points(s, alone));
+  // Nobody has it before anyone did anything.
+  const best = total.some((p) => p !== 0) ? total.indexOf(Math.max(...total)) : -1;
+  return players
     .map((u): ScoreRow => ({ ...scores[u.id], id: u.id, team: u.team, champion: keyOf(u), name: names[u.id], place: places.get(u.team) ?? null, me: u === me, best: u.id === best }))
-    .sort((a, b) => (a.place ?? 0) - (b.place ?? 0) || a.team - b.team || points(b) - points(a) || a.id - b.id);
+    .sort((a, b) => (a.place ?? 0) - (b.place ?? 0) || a.team - b.team || total[b.id] - total[a.id] || a.id - b.id);
 }

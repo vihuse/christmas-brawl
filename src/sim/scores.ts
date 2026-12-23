@@ -15,8 +15,12 @@ export interface Score {
 
 export const newScore = (): Score => ({ kills: 0, deaths: 0, assists: 0, damage: 0, healing: 0 });
 
-/** To find the best of a match. */
-export const points = ({ kills, assists, damage, healing }: Score): number => kills * BEST.kill + assists * BEST.assist + damage + healing;
+/** Nobody has a mate: a free-for-all, or one against one. @param teams of all players */
+export const isEveryoneAlone = (teams: readonly Team[]): boolean => new Set(teams).size === teams.length;
+
+/** To find the best of a match. @param everyoneAlone deaths do not count then */
+export const points = ({ kills, deaths, assists, damage, healing }: Score, everyoneAlone: boolean): number =>
+  kills * BEST.kill + assists * BEST.assist + (everyoneAlone ? 0 : deaths * BEST.death) + damage * BEST.damage + healing * BEST.healing;
 
 export class Scores {
   /** By unit id, for each player. */
@@ -31,7 +35,7 @@ export class Scores {
     this.list = players.map(newScore);
     this.hurt = players.map(() => new Map());
     this.teams = players.map((u) => u.team);
-    this.everyoneAlone = new Set(this.teams).size === players.length;
+    this.everyoneAlone = isEveryoneAlone(this.teams);
   }
 
   step(dt: number): void {

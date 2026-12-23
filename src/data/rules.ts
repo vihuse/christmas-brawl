@@ -30,8 +30,11 @@ export const RESPAWN = {
 /** Who hurt someone this many seconds before their death gets the kill, if they were the last to do so, or an assist. */
 export const CREDIT_TIME = 10;
 
-/** The star on the result screen goes to who has the most points: these, and one for each HP of damage and healing. */
-export const BEST = { kill: 100, assist: 50 };
+/**
+ * Points for the result screen: the star goes to who has the most of the match, also below zero, and they order the players
+ * of a team. Deaths do not count in a free-for-all. `damage` and `healing` are for each HP.
+ */
+export const BEST = { kill: 200, assist: 100, death: -150, damage: 0.5, healing: 0.5 };
 
 /** Who a tap aims at. */
 export const TAP = {
