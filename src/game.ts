@@ -183,8 +183,10 @@ export class Game {
   private playedFor = 0;
   /** Called as a match begins. */
   onBegin = () => {};
-  /** Another screen comes, or a match starts. */
+  /** Another screen comes. */
   onPhase = () => {};
+  /** Esc in a match. */
+  onEscape = () => {};
   /** Copies the match report with these lines about the device. */
   device: () => string[] = () => [];
   /** The line of this match or room: the page's own server (?net=local), a room, or none. */
@@ -359,9 +361,17 @@ export class Game {
     if (this.room) this.online?.pick(champion);
   }
 
-  /** The ✕ and Esc: from a match to the lobby, from there to the menu. */
-  back(): void {
-    if (this.watching) this.toTable();
+  /** Asked before leaving a match in which the own team still fights. Null if it does not. */
+  get leaveQuestion(): string | null {
+    const { world, me, online } = this.play;
+    if (this.phase !== 'playing' || world.resultFor(me.team) !== 'playing') return null;
+    return online ? 'Leave the match? A bot plays for you.' : 'Leave the match?';
+  }
+
+  /** Esc: in a match the settings, which have the ways out. From the result to the lobby, from there to the menu. */
+  private back(): void {
+    if (this.phase === 'playing') this.onEscape();
+    else if (this.watching) this.toTable();
     else if (this.phase !== 'lobby') this.toLobby();
     else if (!this.screens.closePicker()) this.menu();
   }
@@ -649,7 +659,7 @@ export class Game {
   }
 
   /** From a match back to the lobby. A match on the server goes on with a bot in the player's place. */
-  private toLobby(): void {
+  toLobby(): void {
     this.inside = null;
     if (this.play.online) this.online?.leave();
     this.numbers.clear();
@@ -807,6 +817,7 @@ export class Game {
   private watch(): void {
     if (!this.goesOn) return;
     this.watching = true;
+    document.body.classList.add('watching');
     this.watchedEnd = 0;
     if (this.online) this.online.watching = true;
     this.screens.hide();
@@ -816,6 +827,7 @@ export class Game {
   private stopWatching(): void {
     if (!this.watching) return;
     this.watching = false;
+    document.body.classList.remove('watching');
     if (this.online) this.online.watching = false;
     this.numbers.clear();
     this.view.spectate(false);
@@ -823,7 +835,7 @@ export class Game {
   }
 
   /** From watching back to the result. */
-  private toTable(): void {
+  toTable(): void {
     this.stopWatching();
     this.redrawResult?.(true);
   }
@@ -909,6 +921,7 @@ export class Game {
 
   private setPhase(phase: Phase): void {
     if (phase !== 'result') this.stopWatching();
+    const isNew = phase !== this.phase;
     this.phase = phase;
     document.body.classList.toggle('playing', phase === 'playing');
     // Only in the menus may the page reload itself for a new build; in a room it would leave it.
@@ -916,7 +929,8 @@ export class Game {
     document.body.classList.toggle('in-room', phase === 'lobby');
     document.body.classList.toggle('with-friends', !this.alone);
     keepAwake(this.room !== null && phase !== 'menu');
-    this.onPhase();
+    // News from the room must not close the menu under a thumb.
+    if (isNew) this.onPhase();
   }
 
   /** Of this player, also if they have not typed one yet. */

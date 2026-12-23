@@ -3,6 +3,11 @@
 One entry per milestone, newest first. How things work now is in `CLAUDE.md`.
 Everything before M7 is in [progress-old.md](progress-old.md).
 
+## Screens during a match (2026-12-23)
+- What the user asked for, see step 6 in [release-plan.md](release-plan.md). Only on the page.
+- Decided while building: Esc opens the settings menu in a match instead of leaving at once. Against bots the question is only "Leave the match?", as no bot plays on. Who watches still sees their K/D/A, so that the list of
+  kills stays where it is. In the lucky box's message a long name is cut, never what happened.
+
 ## Longer respawns late in a match (2026-12-23)
 - What the user asked for, see step 6 in [release-plan.md](release-plan.md). `RESPAWN.later` in `rules.ts`. `PROTOCOL` 19, because an old page would count down the wrong time.
 - Checks: 3,200 bot matches in all setups, all ended, the longest after 315 s, a 3 v 3. 15 online matches with 6 clients, 12 of them in teams, with someone who left and came back, also while others waited late in

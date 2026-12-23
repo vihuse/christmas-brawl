@@ -129,13 +129,20 @@ async function start() {
   if (game && shell) {
     const [playing, phone] = [game, shell];
     settings = new Settings(overlay, {
-      quit: () => playing.back(),
+      leave: () => playing.toLobby(),
+      mainMenu: () => playing.menu(),
+      results: () => playing.toTable(),
+      question: () => playing.leaveQuestion,
       restart: () => playing.rematch(),
       fullscreen: () => phone.toggleFullscreen(),
       debug: (on) => (perf.shown = on),
     });
     game.onPhase = () => settings!.close();
-    game.onBegin = () => perf.collapse();
+    game.onEscape = () => settings!.toggle();
+    game.onBegin = () => {
+      settings!.close();
+      perf.collapse();
+    };
     game.device = () => perf.device();
   }
 

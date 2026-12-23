@@ -59,6 +59,8 @@ If something here gets risky, the Trapper is left out.
   - The lucky box, with a switch in the lobby.
   - Lines of the kill list stay 5 s. The star and the order in a team go by KDA, no more points.
 - [x] Asked for on 2026-12-23: the respawn takes 5 s more from 1:00 of a match and 10 s more from 2:00, so 10, 15, 20 s in teams of 2 and 15, 20, 25 s in teams of 3. `PROTOCOL` 19.
+- [x] Asked for on 2026-12-23, only on the page: the controls stand in the settings, "teams left" has its own box in the top middle with every note below it, who watches sees only their place, "Results" and "Leave",
+  and the settings have "Leave to room", "Main menu" and "Results". Leaving asks once while the own team still fights.
 - From here on only bugs are fixed. It waits for "release".
 
 ## The safe version for tonight

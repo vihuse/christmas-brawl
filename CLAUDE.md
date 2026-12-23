@@ -144,14 +144,15 @@ Vite + TypeScript + three.js.
 
 ### Controls and screens
 - Touch: floating move stick on the left, attack stick and a smaller skill stick on the right. Tap = auto-aim at the nearest visible enemy, drag and
-  release = fire, back to the centre = cancel. The specials of Judini and Jatems aim at themselves a little off the centre. Mouse: left click attacks, hold E or the right button for the special; X or the other mouse button cancels. R restarts, Esc leaves.
-- The settings button in the corner has Continue, Restart, Fullscreen, Debug numbers and Quit. Against bots the match waits meanwhile,
+  release = fire, back to the centre = cancel. The specials of Judini and Jatems aim at themselves a little off the centre. Mouse: left click attacks, hold E or the right button for the special; X or the other mouse button cancels. R restarts, Esc opens the settings menu.
+- The settings button in the corner has Continue, Restart, Results, Leave to room, Main menu, Fullscreen, Debug numbers and on a computer the controls. Leaving asks once while the own team still fights. Against bots the match waits meanwhile,
   online it goes on.
 - The page reloads itself in the menus when there is a newer build. The result screen has the scores, and with debug numbers on those that playtesters copy.
 - Listen to keys with `onGameKey` (`src/input/gameKeys.ts`) only: it leaves them to text fields. A test checks it.
 - Thumbs cover the lower corners: the player stays at or above the centre of the screen. Keep the fps line and everything new clear of the sticks.
 - The lobby has the same size in every mode, and nothing in it may move when something changes.
 - Who is out watches the others, and "Results" opens the table. It comes by itself only 2 s after the end of the match. Nobody in a bush and no trap may show there, or leave the server: they could tell friends.
+- Notes at the top during a match go into the column `.top-middle` (`src/ui/topMiddle.css`), below "teams left", so nothing covers anything.
 - New things on the screen during a match belong in `BLOCKS` of `src/ui/mateFaces.ts`, so that faces keep clear of them.
 - The champions in the menus are drawn on the canvas behind the page: nothing around such a window may have a background.
 - Text fields need `user-select: text`, because the page turns selection off.
