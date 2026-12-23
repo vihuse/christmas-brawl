@@ -23,6 +23,7 @@ import { STEP, type SimEvent } from './sim/world';
 import { keepAwake } from './ui/awake';
 import { deviceKey } from './ui/deviceKey';
 import { lastMatches, matchesText, saveMatch } from './ui/lastMatches';
+import { CancelNote } from './ui/cancelNote';
 import { DamageNumbers } from './ui/damageNumbers';
 import { Hud } from './ui/hud';
 import { KillFeed } from './ui/killFeed';
@@ -159,6 +160,7 @@ export class Game {
   private readonly scoreLine: ScoreLine;
   private readonly trapNote: TrapNote;
   private readonly killFeed: KillFeed;
+  private readonly cancelNote: CancelNote;
   private readonly watchBar: WatchBar;
   private readonly screens: Screens;
   private phase: Phase = 'menu';
@@ -267,6 +269,7 @@ export class Game {
     this.trapNote = new TrapNote(overlay);
     this.watchBar = new WatchBar(overlay, { next: () => this.outFor >= PLACE_TIME && this.view.watchNext(), table: () => this.toTable() });
     this.killFeed = new KillFeed(overlay);
+    this.cancelNote = new CancelNote(overlay);
     this.screens = new Screens(overlay);
     onGameKey((e) => {
       if (e.repeat || this.phase === 'menu') return;
@@ -735,7 +738,7 @@ export class Game {
       alpha = play.advance(dt, this.events);
       this.followMatch(dt);
     }
-    const { look, aiming } = this.controls.frame(play.me, this.aimPoint);
+    const { look, aiming, heldBy } = this.controls.frame(play.me, this.aimPoint);
     this.view.touch = this.controls.isTouch;
     this.view.update(this.events, look, aiming, dt, alpha);
     if (this.view.hitStop) this.frozen = this.view.hitStop;
@@ -756,6 +759,7 @@ export class Game {
     this.followOthers(frameTime);
     this.trapNote.update(inMatch ? this.events : null, me, play.names, frameTime);
     this.killFeed.update(this.phase === 'playing' || this.watching ? this.events : null, world.all, me, play.names, frameTime);
+    this.cancelNote.update(heldBy);
     this.updateStatus();
   }
 

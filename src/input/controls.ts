@@ -6,6 +6,7 @@ import { autoAim, boxInReach, meleeAssist } from '../sim/targeting';
 import { IDLE, type Intent, type Unit } from '../sim/unit';
 import type { WorldView } from '../sim/world';
 import { KeyboardMouse } from './keyboardMouse';
+import type { Holder } from './skillPress';
 import type { Release, StickVector } from './stick';
 import { TouchControls, type Slot } from './touch';
 
@@ -14,10 +15,12 @@ export interface InputFrame {
   /** Where the camera should lean. Only the mouse uses it; on touch, aiming shifts the camera. */
   look: ScreenPoint;
   aiming: AimPreview | null;
+  /** What holds the special while it is aimed on a computer, null otherwise and on touch. */
+  heldBy: Holder | null;
 }
 
 const CENTRE: ScreenPoint = { x: 0, y: 0 };
-const NOTHING: InputFrame = { look: CENTRE, aiming: null };
+const NOTHING: InputFrame = { look: CENTRE, aiming: null, heldBy: null };
 
 /** Screen directions map straight to the ground: right is +x, down is +z. Null without a direction. */
 function toDirection(v: StickVector): Vec2 | null {
@@ -76,15 +79,15 @@ export class Controls {
     this.touch.skillReady = this.keys.skill.ready = player.skillReady;
     if (!this.touchMode) {
       const shape = shapes.skill;
-      if (!this.keys.skill.held || !shape) return { look: this.keys.cursor, aiming: null };
+      if (!this.keys.skill.held || !shape) return { look: this.keys.cursor, aiming: null, heldBy: null };
       const { aim, reach } = this.mouseAim(player, aimPoint);
-      return { look: this.keys.cursor, aiming: { slot: 'skill', shape, dir: aim ?? player.forward, reach } };
+      return { look: this.keys.cursor, aiming: { slot: 'skill', shape, dir: aim ?? player.forward, reach }, heldBy: this.keys.skill.heldBy };
     }
     const stick = this.touch.aiming;
     const shape = stick && shapes[stick.slot];
     if (!stick || !shape) return NOTHING;
     const { slot, value } = stick;
-    return { look: CENTRE, aiming: { slot, shape, dir: toDirection(value) ?? player.forward, reach: Math.hypot(value.x, value.y) } };
+    return { look: CENTRE, aiming: { slot, shape, dir: toDirection(value) ?? player.forward, reach: Math.hypot(value.x, value.y) }, heldBy: null };
   }
 
   intent(world: WorldView, player: Unit, aimPoint: AimPoint): Intent {

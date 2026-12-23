@@ -1,0 +1,13 @@
+.cancel-note {
+  position: absolute;
+  left: 50%;
+  bottom: 24px;
+  translate: -50%;
+  padding: 4px 12px;
+  border-radius: 8px;
+  background: #0009;
+  color: #fff;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.cancel-note[hidden] { display: none; }
