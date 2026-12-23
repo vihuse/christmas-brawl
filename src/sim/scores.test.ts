@@ -44,6 +44,18 @@ describe('scores', () => {
     }
   });
 
+  it('tells with the death who gets the kill, and whether a meteor or an explosion did it', () => {
+    const land = (kind: 'meteor' | 'blast', hurt: boolean) => {
+      const { world, all } = stage(1, 2, 3);
+      const [me, enemy] = all;
+      if (hurt) world.damage(enemy, 10, world.units.find((u) => u.owner === me.id) ?? me);
+      world.mark({ kind, x: enemy.x, z: enemy.z, radius: 0.1, left: 0, damage: 1e9, breaksCover: false });
+      return world.step(new Map()).filter((e) => e.type === 'death');
+    };
+    expect(land('meteor', true)).toEqual([{ type: 'death', unit: 1, killer: 0, cause: 'meteor' }]);
+    expect(land('blast', false)).toEqual([{ type: 'death', unit: 1, cause: 'blast' }]);
+  });
+
   it('gives an assist to every other player in a free-for-all, and in teams none to another team', () => {
     const alone = stage(1, 2, 3);
     alone.world.damage(alone.all[2], 10, alone.all[0]);

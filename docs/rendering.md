@@ -37,6 +37,8 @@ The rules that always count are in `CLAUDE.md`. Change this file when you change
 - A trap that goes off (`trapBlast`): a green circle as big as the explosion (`TrapViews.explode`), clouds that stop at its edge (`Vfx.venom`), and big jaws that shut in its middle (`BITE`), so that everyone sees what it was.
   Poison makes a unit green (`uPoison` in `unitMaterial.ts`), slow puts a blue glow at its feet, and both have an icon beside the HP bar with the time left. The owner gets "Trap hit!" with the names (`src/ui/trapNote.ts`), also when it is off the screen.
 - `src/ui/scoreLine.ts` at the top right during a match: own kills, deaths (not in a free-for-all, here nor in the end table) and assists, and how many players or teams are left.
+- `src/ui/killFeed.ts` below it, also for who watches: the last 3 kills of players, the newest first, each for about 3 s. It shows who gets the kill in the scores, so the owner of a skeleton, and with a meteor or an
+  explosion as the symbol if that finished it. Without a killer only the symbol and the victim. Lines about the own team are lighter. It never says where. With the respawn countdown it is narrower, so that "Trap hit!" fits beside it.
 - The result screen is a menu, so the arena is not drawn: my champion and my mates as live models, and a table of everyone (`src/ui/scoreTable.ts`) that goes on while others still
   fight. Eight rows fit on a phone 330 px high, also with debug numbers. The star is for the most `points` (`BEST` in `rules.ts`).
 - Who is out while others still fight (`Game.goesOn`) stays in the arena: the table does not open by itself. Their place is big for `PLACE_TIME`, then small in `src/ui/watchBar.ts`, which stands there instead of the

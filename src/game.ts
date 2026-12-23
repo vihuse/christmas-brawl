@@ -25,6 +25,7 @@ import { deviceKey } from './ui/deviceKey';
 import { lastMatches, matchesText, saveMatch } from './ui/lastMatches';
 import { DamageNumbers } from './ui/damageNumbers';
 import { Hud } from './ui/hud';
+import { KillFeed } from './ui/killFeed';
 import { MateFaces } from './ui/mateFaces';
 import { MatchReport, type FrameWindow } from './ui/matchReport';
 import { copyText } from './ui/perf';
@@ -157,6 +158,7 @@ export class Game {
   private readonly mateFaces: MateFaces;
   private readonly scoreLine: ScoreLine;
   private readonly trapNote: TrapNote;
+  private readonly killFeed: KillFeed;
   private readonly watchBar: WatchBar;
   private readonly screens: Screens;
   private phase: Phase = 'menu';
@@ -264,6 +266,7 @@ export class Game {
     this.scoreLine = new ScoreLine(overlay);
     this.trapNote = new TrapNote(overlay);
     this.watchBar = new WatchBar(overlay, { next: () => this.outFor >= PLACE_TIME && this.view.watchNext(), table: () => this.toTable() });
+    this.killFeed = new KillFeed(overlay);
     this.screens = new Screens(overlay);
     onGameKey((e) => {
       if (e.repeat || this.phase === 'menu') return;
@@ -695,6 +698,7 @@ export class Game {
     this.frozen = 0;
     this.redrawResult = null;
     this.numbers.clear();
+    this.killFeed.clear();
     this.out = !play.me.alive;
     this.note = '';
     this.idleFor = 0;
@@ -751,6 +755,7 @@ export class Game {
     this.followScores(frameTime);
     this.followOthers(frameTime);
     this.trapNote.update(inMatch ? this.events : null, me, play.names, frameTime);
+    this.killFeed.update(this.phase === 'playing' || this.watching ? this.events : null, world.all, me, play.names, frameTime);
     this.updateStatus();
   }
 

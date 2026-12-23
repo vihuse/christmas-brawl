@@ -6,7 +6,7 @@ import './mateFaces.css';
 import { keyOf } from './scoreTable';
 
 /** What the faces keep clear of. */
-const BLOCKS = '.touch-controls .stick, .aim-cancel, .skill-icon, .settings .gear, .perf .line, .status, .respawn-count, .score-line, .trap-note';
+const BLOCKS = '.touch-controls .stick, .aim-cancel, .skill-icon, .settings .gear, .perf .line, .status, .respawn-count, .score-line, .trap-note, .kill-feed';
 /** Seconds between two looks at where those are: asking the page every frame is slow. */
 const LOOK_EVERY = 0.4;
 /** The point of a unit that has to be on the screen, above the ground. */

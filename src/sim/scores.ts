@@ -54,17 +54,21 @@ export class Scores {
     if (by !== null && hp > 0) this.list[by].healing += hp;
   }
 
-  /** It died, of whatever. The last enemy who hurt it a moment ago gets the kill. */
-  fell(unit: Unit): void {
-    if (!unit.kind.player) return;
+  /**
+   * It died, of whatever. The last enemy who hurt it a moment ago gets the kill.
+   * @returns the id of that player, if there is one
+   */
+  fell(unit: Unit): number | undefined {
+    if (!unit.kind.player) return undefined;
     this.list[unit.id].deaths++;
     const hurt = this.hurt[unit.id];
     const recent = [...hurt].filter(([, at]) => this.time - at <= CREDIT_TIME + 1e-6).map(([id]) => id);
     hurt.clear();
     const killer = recent.pop();
-    if (killer === undefined) return;
+    if (killer === undefined) return undefined;
     this.list[killer].kills++;
     for (const id of recent) if (this.everyoneAlone || this.teams[id] === this.teams[killer]) this.list[id].assists++;
+    return killer;
   }
 
   /** The player that a unit counts for. Null for one that belongs to nobody. */

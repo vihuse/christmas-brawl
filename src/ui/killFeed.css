@@ -1,0 +1,53 @@
+/* Under the line with the kills and deaths. The overlay takes no taps, so they go through. */
+.kill-feed {
+  position: absolute;
+  right: calc(12px + env(safe-area-inset-right));
+  top: calc(14px + clamp(12px, 3.6vh, 16px) * 1.35 + 8px + env(safe-area-inset-top));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+  max-width: 40vw;
+  /* Above names and HP bars. */
+  z-index: 1;
+  pointer-events: none;
+  font-size: clamp(10.5px, 3vh, 15px);
+  line-height: 1.2;
+}
+.kill-feed:empty { display: none; }
+.kill {
+  display: flex;
+  align-items: center;
+  gap: 0.35em;
+  box-sizing: border-box;
+  max-width: 100%;
+  padding: 0.12em 0.5em 0.12em 0.25em;
+  border: 1px solid transparent;
+  border-radius: 0.7em;
+  background: #241f38b8;
+  white-space: nowrap;
+  /* As long as `STAYS` in killFeed.ts. */
+  animation: kill 3.4s both;
+}
+.kill.mine { border-color: #ffffff90; background: #4a4278e0; }
+.kill i {
+  flex: none;
+  box-sizing: border-box;
+  width: 1.6em;
+  height: 1.6em;
+  border: 1px solid;
+  border-radius: 50%;
+  background: #6f64a8 center / cover;
+}
+.kill svg { flex: none; width: 1.25em; height: 1.25em; }
+.kill b { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+@keyframes kill {
+  0% { opacity: 0; translate: 20px; }
+  5%, 88% { opacity: 1; translate: 0; }
+  100% { opacity: 0; }
+}
+/* Who watches has the bar with "Results" at the top, and no line above this. */
+.watch:not([hidden]) ~ .kill-feed { top: calc(58px + env(safe-area-inset-top)); }
+/* "Trap hit!" is lower and beside this while the countdown is there. */
+.respawn-count:not([hidden]) ~ .kill-feed { max-width: calc(29vw - 12px - env(safe-area-inset-right)); }
+.respawn-count:not([hidden]) ~ .trap-note { max-width: 40%; }

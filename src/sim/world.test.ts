@@ -30,7 +30,7 @@ describe('World', () => {
     run(0.5, { aim: UP, attack: true });
     expect(enemy.hp).toBeLessThan(enemy.def.hp);
     const events = run(25, { aim: UP, attack: true });
-    expect(events.filter((e) => e.type === 'death')).toEqual([{ type: 'death', unit: enemy.id, by: player.id }]);
+    expect(events.filter((e) => e.type === 'death')).toEqual([{ type: 'death', unit: enemy.id, by: player.id, killer: player.id }]);
     expect(world.units).toEqual([player]);
     expect(world.resultFor(1)).toBe('won');
     expect(world.resultFor(2)).toBe('lost');
@@ -221,7 +221,7 @@ describe('healing circle', () => {
     const { healer, enemy, run, cast } = scene();
     Object.assign(enemy, { x: healer.x, z: healer.z - 1.5, hp: 5 });
     cast();
-    expect(run(1)).toContainEqual({ type: 'death', unit: enemy.id, by: healer.id });
+    expect(run(1)).toContainEqual({ type: 'death', unit: enemy.id, by: healer.id, killer: healer.id });
     expect(healer.superCharge).toBe(0);
   });
   it('does not heal more if several lie over each other', () => {
@@ -285,7 +285,7 @@ describe('super charge', () => {
     const { world, run, player, enemy } = duel('archer', ['.']);
     const poison = { kind: 'poison', time: 2, amount: 20 } as const;
     world.applyStatus(enemy, { ...poison, amount: 1000 }, player);
-    expect(run(0.6, {})).toContainEqual({ type: 'death', unit: enemy.id, by: player.id });
+    expect(run(0.6, {})).toContainEqual({ type: 'death', unit: enemy.id, by: player.id, killer: player.id });
   });
   it('counts the basic hit that poisons, not the poison ticks', () => {
     const { world, run, player, enemy } = duel('archer', ['.']);

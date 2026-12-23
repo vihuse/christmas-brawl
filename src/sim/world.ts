@@ -57,8 +57,11 @@ export type UnitEvent =
    * be more than the unit had left; a death follows it.
    */
   | { type: 'hit'; unit: number; amount: number }
-  /** `by` is the unit that gets the credit, if a unit did it. */
-  | { type: 'death'; unit: number; by?: number }
+  /**
+   * `by` is the unit that did it, if one did. `killer` is the player who gets the kill in the scores, also if a meteor
+   * finished it, and only for the death of a player. `cause` says which circle on the floor it was, if it was one.
+   */
+  | { type: 'death'; unit: number; by?: number; killer?: number; cause?: 'meteor' | 'blast' }
   /** In `RESPAWN.telegraph` seconds a unit comes back here. Everyone may know, enemies too. */
   | { type: 'respawnSoon'; unit: number; team: Team; at: Vec2 }
   /** Back beside a team mate. */
@@ -295,8 +298,9 @@ export class World implements SkillApi {
    * @param amount before shields
    * @param from who did it, if it was a unit
    * @param charges false for traps and poison, which charge nothing, also if they kill a skeleton
+   * @param cause a meteor or an explosion
    */
-  damage(target: Unit, amount: number, from?: Unit, charges = true): void {
+  damage(target: Unit, amount: number, from?: Unit, charges = true, cause?: 'meteor' | 'blast'): void {
     if (!target.alive) return;
     const taken = amount * target.status.damageRate;
     const before = target.hp;
@@ -308,13 +312,13 @@ export class World implements SkillApi {
       target.reveal();
     }
     this.events.push({ type: 'hit', unit: target.id, amount: taken });
-    if (!target.alive) this.fall(target, from, charges);
+    if (!target.alive) this.fall(target, from, charges, cause);
   }
 
-  private fall(unit: Unit, by?: Unit, charges = true): void {
+  private fall(unit: Unit, by?: Unit, charges = true, cause?: 'meteor' | 'blast'): void {
     unit.die();
-    if (!this.over) this.tally.fell(unit);
-    this.events.push({ type: 'death', unit: unit.id, by: by?.id });
+    const killer = this.over ? undefined : this.tally.fell(unit);
+    this.events.push({ type: 'death', unit: unit.id, by: by?.id, killer, cause });
     if (charges && by?.kind.player && by.team !== unit.team && unit.kind.killCharge > 0) by.charge(unit.kind.killCharge);
   }
 
@@ -406,7 +410,7 @@ export class World implements SkillApi {
     if (area.breaksCover) this.breakCover(at, radius);
     this.floor.destroy(at, radius);
     const from = this.all.find((u) => u.id === by);
-    for (const u of this.units) if (Math.hypot(u.x - x, u.z - z) <= radius) this.damage(u, area.damage, from);
+    for (const u of this.units) if (Math.hypot(u.x - x, u.z - z) <= radius) this.damage(u, area.damage, from, true, kind === 'meteor' ? 'meteor' : 'blast');
     this.crates?.hitAround(at, radius, by, Infinity);
   }
 
