@@ -1,6 +1,9 @@
 import { storage } from './storage';
 import './settings.css';
 
+/** Only shown on a computer. */
+const KEYS = [['Move', 'WASD or arrows'], ['Aim', 'Mouse'], ['Attack', 'Left click'], ['Special', 'E or right click'], ['Cancel', 'X'], ['Restart', 'R'], ['Leave', 'Esc']];
+
 export interface SettingsActions {
   quit: () => void;
   restart: () => void;
@@ -30,6 +33,7 @@ export class Settings {
           <button class="fullscreen"></button>
           <button class="debug"></button>
           <button class="quit">Quit match</button>
+          <section class="keys"><h2>Controls</h2><dl>${KEYS.map(([what, key]) => `<dt>${what}</dt><dd>${key}</dd>`).join('')}</dl></section>
         </div>
       </div>`;
     overlay.append(el);

@@ -42,8 +42,6 @@ import { canShare, placeName, Screens, type LobbyActions, type LobbyView, type R
 import { storage } from './ui/storage';
 import { SkillIcon } from './ui/skillIcon';
 
-const KEYS =
-  'Move: <b>WASD</b> | Aim: <b>mouse</b> | Attack: <b>left click</b> | Special: <b>E</b> or <b>right click</b> (<b>X</b> cancels) | Restart: <b>R</b> | Menu: <b>Esc</b>';
 /** Seconds at the start of a match without network numbers for the report. */
 const NET_SETTLES = 1;
 
@@ -940,7 +938,6 @@ export class Game {
       // The respawn countdown is there then.
       if (!me.alive) html = '';
       else if (friends.length) html = `${friends.map((p) => p.name).join(', ')} joined your room.`;
-      else if (!this.controls.isTouch) html = KEYS;
     }
     if (html === this.status) return;
     this.status = html;

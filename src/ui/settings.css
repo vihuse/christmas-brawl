@@ -52,6 +52,12 @@
 }
 .settings .box .continue { background: #ffd23f; color: #2b2540; }
 .settings .box .quit { background: #b8433f; }
+.settings .keys { color: #fff; font-size: 14px; line-height: 1.45; }
+.settings .keys h2 { margin: 0 0 2px; color: #ffd23f; font-size: 15px; }
+.settings .keys dl { display: grid; grid-template-columns: auto 1fr; gap: 0 14px; margin: 0; }
+.settings .keys dt { opacity: 0.75; }
+.settings .keys dd { margin: 0; font-weight: 600; }
+body.touch .settings .keys { display: none; }
 body:not(.playing) .settings :is(.restart, .quit) { display: none; }
 /* With friends the next match starts when everyone is ready, from the result or the room screen. */
 body.with-friends .settings .restart { display: none; }

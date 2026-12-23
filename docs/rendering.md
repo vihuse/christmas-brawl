@@ -29,7 +29,7 @@ The rules that always count are in `CLAUDE.md`. Change this file when you change
 - Team mates off the screen show as faces at its edge (`src/ui/mateFaces.ts`). The dead show with their countdown below the settings button, always there. New things on the
   screen during a match belong in its `BLOCKS`, so that faces keep clear of them.
 - `src/ui/settings.ts` is the one button in the corner, on every device: top left in a match, top right in the menus. Its menu has Continue,
-  Restart (only against bots), Fullscreen, Debug numbers and Quit. Against bots the match waits while it is open, online it goes on.
+  Restart (only against bots), Fullscreen, Debug numbers and Quit, and on a computer the controls. Against bots the match waits while it is open, online it goes on.
 - `src/ui/perf.ts` is the fps line of every build, beside that button. Hidden unless debug numbers are on; it measures anyway. A tap opens all numbers, the quality button and "Copy stats". They close in menus
   and at the start of each match. Keep it clear of the sticks.
 - `src/render/trapViews.ts`: traps, instanced. While one is put its jaws open and a ring fills up, blue for the own team, red for an enemy's. Then it snaps with a white flash. That of the own team
