@@ -10,12 +10,14 @@ export function startText(startsIn: number, since: number): string {
 /** The big count at the start of a match. Who comes back later does not see it. */
 export class StartCount {
   private readonly el = document.createElement('div');
+  private readonly text = document.createElement('span');
   private shown = '';
   private since = Infinity;
 
   constructor(parent: HTMLElement) {
     this.el.className = 'start-count';
     this.el.hidden = true;
+    this.el.append(this.text);
     parent.append(this.el);
   }
 
@@ -27,7 +29,7 @@ export class StartCount {
     if (text === this.shown) return;
     this.shown = text;
     this.el.hidden = !text;
-    this.el.textContent = text;
+    this.text.textContent = text;
     this.el.classList.toggle('words', !startsIn);
     // Plays the animation again.
     this.el.style.animation = 'none';
