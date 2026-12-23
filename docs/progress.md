@@ -3,6 +3,11 @@
 One entry per milestone, newest first. How things work now is in `CLAUDE.md`.
 Everything before M7 is in [progress-old.md](progress-old.md).
 
+## List of kills, trap explosions in team colours (2026-12-23)
+- Top right: who killed whom, the last 3 (`src/ui/killFeed.ts`). It follows the scores: if a meteor or barrel finishes someone whom a player hurt in the last 10 s, that player is shown, with the meteor or
+  the explosion as the symbol. The `death` event has `killer` and `cause` for it. `PROTOCOL` stays 17.
+- The explosion of a trap is blue for the own team and red for an enemy's, no longer green. The victims stay green.
+
 ## Last values before the release (2026-12-23)
 - From the user: Gregor has 270 HP instead of 290 and does 22 damage instead of 30. Jatems' traps last 60 s instead of 30 and charge with 3 hits instead of 4. `PROTOCOL` stays 17.
 - 896 bot matches in all setups ended, the longest after 431 s, a 3 v 3. HikkenDJ wins 67% of 200 bot duels against Gregor now, 46% before; a typical one takes 14 s.
