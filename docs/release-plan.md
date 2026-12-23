@@ -55,6 +55,14 @@ If something here gets risky, the Trapper is left out.
   - Star and order in a team: kill 200, assist 100, death -150 (not in a free-for-all), 0.5 for each HP of damage and healing.
 - From here on only bugs are fixed. It waits for "release".
 
+## The safe version for tonight
+Page `9457bde` with server `edf2d9b9-605e-49af-ae3a-7756e6b55a0c`, `PROTOCOL` 17. The user tested with it on 2026-12-23. To go back to it, first the server, then the page:
+1. Server: `npx wrangler rollback edf2d9b9-605e-49af-ae3a-7756e6b55a0c`
+2. The page on `main`: `git revert --no-edit 9457bde..HEAD`, then `git push origin main`. Everything after it is undone in new commits, so nothing is lost.
+3. Only if `release` is newer than that: `git push --force origin 9457bde:release`
+
+A page takes about a minute. Matches that run at that moment end, and everyone reloads the page once.
+
 ## The way back
 Page and server have to be from the same row, or players read "There is a new version of the game" and cannot join. From the newest to the oldest:
 
