@@ -60,9 +60,12 @@ The rules that always count are in `CLAUDE.md`. Change this file when you change
 - Touch: floating move stick on the left half; attack stick near the corner takes any touch on
   the right half except on the skill stick, a smaller button up and to its left with a clear gap. Tap = auto-aim at the nearest visible enemy, drag and
   release = fire, back to the centre = cancel. Rules are in `src/input/stick.ts`.
-- Every aimed special cancels the same way on touch: back in the middle (`DEAD_ZONE`, a quarter of the radius) the aim disappears and the stick turns grey, and letting go keeps the charge.
-- The specials of Judini and Jatems on touch (`tapOnSelf`, `Stick.middleAims`): from the dead zone to `ON_SELF` (0.4 of the radius) the circle is exactly around her, or the trap at his feet. From there the distance
-  grows evenly from 0 to the full range at the edge.
+- Both sticks cancel the same way for all champions, and it costs no ammo and no charge. While letting go would cancel, the stick is grey and the aim is gone:
+  - after a drag, within 20 px (`CANCEL_ZONE`) of the middle of the circle on the screen, wherever the thumb landed first;
+  - without a drag, after 0.4 s (`TAP_TIME`). A shorter touch is a tap.
+- A thumb that lands off the middle does not aim until it has moved 14 px (`ROLL`). Then it aims from the middle of the circle.
+- The specials of Judini and Jatems on touch (`tapOnSelf`, `Stick.middleAims`): from 20 to 30 px (`ON_SELF`) the circle is exactly around her, or the trap at his feet. From there the distance
+  grows evenly from 0 to the full range at 66 px (`SPOT_REACH`). That is outside the drawn circle, which is too small to aim precisely in, and the knob goes there too.
 - Mouse: left click attacks; hold E or the right button to see the skill's aim, release to use it. X cancels, and so does a right click while E is held, or a left click while the right button is held, which then does not attack. A small line says so meanwhile (`src/ui/cancelNote.ts`). A press shorter than 0.2 s is a tap, which matters for `tapOnSelf` only: at the own feet, wherever the mouse is.
 - An uncharged special does nothing: no aim, no capture. Its touch area then belongs to the attack
   stick (`pickStick`), and E or the right button is ignored (`src/input/skillPress.ts`).

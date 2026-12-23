@@ -145,7 +145,7 @@ Vite + TypeScript + three.js.
 
 ### Controls and screens
 - Touch: floating move stick on the left, attack stick and a smaller skill stick on the right. Tap = auto-aim at the nearest visible enemy, drag and
-  release = fire, back to the centre = cancel. The specials of Judini and Jatems aim at themselves a little off the centre. Mouse: left click attacks, hold E or the right button for the special; X or the other mouse button cancels. R restarts, Esc opens the settings menu.
+  release = fire, back to the middle of the drawn circle, or holding without a drag for 0.4 s = cancel, and the stick is grey then. The specials of Judini and Jatems aim at themselves a little off the centre. Mouse: left click attacks, hold E or the right button for the special; X or the other mouse button cancels. R restarts, Esc opens the settings menu.
 - The settings button in the corner has Continue, Restart, Results, Leave to room, Main menu, Fullscreen, Debug numbers and on a computer the controls. Leaving asks once while the own team still fights. Against bots the match waits meanwhile,
   online it goes on.
 - The page reloads itself in the menus when there is a newer build. The result screen has the scores, and with debug numbers on those that playtesters copy.

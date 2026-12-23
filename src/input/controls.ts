@@ -83,6 +83,7 @@ export class Controls {
       const { aim, reach } = this.mouseAim(player, aimPoint);
       return { look: this.keys.cursor, aiming: { slot: 'skill', shape, dir: aim ?? player.forward, reach }, heldBy: this.keys.skill.heldBy };
     }
+    this.touch.update();
     const stick = this.touch.aiming;
     const shape = stick && shapes[stick.slot];
     if (!stick || !shape) return NOTHING;

@@ -73,6 +73,8 @@ If something here gets risky, the Trapper is left out.
   - No more "Trap hit!".
 - [x] Asked for on 2026-12-23, only on the page, `PROTOCOL` stays 20: how many are left stands as "3/4" at the top left, beside a smaller settings button, and the top middle is empty unless something happens.
   To undo it, the page `1d51e93` goes with the same server.
+- [x] Bug fixed on 2026-12-23, only on the page, `PROTOCOL` stays 20: both touch sticks cancel easily, within 20 px of the middle of the circle or by holding for 0.4 s.
+  To undo it, the page `1d2e17e` goes with the same server.
 - From here on only bugs are fixed. It waits for "release".
 
 ## The safe version for tonight

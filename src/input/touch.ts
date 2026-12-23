@@ -68,6 +68,11 @@ export class TouchControls {
     return { x: (x / len) * speed, y: (y / len) * speed };
   }
 
+  /** Call every frame: a thumb that rests turns its stick grey without any event. */
+  update(): void {
+    for (const { stick, base } of [this.slots.attack, this.slots.skill]) base.classList.toggle('off', stick.cancels(performance.now() / 1000));
+  }
+
   /** The stick being dragged to aim, if any. Its value may have no length, see `Stick.middleAims`. */
   get aiming(): { slot: Slot; value: StickVector } | null {
     for (const slot of ['skill', 'attack'] as const) {
@@ -103,7 +108,7 @@ export class TouchControls {
     if (e.target instanceof Element && e.target.closest('button')) return;
     const view = this.pick(e.clientX, e.clientY);
     if (view.stick.active) return;
-    view.stick.down(e.pointerId, e.clientX, e.clientY);
+    view.stick.down(e.pointerId, e.clientX, e.clientY, spotOf(view.base), e.timeStamp / 1000);
     this.draw(view);
   }
 
@@ -117,14 +122,14 @@ export class TouchControls {
   private onMove(e: PointerEvent): void {
     const view = this.views.find((v) => v.stick.pointer === e.pointerId);
     if (!view) return;
-    view.stick.move(e.clientX, e.clientY, view.base.offsetWidth / 2);
+    view.stick.move(e.clientX, e.clientY);
     this.draw(view);
   }
 
   private onUp(e: PointerEvent, cancelled: boolean): void {
     const view = this.views.find((v) => v.stick.pointer === e.pointerId);
     if (!view) return;
-    const release = view.stick.up();
+    const release = view.stick.up(e.timeStamp / 1000);
     this.draw(view);
     if (cancelled || release.kind === 'cancel') return;
     if (view === this.slots.attack) this.releases.attack = release;
@@ -137,11 +142,10 @@ export class TouchControls {
   }
 
   private draw({ stick, base, knob }: View): void {
-    const radius = base.offsetWidth / 2;
     base.classList.toggle('active', stick.active);
-    knob.style.transform = `translate(${stick.value.x * radius}px, ${stick.value.y * radius}px)`;
-    base.classList.toggle('off', stick.cancels);
-    if (base !== this.move.base) return;
+    knob.style.transform = `translate(${stick.value.x * stick.reach}px, ${stick.value.y * stick.reach}px)`;
+    if (base !== this.move.base) return this.update();
+    const radius = base.offsetWidth / 2;
     // Without inline values the stylesheet puts the idle stick in its corner.
     base.style.left = stick.active ? `${stick.origin.x - radius}px` : '';
     base.style.top = stick.active ? `${stick.origin.y - radius}px` : '';

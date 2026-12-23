@@ -46,6 +46,9 @@ body {
   bottom: var(--attack-bottom);
 }
 .stick.attack .knob { background: #ff6a55dd; }
+/* Letting go cancels: in the middle after a drag, or held too long for a tap. */
+.stick.attack.off { border-color: #8a8794; background: #35323fcc; }
+.stick.attack.off .knob { background: #8a8794; }
 .stick.skill {
   width: var(--special);
   height: var(--special);
@@ -56,6 +59,6 @@ body {
 .stick.skill { border-color: transparent; background: none; opacity: 1; }
 .stick.skill:not(.active) .knob { visibility: hidden; }
 .stick.skill .knob { background: #ffffffdd; }
-/* Back in the middle, where letting go cancels: grey over the glowing icon, which stops glowing too (ui/skillIcon.css). */
+/* The same here: grey over the glowing icon, which stops glowing too (ui/skillIcon.css). */
 .stick.skill.off { border-color: #8a8794; background: #35323fee; }
 .stick.skill.off .knob { background: #8a8794; }

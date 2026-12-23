@@ -3,6 +3,11 @@
 One entry per milestone, newest first. How things work now is in `CLAUDE.md`.
 Everything before M7 is in [progress-old.md](progress-old.md).
 
+## Cancelling on touch (2026-12-23)
+- On phones an aimed attack or special could hardly be cancelled: the zone was a quarter of the radius, 9 to 13 px, around where the thumb had landed. Now it is 20 px around the middle of the drawn circle,
+  and holding for 0.4 s without a drag cancels too. The rules are in [game-rules.md](game-rules.md), the values in pixels in `src/input/stick.ts`, because thumbs do not shrink with the screen.
+- Checked with real touch events at 800 x 360 with HikkenDJ, Judini and Gregor on both sticks: tap, tap off the middle, hold, aim, cancel. Cancelling kept ammo and charge every time.
+
 ## Less at the top of the screen (2026-12-23)
 - What the user asked for, see step 6 in [release-plan.md](release-plan.md). Only on the page.
 - Checked at 800 x 360 and 740 x 333, in teams and in a free-for-all: playing, dead, watching, with a dead mate and the debug numbers. Nothing covers anything.
