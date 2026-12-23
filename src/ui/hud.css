@@ -80,6 +80,7 @@
 .unit-bar .reload > div { background: #0a8a9c; }
 .unit-bar .poison > div { background: #3a961a; }
 .unit-bar .slow > div { background: #2a72cc; }
+.unit-bar .breaker > div { background: #c2247a; }
 /* Its bottom is that of the bar, so the padding is the height of the bar. */
 .unit-name {
   position: absolute;

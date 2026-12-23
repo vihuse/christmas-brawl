@@ -7,13 +7,13 @@ import type { Extras } from '../data/modes';
 import { RESPAWN } from '../data/rules';
 import type { Shot, StatusEffect, StatusKind, UnitDef } from '../data/types';
 import { Arena, type Area, type ArenaEvent, type Field } from './arena';
-import type { Box, Circle, Vec2 } from './collision';
+import { segmentHitsBox, type Box, type Circle, type Vec2 } from './collision';
 import { meleeHits } from './combat';
 import { Crates } from './crates';
 import { Meteors } from './meteors';
-import { bushAt, type ArenaMap } from './map';
+import { bushAt, TILE, type ArenaMap } from './map';
 import type { PathFinder } from './path';
-import { Projectiles, type OnHit, type Projectile } from './projectiles';
+import { Projectiles, SHOT_CORE, type OnHit, type Projectile } from './projectiles';
 import { seededRandom } from './random';
 import { Scores, type Score } from './scores';
 import { castSkill, type SkillApi } from './skills';
@@ -153,7 +153,7 @@ export class World implements SkillApi {
    * Unit ids follow the order of the slots, from 0, and then that of the helpers.
    * @param seed for what happens by chance. It does not change the rest of the match
    */
-  constructor(map: ArenaMap, slots: readonly Slot[], { boxes, meteors, countdown = 0, helpers = [] }: WorldExtras = {}, seed = 1) {
+  constructor(map: ArenaMap, slots: readonly Slot[], { boxes, meteors, lucky, countdown = 0, helpers = [] }: WorldExtras = {}, seed = 1) {
     this.startsIn = countdown;
     this.arena = new Arena(map);
     this.map = this.arena.map;
@@ -182,7 +182,7 @@ export class World implements SkillApi {
         return unit;
       }),
     ];
-    if (boxes) this.crates = new Crates(this, seededRandom(seed + 1));
+    if (boxes) this.crates = new Crates(this, seededRandom(seed + 1), lucky ? seededRandom(seed + 3) : null);
     if (meteors) this.meteors = new Meteors(this, seededRandom(seed + 2));
     // The first boxes are in the arena already.
     this.events = [];
@@ -242,6 +242,7 @@ export class World implements SkillApi {
       if (unit.alive) this.stepStatus(unit, dt);
     }
     this.shots.step(dt, this.solids, this.units, this.impacts);
+    for (const p of this.shots.live) if (this.breaksCover(p)) this.breakTile('bush', p);
     this.crates?.step(dt);
     this.meteors?.step(dt);
     this.floor.step(dt, this.units, this.explode);
@@ -358,6 +359,19 @@ export class World implements SkillApi {
     const hit = (t: Vec2) => Math.hypot(t.x - at.x, t.z - at.z) <= radius;
     for (const t of this.map.rocks.filter(hit)) this.change({ type: 'broke', what: 'rock', at: t });
     for (const t of this.map.bushes.flatMap((b) => b.tiles).filter(hit)) this.change({ type: 'broke', what: 'bush', at: t });
+  }
+
+  /** A basic shot of a unit that breaks rocks and bushes now, see `LUCKY`. */
+  private breaksCover({ owner, shot }: Projectile): boolean {
+    const from = this.all[owner];
+    return shot === from.def.basic && from.status.has('breaker');
+  }
+
+  /** Breaks the bush or rock that a point is in, if there is one. */
+  private breakTile(what: 'rock' | 'bush', at: Vec2): void {
+    const isAt = (t: Vec2) => Math.abs(t.x - at.x) <= TILE / 2 && Math.abs(t.z - at.z) <= TILE / 2;
+    const tile = what === 'rock' ? this.map.rocks.find(isAt) : bushAt(this.map, at)?.tiles.find(isAt);
+    if (tile) this.change({ type: 'broke', what, at: tile });
   }
 
   /** Puts a circle on the floor where something will happen. */
@@ -564,6 +578,12 @@ export class World implements SkillApi {
       const owner = attacker.owner === null ? null : this.all[attacker.owner];
       owner?.charge(owner.def.skill?.specialHitCharge);
     }
+    if (attacker.status.has('breaker')) {
+      // What stands behind something is out of reach anyway.
+      const isHit = ({ x, z }: Vec2) => meleeHits(attacker, attacker.attackDir, { x, z, r: TILE / 2 }, attack, []);
+      for (const at of this.map.rocks.filter(isHit)) this.change({ type: 'broke', what: 'rock', at });
+      for (const at of this.map.bushes.flatMap((b) => b.tiles).filter(isHit)) this.change({ type: 'broke', what: 'bush', at });
+    }
     const { usesThings, helpsWithBoxes } = attacker.kind;
     if (!usesThings && !helpsWithBoxes) return;
     const begun = attacker.owner === null ? null : this.all[attacker.owner].box;
@@ -583,11 +603,23 @@ export class World implements SkillApi {
     if (shot.onHit) this.applyStatus(target, shot.onHit, from);
   };
 
+  /** The first rock on the way of a shot that something solid just stopped. Not if that was a wall: `box` can have several tiles of both. */
+  private breakRock(box: Box, { x, z, dir }: Projectile): void {
+    const from = { x, z };
+    const to = { x: x + dir.x * TILE, z: z + dir.z * TILE };
+    const when = (t: Vec2) => segmentHitsBox(from, to, { ...t, hx: TILE / 2, hz: TILE / 2 }, SHOT_CORE) ?? Infinity;
+    const first = (tiles: readonly Vec2[]) => tiles.filter((t) => Math.abs(t.x - box.x) < box.hx && Math.abs(t.z - box.z) < box.hz).reduce<{ at: Vec2 | null; t: number }>((best, at) => (when(at) < best.t ? { at, t: when(at) } : best), { at: null, t: Infinity });
+    const rock = first(this.map.rocks);
+    if (rock.at && rock.t < first(this.map.walls).t) this.change({ type: 'broke', what: 'rock', at: rock.at });
+  }
+
   private readonly impacts: OnHit = {
     unit: this.onShotHit,
-    solid: (box, { owner }) => {
+    solid: (box, p) => {
+      const { owner } = p;
       const crate = this.arena.crates.find((c) => c === box);
       if (crate && this.all[owner].kind.usesThings) this.crates?.hit(crate, owner);
+      if (!crate && this.breaksCover(p)) this.breakRock(box, p);
     },
   };
 }

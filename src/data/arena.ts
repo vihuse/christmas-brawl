@@ -45,6 +45,39 @@ export const BOXES = {
   },
 };
 
+/** What the lucky box can do. */
+export type LuckyKind = 'slow' | 'bigHeads' | 'breaker' | 'specials';
+
+/** The pink box with a "?". One at a time, near the middle. The host can switch it off. */
+export const LUCKY = {
+  /** When the first one comes, after the start. */
+  first: 30,
+  /** From the moment that one broke until the next one. */
+  again: 45,
+  /** How many hits break it. Whoever does the last one gets what is in it. A meteor breaks it for nobody. */
+  hits: 3,
+  /** It takes a place for boxes at most this far from the middle of the map, or the nearest one if none of those is free. */
+  near: 10.5,
+  /** How often each thing comes, compared to the others. 0 is never. */
+  chances: { slow: 1, bigHeads: 1, breaker: 1, specials: 1 } satisfies Record<LuckyKind, number>,
+  /** All enemies of that player run this much slower, for this long. */
+  slow: { share: 0.3, time: 4 },
+  /** Everybody's head is this many times as big, for this long. Only the look. */
+  bigHeads: { size: 1.8, time: 10 },
+  /** The basic attacks of that player break rocks and bushes, for this long. */
+  breaker: { time: 10 },
+  // `specials` charges the special of everybody who is alive, and has no values.
+  /** What everybody reads, after the name of that player. The first is for a free-for-all, the second for teams. */
+  texts: {
+    slow: ['everybody else is slow!', 'their enemies are slow!'],
+    bigHeads: ['big heads for everybody!', 'big heads for everybody!'],
+    breaker: ['breaks rocks and bushes!', 'breaks rocks and bushes!'],
+    specials: ['a full special for everybody!', 'a full special for everybody!'],
+  } satisfies Record<LuckyKind, [alone: string, teams: string]>,
+  /** Seconds that they can read it. */
+  textTime: 3.5,
+};
+
 /** One falls now and then at a random place. Never two at once. */
 export const METEORS = {
   /** When the first one appears, after the start. */

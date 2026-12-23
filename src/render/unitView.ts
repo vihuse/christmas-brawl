@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { instantiateCharacter, type AssetLibrary, type CharacterInstance } from '../assets/loader';
-import { animName, COMBAT } from '../assets/manifest';
+import { findBone, instantiateCharacter, type AssetLibrary, type CharacterInstance } from '../assets/loader';
+import { animName, BONES, COMBAT } from '../assets/manifest';
 import { damp } from '../sim/movement';
 import { CORPSE_TIME, type Unit } from '../sim/unit';
 import type { SimEvent } from '../sim/world';
@@ -43,11 +43,16 @@ function ringMaterial(color: number, opacity: number): THREE.Material {
 
 /** Seconds to fade in a unit that comes out of hiding. */
 const FADE_IN = 0.2;
+/** How quickly a head grows and shrinks. */
+const HEAD_RATE = 7;
 
 /** Draws one unit. Only reads the unit, never changes it. */
 export class UnitView {
   private readonly inst: CharacterInstance;
   private readonly animator: Animator;
+  private readonly head: THREE.Object3D;
+  /** How many times as big as normal the head is now. */
+  private headSize = 1;
   private readonly bubble = new ShieldBubble();
   private readonly smooth: SmoothPose;
   private readonly look = plainLook();
@@ -64,6 +69,7 @@ export class UnitView {
   constructor(lib: AssetLibrary, readonly unit: Unit, teamColor: number, own: boolean) {
     this.inst = instantiateCharacter(lib, unit.def.asset);
     this.animator = new Animator(lib, this.inst);
+    this.head = findBone(this.root, BONES.head)!;
     this.smooth = new SmoothPose(unit);
     this.pose = this.smooth.at(1);
     this.root.scale.setScalar(unit.def.scale);
@@ -120,8 +126,9 @@ export class UnitView {
   /**
    * @param alpha how far the screen is between the last two sim steps
    * @param seen false for enemies that the player's team cannot see
+   * @param headSize how many times as big as normal the head should be
    */
-  update(dt: number, alpha: number, seen: boolean): void {
+  update(dt: number, alpha: number, seen: boolean, headSize = 1): void {
     const { unit } = this;
     const { asset, speed, scale } = unit.def;
     // Out of hiding it appears where it is, instead of sliding there from where it was last seen.
@@ -152,6 +159,9 @@ export class UnitView {
       else this.animator.loop(animName(asset, 'run'), (unit.gait * speed) / (RUN_CLIP_SPEED * scale), pose);
     }
     this.animator.update(dt);
+    // After the animation, which may set it too.
+    this.headSize += (headSize - this.headSize) * damp(HEAD_RATE, dt);
+    this.head.scale.setScalar(this.headSize);
     const spawn = unit.alive ? unit.status.left('spawnShield') : 0;
     // That of a new skeleton is only a glow, see `Vfx.status`.
     const shield = unit.alive && unit.kind.player ? unit.status.left('shield') : 0;

@@ -21,6 +21,7 @@ export interface Setup {
 /** What happens on the map besides the fights and the boxes. The host switches each one on or off in the lobby. */
 export const EXTRAS = {
   meteors: 'Meteors',
+  lucky: 'Lucky box',
 } as const;
 export type ExtraKey = keyof typeof EXTRAS;
 /** Those that are on. Missing is off. */
@@ -29,7 +30,7 @@ export const EXTRA_KEYS = Object.keys(EXTRAS) as ExtraKey[];
 /** Only the switches from something that has more. */
 export const extrasOf = (v: Extras): Extras => Object.fromEntries(EXTRA_KEYS.map((k) => [k, v[k]]));
 /** Those of a new game. */
-export const FIRST_EXTRAS: Extras = { meteors: true };
+export const FIRST_EXTRAS: Extras = { meteors: true, lucky: true };
 
 export const FEWEST_PLACES = 2;
 export const MOST_PLACES = 8;

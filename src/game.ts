@@ -28,6 +28,7 @@ import { CancelNote } from './ui/cancelNote';
 import { DamageNumbers } from './ui/damageNumbers';
 import { Hud } from './ui/hud';
 import { KillFeed } from './ui/killFeed';
+import { LuckyNote } from './ui/luckyNote';
 import { MateFaces } from './ui/mateFaces';
 import { MatchReport, type FrameWindow } from './ui/matchReport';
 import { copyText } from './ui/perf';
@@ -161,6 +162,7 @@ export class Game {
   private readonly mateFaces: MateFaces;
   private readonly scoreLine: ScoreLine;
   private readonly trapNote: TrapNote;
+  private readonly luckyNote: LuckyNote;
   private readonly killFeed: KillFeed;
   private readonly cancelNote: CancelNote;
   private readonly startCount: StartCount;
@@ -271,6 +273,7 @@ export class Game {
     this.scoreLine = new ScoreLine(overlay);
     this.trapNote = new TrapNote(overlay);
     this.watchBar = new WatchBar(overlay, { next: () => this.outFor >= PLACE_TIME && this.view.watchNext(), table: () => this.toTable() });
+    this.luckyNote = new LuckyNote(overlay);
     this.killFeed = new KillFeed(overlay);
     this.cancelNote = new CancelNote(overlay);
     this.startCount = new StartCount(overlay);
@@ -762,6 +765,7 @@ export class Game {
     this.followScores(frameTime);
     this.followOthers(frameTime);
     this.trapNote.update(inMatch ? this.events : null, me, play.names, frameTime);
+    this.luckyNote.update(this.phase === 'playing' || this.watching ? this.events : null, play.names, this.teams[0] > 1, frameTime);
     this.killFeed.update(this.phase === 'playing' || this.watching ? this.events : null, world.all, me, play.names, frameTime);
     this.cancelNote.update(world.startsIn ? null : heldBy);
     this.startCount.update(inMatch ? world.startsIn : null, dt);

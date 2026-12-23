@@ -177,7 +177,7 @@ export class Escape {
   /** Breaks a box, hoping for a heal, only if no enemy is near, because attacking stops its healing. */
   private boxFor(choice: Choice, { me, threats, world }: Trouble): Crate | null {
     if (choice !== 'heal' || me.hp >= me.def.hp * 0.9 || threats.some((u) => apart(u, me) <= PLANS.nearby)) return null;
-    const near = world.arena.crates.filter((c) => !c.explosive && apart(c, me) <= AROUND);
+    const near = world.arena.crates.filter((c) => !c.explosive && !c.lucky && apart(c, me) <= AROUND);
     return near.reduce<Crate | null>((best, c) => (best && apart(best, me) <= apart(c, me) ? best : c), null);
   }
 }

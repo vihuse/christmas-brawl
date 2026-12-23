@@ -1,6 +1,6 @@
 import type * as THREE from 'three';
 import type { AssetLibrary } from '../assets/loader';
-import type { DropKind } from '../data/arena';
+import { LUCKY, type DropKind } from '../data/arena';
 import { aimReach } from '../data/types';
 import type { Vec2 } from '../sim/collision';
 import { crateState } from '../sim/crates';
@@ -197,7 +197,7 @@ export class MatchView {
         continue;
       }
       const seen = canSee(this.team, unit, world.units);
-      view.update(dt, alpha, seen);
+      view.update(dt, alpha, seen, world.arena.bigHeads > 0 ? LUCKY.bigHeads.size : 1);
       if (!seen) continue;
       const healed = unit.alive && unit.hp < unit.def.hp && world.arena.areas.some((a) => a.field?.team === unit.team && Math.hypot(a.x - unit.x, a.z - unit.z) <= a.radius);
       vfx.status(unit, view.pose, healed);
@@ -213,6 +213,7 @@ export class MatchView {
     if (falling) vfx.burn(falling);
     for (const c of arena.crates) {
       if (c.lit) vfx.ember(c);
+      else if (c.lucky) vfx.lucky(c);
       else if (c.explosive && crateState(c) === 'breaking') vfx.smoulder(c);
     }
     for (const drop of arena.drops) vfx.drop(drop, drop.kind);

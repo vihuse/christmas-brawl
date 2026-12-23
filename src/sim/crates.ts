@@ -1,6 +1,6 @@
 // The boxes: where they stand, what breaks them and what they leave behind. Players read "box";
 // here they are crates, because a Box is a shape in collision.ts.
-import { BOXES, type DropKind } from '../data/arena';
+import { BOXES, LUCKY, type DropKind, type LuckyKind } from '../data/arena';
 import type { StatusKind } from '../data/types';
 import type { Crate } from './arena';
 import type { Box, Vec2 } from './collision';
@@ -13,7 +13,14 @@ const distance = (a: Vec2, b: Vec2) => Math.hypot(a.x - b.x, a.z - b.z);
 const toEdge = (p: Vec2, b: Box) => Math.hypot(Math.max(0, Math.abs(p.x - b.x) - b.hx), Math.max(0, Math.abs(p.z - b.z) - b.hz));
 
 /** How many hits break it. */
-const hitsFor = ({ explosive }: Crate) => BOXES[explosive ? 'barrels' : 'normal'].hits;
+const hitsFor = ({ explosive, lucky }: Crate) => lucky ? LUCKY.hits : BOXES[explosive ? 'barrels' : 'normal'].hits;
+
+/** One of the keys, as often as its number says compared to the others. */
+function pickFrom<K extends string>(chances: Record<K, number>, random: Random): K {
+  const all = Object.entries(chances) as [K, number][];
+  let left = random() * all.reduce((sum, [, n]) => sum + n, 0);
+  return (all.find(([, n]) => (left -= n) < 0) ?? all[all.length - 1])[0];
+}
 
 /** How broken a crate looks: not hit, hit, or so weak that the next hit breaks it. */
 export type CrateState = 'whole' | 'cracked' | 'breaking';
@@ -29,7 +36,11 @@ export class Crates {
   /** Seconds until the next one of each kind. */
   private readonly wait = { normal: BOXES.normal.newEvery, barrels: BOXES.barrels.newEvery };
 
-  constructor(private readonly world: World, private readonly random: Random) {
+  /** Seconds until the next lucky one. */
+  private luckyIn = LUCKY.first;
+
+  /** @param luck for the lucky box, so that it does not change what the others hold. Null: there is none */
+  constructor(private readonly world: World, private readonly random: Random, private readonly luck: Random | null = null) {
     this.firstPlaces().forEach((at, i) => this.place(at, i >= BOXES.normal.count));
   }
 
@@ -48,6 +59,7 @@ export class Crates {
     }
     this.refill('normal', dt);
     this.refill('barrels', dt);
+    if (this.luck) this.stepLucky(dt, this.luck);
   }
 
   /**
@@ -82,7 +94,7 @@ export class Crates {
     const { count, newEvery } = BOXES[kind];
     const explosive = kind === 'barrels';
     let there = 0;
-    for (const c of this.world.arena.crates) if (c.explosive === explosive) there++;
+    for (const c of this.world.arena.crates) if (c.explosive === explosive && !c.lucky) there++;
     if (there >= count) this.wait[kind] = newEvery;
     else if ((this.wait[kind] -= dt) <= 0) {
       const free = this.world.map.boxes.filter((at) => this.isFree(at));
@@ -90,6 +102,37 @@ export class Crates {
       if (!free.length) return;
       this.place(free[Math.floor(this.random() * free.length)], explosive);
       this.wait[kind] = newEvery;
+    }
+  }
+
+  /** The next lucky one, once the last one is gone long enough. */
+  private stepLucky(dt: number, luck: Random): void {
+    const { world } = this;
+    if (world.arena.crates.some((c) => c.lucky)) this.luckyIn = LUCKY.again;
+    else if ((this.luckyIn -= dt) <= 0) {
+      const middle = (at: Vec2) => Math.hypot(at.x, at.z);
+      const free = world.map.boxes.filter((at) => this.isFree(at)).sort((a, b) => middle(a) - middle(b));
+      const near = free.filter((at) => middle(at) <= LUCKY.near);
+      // Nothing free: tries again in the next step.
+      if (free.length) this.place(near[Math.floor(luck() * near.length)] ?? free[0], false, true);
+    }
+  }
+
+  /** @param by who broke it. A skeleton does it for its player */
+  private openLucky(by: number, luck: Random): void {
+    const { world } = this;
+    const unit = world.all[world.all[by].owner ?? by];
+    // A shot can arrive after its shooter fell: the dead have nothing from it.
+    const kind = pickFrom({ ...LUCKY.chances, ...(unit.alive ? {} : { breaker: 0 }) }, luck) as LuckyKind;
+    world.change({ type: 'lucky', kind, by: unit.id, left: LUCKY.bigHeads.time });
+    if (kind === 'breaker') world.applyStatus(unit, { kind, time: LUCKY.breaker.time });
+    for (const u of world.units) {
+      if (!u.alive) continue;
+      if (kind === 'slow' && u.team !== unit.team) world.applyStatus(u, { kind, time: LUCKY.slow.time, amount: LUCKY.slow.share }, unit);
+      if (kind === 'specials' && u.kind.player) {
+        u.superCharge = 1;
+        world.got(u, 'special');
+      }
     }
   }
 
@@ -114,8 +157,12 @@ export class Crates {
       return;
     }
     world.change({ type: 'crateGone', crate: id, at });
+    if (crate.lucky) {
+      if (by !== undefined && this.luck) this.openLucky(by, this.luck);
+      return;
+    }
     // Not decided before, so that nothing can give it away: no bot, and no message to a page.
-    const kind = this.pickDrop();
+    const kind = pickFrom(BOXES.dropChances, this.random);
     if (kind !== 'nothing') world.change({ type: 'drop', drop: { id, kind, ...at } });
   }
 
@@ -124,9 +171,9 @@ export class Crates {
     for (const c of [...this.world.arena.crates]) if (toEdge(at, c) < radius) this.hit(c, by, count);
   }
 
-  private place({ x, z }: Vec2, explosive: boolean): void {
+  private place({ x, z }: Vec2, explosive: boolean, lucky = false): void {
     const half = BOXES.size / 2;
-    this.world.change({ type: 'crate', crate: { id: this.nextId++, x, z, hx: half, hz: half, hits: 0, explosive, lit: false } });
+    this.world.change({ type: 'crate', crate: { id: this.nextId++, x, z, hx: half, hz: half, hits: 0, explosive, lit: false, ...(lucky && { lucky }) } });
   }
 
   private isFree(at: Vec2): boolean {
@@ -164,11 +211,5 @@ export class Crates {
       [all[i], all[k]] = [all[k], all[i]];
     }
     return all;
-  }
-
-  private pickDrop(): DropKind | 'nothing' {
-    const chances = Object.entries(BOXES.dropChances) as [DropKind | 'nothing', number][];
-    let left = this.random() * chances.reduce((sum, [, n]) => sum + n, 0);
-    return chances.find(([, n]) => (left -= n) < 0)?.[0] ?? 'nothing';
   }
 }

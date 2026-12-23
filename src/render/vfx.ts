@@ -43,6 +43,8 @@ const MIRE = color(0x2f8fe8);
 /** Size of a puff, for those that have to be seen in a fight. */
 const PUFF_SIZE: Partial<Record<StatusKind, number>> = { poison: 1.5, slow: 1.2 };
 
+/** The lucky box, and who breaks rocks because of it. */
+const LUCK = color(0xff5fb0);
 /** Colour of the small puffs a status gives off. Stun and shield have their own effects. */
 const PUFFS: Partial<Record<StatusKind, THREE.Color>> = {
   root: color(0x6b4a24),
@@ -53,6 +55,7 @@ const PUFFS: Partial<Record<StatusKind, THREE.Color>> = {
   strength: POWER,
   reload: color(DROP_ICONS.ammo.color),
   slow: color(0x3fb4e6),
+  breaker: LUCK,
   heal: color(0x2fd05f),
 };
 const PUFF_EVERY = 0.15;
@@ -219,6 +222,11 @@ export class Vfx {
   /** A box about to explode, for one frame. */
   ember(at: Vec2): void {
     this.glow.add({ x: at.x, y: 1.2, z: at.z, size: 3.4 + Math.sin(this.time * 45), color: FIRE });
+  }
+
+  /** The light around a lucky box, for one frame. */
+  lucky(at: Vec2): void {
+    this.glow.add({ x: at.x, y: 0.6, z: at.z, size: 4.2 + 0.5 * Math.sin(this.time * 4), color: LUCK });
   }
 
   /** A barrel that the next hit sets off: a red glow and smoke, a little each frame. */

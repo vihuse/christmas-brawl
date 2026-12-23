@@ -1,6 +1,6 @@
 // What stands on the map right now. It only changes through events, and the same events change
 // it everywhere: in the World, on the server, and in the copy of it on each player's page.
-import type { DropKind } from '../data/arena';
+import type { DropKind, LuckyKind } from '../data/arena';
 import type { Box, Vec2 } from './collision';
 import { mergeTiles, TILE, type ArenaMap } from './map';
 import { PathFinder } from './path';
@@ -12,6 +12,8 @@ export interface Crate extends Box {
   /** Taken so far. How many break it is in the data. */
   hits: number;
   explosive: boolean;
+  /** The pink one, see `LUCKY`. */
+  lucky?: boolean;
   /** About to explode. */
   lit: boolean;
 }
@@ -58,6 +60,8 @@ export type ArenaEvent =
   | { type: 'crateHit'; crate: number; hits: number; at: Vec2 }
   | { type: 'crateGone'; crate: number; at: Vec2 }
   | { type: 'drop'; drop: Drop }
+  /** What a lucky box did, and who broke it: everyone reads that, but not where. @property left seconds that big heads still last */
+  | { type: 'lucky'; kind: LuckyKind; by: number; left: number }
   /** Who took it is not said: nobody has to know who is in a bush. */
   | { type: 'taken'; drop: number; kind: DropKind; at: Vec2 }
   | { type: 'mark'; area: Area }
@@ -75,6 +79,8 @@ export class Arena {
   crates: Crate[] = [];
   drops: Drop[] = [];
   areas: Area[] = [];
+  /** Seconds that everybody still has a big head. */
+  bigHeads = 0;
   /** Goes up with every change, so that a view knows when to look. */
   version = 0;
   private readonly broken: ArenaEvent[] = [];
@@ -115,6 +121,9 @@ export class Arena {
       case 'taken':
         this.drops = this.drops.filter((d) => d.id !== e.drop);
         return;
+      case 'lucky':
+        if (e.kind === 'bigHeads') this.bigHeads = e.left;
+        return;
       case 'mark': {
         this.areas.push({ ...e.area });
         const crate = this.crates.find((c) => c.id === e.area.crate);
@@ -133,11 +142,14 @@ export class Arena {
       ...this.crates.map((c): ArenaEvent => ({ type: 'crate', crate: { ...c } })),
       ...this.drops.map((d): ArenaEvent => ({ type: 'drop', drop: { ...d } })),
       ...this.areas.map((a): ArenaEvent => ({ type: 'mark', area: { ...a } })),
+      // Who it was does not matter any more.
+      ...(this.bigHeads > 0 ? [{ type: 'lucky', kind: 'bigHeads', by: 0, left: this.bigHeads } as const] : []),
     ];
   }
 
-  /** Time passes for the circles on the floor. */
+  /** Time passes for the circles on the floor and the big heads. */
   tick(dt: number): void {
+    this.bigHeads = Math.max(0, this.bigHeads - dt);
     for (const a of this.areas) a.left -= dt;
   }
 

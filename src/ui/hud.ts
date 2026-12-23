@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { ShownUnit } from '../render/matchView';
-import { BOXES } from '../data/arena';
+import { BOXES, LUCKY } from '../data/arena';
 import { CHAMPIONS } from '../data/champions';
 import type { StatusKind } from '../data/types';
 import type { Unit } from '../sim/unit';
@@ -19,6 +19,7 @@ const BUFFS: readonly { kind: StatusKind; time: number; css: string; path: strin
   { kind: 'haste', time: BOXES.speed.time, css: 'speed', path: 'M11.5 1 4 11h4.2L6.5 19 16 8h-4.6z' },
   { kind: 'strength', time: BOXES.damage.time, css: 'damage', path: 'M10 0l2 3v8h3v2.4h-3.4V19H8.4v-5.6H5V11h3V3z' },
   { kind: 'reload', time: BOXES.ammo.time, css: 'reload', path: 'M1.5 18V7L4 2.5 6.5 7v11zM7.5 18V7L10 2.5 12.5 7v11zM13.5 18V7L16 2.5 18.5 7v11z' },
+  { kind: 'breaker', time: LUCKY.breaker.time, css: 'breaker', path: 'M4 1h9l4 4-3 3-3-3-1.5 1.5L18 15l-3 3-8.5-8.5L5 11 1 7z' },
   { kind: 'poison', time: trapTime('poison'), css: 'poison', path: 'M10 1c3 5 6 8 6 12a6 6 0 0 1-12 0c0-4 3-7 6-12z' },
   { kind: 'slow', time: trapTime('slow'), css: 'slow', path: 'M2 3h5l3 3.5L13 3h5l-8 8zM2 10h5l3 3.5 3-3.5h5l-8 8z' },
 ];
