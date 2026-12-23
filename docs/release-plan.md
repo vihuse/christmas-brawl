@@ -74,7 +74,8 @@ Page and server have to be from the same row, or players read "There is a new ve
 
 | Version | Page (commit) | Server (version id) | `PROTOCOL` |
 |---|---|---|---|
-| Count at the start, lucky box, champions as a grid, star by KDA | `f4fad19` or later | `fc429c52-686d-4508-90f8-c62ef7cba3f9` | 18 |
+| Longer respawns from 1:00 and 2:00 | `8e17d86` or later | `24eb50ec-cc45-4e58-ac82-0d2a53426981` | 19 |
+| Count at the start, lucky box, champions as a grid, star by KDA | `f4fad19` or `119f11b` | `fc429c52-686d-4508-90f8-c62ef7cba3f9` | 18 |
 | **The safe version**: cancelling in the middle, points for the star | `9457bde` | `edf2d9b9-605e-49af-ae3a-7756e6b55a0c` | 17 |
 | List of kills, trap explosions in team colours | `82e380f` or `0d3b6c9` | `edf2d9b9-605e-49af-ae3a-7756e6b55a0c` | 17 |
 | Gregor 270 HP, traps charge with 3 hits | `a6a7c16` or `89522f0` | `343edd61-74d9-4e89-9e6e-77cb1a813c52` | 17 |
