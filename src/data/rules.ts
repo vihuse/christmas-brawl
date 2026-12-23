@@ -42,10 +42,10 @@ export const RESPAWN = {
 export const CREDIT_TIME = 10;
 
 /**
- * Points for the result screen: the star goes to who has the most of the match, also below zero, and they order the players
- * of a team. Deaths do not count in a free-for-all. `damage` and `healing` are for each HP.
+ * The star on the result screen: everyone whose KDA is at most `close` below the best one is as good as that, and of those it goes
+ * to who has the most damage and healing together. KDA is kills and assists per death, see `kda` in src/sim/scores.ts.
  */
-export const BEST = { kill: 200, assist: 100, death: -150, damage: 0.5, healing: 0.5 };
+export const STAR = { close: 0.5 };
 
 /** Who a tap aims at. */
 export const TAP = {

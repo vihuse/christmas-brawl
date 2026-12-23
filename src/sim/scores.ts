@@ -1,6 +1,6 @@
 // Who did what in a match: kills, deaths, assists, damage and healing. The World tells it what
 // happens; nothing here changes the match. A skeleton counts for its owner, and nothing done to one counts.
-import { BEST, CREDIT_TIME } from '../data/rules';
+import { CREDIT_TIME } from '../data/rules';
 import type { Team, Unit } from './unit';
 
 export interface Score {
@@ -18,9 +18,11 @@ export const newScore = (): Score => ({ kills: 0, deaths: 0, assists: 0, damage:
 /** Nobody has a mate: a free-for-all, or one against one. @param teams of all players */
 export const isEveryoneAlone = (teams: readonly Team[]): boolean => new Set(teams).size === teams.length;
 
-/** To find the best of a match. @param everyoneAlone deaths do not count then */
-export const points = ({ kills, deaths, assists, damage, healing }: Score, everyoneAlone: boolean): number =>
-  kills * BEST.kill + assists * BEST.assist + (everyoneAlone ? 0 : deaths * BEST.death) + damage * BEST.damage + healing * BEST.healing;
+/** Kills and assists per death; without a death they count as with one. @param everyoneAlone deaths do not count then, because nobody comes back */
+export const kda = ({ kills, deaths, assists }: Score, everyoneAlone: boolean): number => (kills + assists) / (everyoneAlone ? 1 : Math.max(1, deaths));
+
+/** Damage and healing together, to decide between players with about the same KDA. */
+export const work = ({ damage, healing }: Score): number => damage + healing;
 
 export class Scores {
   /** By unit id, for each player. */
