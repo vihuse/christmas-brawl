@@ -1,7 +1,9 @@
 // Touch stick rules without any DOM, so they are unit-testable.
 
-/** Drags shorter than this share of the radius do not count. */
+/** In shares of the radius. Letting go up to here cancels after a drag; without one it is a tap. */
 export const DEAD_ZONE = 0.25;
+/** With `middleAims`: from the dead zone up to here it aims exactly at the unit itself. The distance grows from here to the edge. */
+export const ON_SELF = 0.4;
 
 export interface StickVector {
   /** Screen direction, y down, length 0 to 1. */
@@ -19,7 +21,7 @@ export interface Spot {
 /** What letting go means: tap = auto-aim, aimed = fire where it points. */
 export type Release = { kind: 'tap' } | { kind: 'aimed'; value: StickVector } | { kind: 'cancel' };
 
-/** Thumbs miss: the skill stick and the X also react this much outside their circles. */
+/** Thumbs miss: the skill stick also reacts this much outside its circle. */
 const SKILL_REACH = 1.2;
 
 /**
@@ -35,23 +37,16 @@ export function pickStick(
   skillReady: boolean,
 ): 'move' | 'attack' | 'skill' {
   if (x < screenWidth / 2) return 'move';
-  return skillReady && touches(x, y, skill) ? 'skill' : 'attack';
+  return skillReady && Math.hypot(x - skill.x, y - skill.y) <= skill.r * SKILL_REACH ? 'skill' : 'attack';
 }
-
-const touches = (x: number, y: number, { x: cx, y: cy, r }: Spot) => Math.hypot(x - cx, y - cy) <= r * SKILL_REACH;
 
 export class Stick {
   /** The finger that holds it, or null. */
   pointer: number | null = null;
   value: StickVector = { x: 0, y: 0 };
   origin = { x: 0, y: 0 };
-  /**
-   * What letting go in the middle after a drag does: false cancels. True aims there, with a length that grows from 0 at the
-   * edge of the dead zone to 1; then only the X cancels.
-   */
+  /** Around the dead zone it aims at the unit itself: the length of `aim` is 0 up to `ON_SELF`, then grows to 1 at the edge. */
   middleAims = false;
-  /** The thumb is on the X. */
-  onCancel = false;
   private dragged = false;
 
   /** @param floating the origin follows a thumb that slides past the edge */
@@ -62,17 +57,17 @@ export class Stick {
   }
   /** Letting go now would fire where it points. */
   get aiming(): boolean {
-    return this.middleAims ? this.dragged && !this.onCancel : this.length >= DEAD_ZONE;
+    return this.length > DEAD_ZONE;
   }
-  /** The X is there: the middle does not cancel, and this is no tap any more. */
-  get canCancel(): boolean {
-    return this.middleAims && this.dragged;
+  /** Letting go now would do nothing: back in the middle after a drag. */
+  get cancels(): boolean {
+    return this.dragged && !this.aiming;
   }
   /** Where it aims. The same as `value`, but for `middleAims`. */
   get aim(): StickVector {
     if (!this.middleAims) return this.value;
     const { length } = this;
-    const k = length > DEAD_ZONE ? (length - DEAD_ZONE) / (1 - DEAD_ZONE) / length : 0;
+    const k = length > ON_SELF ? (length - ON_SELF) / (1 - ON_SELF) / length : 0;
     return { x: this.value.x * k, y: this.value.y * k };
   }
   private get length(): number {
@@ -83,11 +78,10 @@ export class Stick {
     this.pointer = pointer;
     this.origin = { x, y };
     this.value = { x: 0, y: 0 };
-    this.dragged = this.onCancel = false;
+    this.dragged = false;
   }
 
-  /** @param cancel where the X is, for `middleAims` */
-  move(x: number, y: number, radius: number, cancel?: Spot): void {
+  move(x: number, y: number, radius: number): void {
     const dx = (x - this.origin.x) / radius;
     const dy = (y - this.origin.y) / radius;
     const len = Math.hypot(dx, dy);
@@ -96,8 +90,7 @@ export class Stick {
     if (this.floating && len > 1) {
       this.origin = { x: x - this.value.x * radius, y: y - this.value.y * radius };
     }
-    if (this.length >= DEAD_ZONE) this.dragged = true;
-    this.onCancel = this.canCancel && cancel !== undefined && touches(x, y, cancel);
+    if (this.aiming) this.dragged = true;
   }
 
   up(): Release {
@@ -113,6 +106,6 @@ export class Stick {
   reset(): void {
     this.pointer = null;
     this.value = { x: 0, y: 0 };
-    this.dragged = this.onCancel = false;
+    this.dragged = false;
   }
 }

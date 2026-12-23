@@ -31,7 +31,7 @@ Before you work on one of these, read its file. Change it too when you change ho
 - **Now: the release** ([docs/release-plan.md](docs/release-plan.md)): 6 friends on phones on 2026-12-23. Stability before features. The plan says what is done.
 - **M9.2, steps 1 to 5 built** ([docs/m9-plan.md](docs/m9-plan.md)): the Necromancer, against bots and online. **The user tests him and tunes his values.**
 - **Built, the user tests it:** walking through own skeletons, a charge for killing enemy ones, 15 s respawn in teams of 3, bots that hold back while a mate is dead, pickups shared with near mates.
-- **Feedback from 1 v 1 built**: Judini's circle (boxes, stick with an X, still camera), Gregor's 5 hits, two new drops, 15 s effects.
+- **Feedback from 1 v 1 built**: Judini's circle (boxes, stick, still camera), Gregor's 5 hits, two new drops, 15 s effects.
   **The user tests it on the PC and the phone.**
 - **New lobby and menus built**: a fixed grid with a small × or a + on every place or team, champions that face the player and attack when picked. **The user tests it on the phone.**
 - **Review done** ([docs/review.md](docs/review.md)): findings 1, 2, 3, 7, 8 and 10 are built, **the user tests them on the phone**. 4, 5 and 6 are built
@@ -143,7 +143,7 @@ Vite + TypeScript + three.js.
 
 ### Controls and screens
 - Touch: floating move stick on the left, attack stick and a smaller skill stick on the right. Tap = auto-aim at the nearest visible enemy, drag and
-  release = fire, back to the centre = cancel. Only the specials of Judini and Jatems aim in the middle too, and an X cancels them. Mouse: left click attacks, hold E or the right button for the special. R restarts, Esc leaves.
+  release = fire, back to the centre = cancel. The specials of Judini and Jatems aim at themselves a little off the centre. Mouse: left click attacks, hold E or the right button for the special. R restarts, Esc leaves.
 - The settings button in the corner has Continue, Restart, Fullscreen, Debug numbers and Quit. Against bots the match waits meanwhile,
   online it goes on.
 - The page reloads itself in the menus when there is a newer build. The result screen has the scores, and with debug numbers on those that playtesters copy.

@@ -35,8 +35,8 @@ import type { UnitDef } from './types';
  *                 0.5 with chargeHits 4 and 3 enemies hit fills 1.5 of 4. 0 turns it off
  *   windup        seconds from the release to the effect
  *   aim           the shape drawn while aiming: line, cone, circle or self. A circle has castRange (how far
- *                 away its middle can be) and radius (its size); tapOnSelf: a tap and the middle of
- *                 the stick put it around the unit itself, so that only an X on the screen cancels
+ *                 away its middle can be) and radius (its size); tapOnSelf: a tap, and the stick
+ *                 a little off its middle, put it around the unit itself
  *   effect 'shot'    a projectile: damage, range, speed, radius as above, and
  *                    pierce (goes through units), onHit (a status), heavy (glow and shake)
  *   effect 'self'    a list of statuses on the unit itself

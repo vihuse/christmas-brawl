@@ -29,8 +29,6 @@ export class TouchControls {
   private readonly root = document.createElement('div');
   private readonly move: View;
   private readonly slots: Record<Slot, View>;
-  /** Cancels a special whose stick aims in the middle too. Only there while one is aimed. */
-  private readonly cancel = document.createElement('div');
   private readonly releases: Partial<Record<Slot, Release>> = {};
 
   /** @param acceptMouse lets a mouse drag the sticks, to try them on a computer */
@@ -39,10 +37,6 @@ export class TouchControls {
     overlay.append(this.root);
     this.move = this.createView('move', new Stick(true));
     this.slots = { attack: this.createView('attack', new Stick()), skill: this.createView('skill', new Stick()) };
-    this.cancel.className = 'aim-cancel';
-    this.cancel.innerHTML = '<svg viewBox="0 0 24 24"><path d="M6 6 18 18M18 6 6 18"/></svg>';
-    this.cancel.hidden = true;
-    this.root.append(this.cancel);
 
     window.addEventListener('pointerdown', (e) => this.onDown(e));
     window.addEventListener('pointermove', (e) => this.onMove(e));
@@ -60,7 +54,7 @@ export class TouchControls {
     this.skillReady = false;
   }
 
-  /** The middle of the skill stick puts the special around the unit itself, and an X cancels it. */
+  /** Near the middle the skill stick puts the special around the unit itself, see `Stick.middleAims`. */
   set skillMiddleAims(on: boolean) {
     this.slots.skill.stick.middleAims = on;
   }
@@ -123,7 +117,7 @@ export class TouchControls {
   private onMove(e: PointerEvent): void {
     const view = this.views.find((v) => v.stick.pointer === e.pointerId);
     if (!view) return;
-    view.stick.move(e.clientX, e.clientY, view.base.offsetWidth / 2, view.stick.canCancel ? spotOf(this.cancel) : undefined);
+    view.stick.move(e.clientX, e.clientY, view.base.offsetWidth / 2);
     this.draw(view);
   }
 
@@ -146,10 +140,7 @@ export class TouchControls {
     const radius = base.offsetWidth / 2;
     base.classList.toggle('active', stick.active);
     knob.style.transform = `translate(${stick.value.x * radius}px, ${stick.value.y * radius}px)`;
-    if (base === this.slots.skill.base) {
-      this.cancel.hidden = !stick.canCancel;
-      this.cancel.classList.toggle('on', stick.onCancel);
-    }
+    base.classList.toggle('off', stick.cancels);
     if (base !== this.move.base) return;
     // Without inline values the stylesheet puts the idle stick in its corner.
     base.style.left = stick.active ? `${stick.origin.x - radius}px` : '';

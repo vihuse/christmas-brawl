@@ -57,8 +57,9 @@ The rules that always count are in `CLAUDE.md`. Change this file when you change
 - Touch: floating move stick on the left half; attack stick near the corner takes any touch on
   the right half except on the skill stick, a smaller button up and to its left with a clear gap. Tap = auto-aim at the nearest visible enemy, drag and
   release = fire, back to the centre = cancel. Rules are in `src/input/stick.ts`.
-- The specials of Judini and Jatems on touch (`tapOnSelf`): the middle of the stick puts the circle around them, or the trap at his feet, also after a drag, and the distance grows
-  from 0 there (`Stick.middleAims`). Only an X (`.aim-cancel`) cancels; it is there from the first drag until the release. Others keep their controls.
+- Every aimed special cancels the same way on touch: back in the middle (`DEAD_ZONE`, a quarter of the radius) the aim disappears and the stick turns grey, and letting go keeps the charge.
+- The specials of Judini and Jatems on touch (`tapOnSelf`, `Stick.middleAims`): from the dead zone to `ON_SELF` (0.4 of the radius) the circle is exactly around her, or the trap at his feet. From there the distance
+  grows evenly from 0 to the full range at the edge.
 - Mouse: left click attacks; hold E or the right button to see the skill's aim, release to use it, X lets go without using it. A press shorter than 0.2 s is a tap, which matters for `tapOnSelf` only: at the own feet, wherever the mouse is.
 - An uncharged special does nothing: no aim, no capture. Its touch area then belongs to the attack
   stick (`pickStick`), and E or the right button is ignored (`src/input/skillPress.ts`).
