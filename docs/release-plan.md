@@ -61,6 +61,11 @@ If something here gets risky, the Trapper is left out.
 - [x] Asked for on 2026-12-23: the respawn takes 5 s more from 1:00 of a match and 10 s more from 2:00, so 10, 15, 20 s in teams of 2 and 15, 20, 25 s in teams of 3. `PROTOCOL` 19.
 - [x] Asked for on 2026-12-23, only on the page: the controls stand in the settings, "teams left" has its own box in the top middle with every note below it, who watches sees only their place, "Results" and "Leave",
   and the settings have "Leave to room", "Main menu" and "Results". Leaving asks once while the own team still fights.
+- [x] Asked for on 2026-12-23. `PROTOCOL` 20, page and server are on `main`, the public site is not touched:
+  - At the end the camera shows the last kill for 1 s, then glides to a winner, for everyone. The table comes 3 s after the end.
+  - The count and "Go Olys go!" stand in the exact middle of the screen.
+  - Which team starts in which corner is by chance in every match.
+  - Golden rays at the feet and at the small face of a team mate whose special is ready. Enemies never see it.
 - From here on only bugs are fixed. It waits for "release".
 
 ## The safe version for tonight
@@ -76,7 +81,8 @@ Page and server have to be from the same row, or players read "There is a new ve
 
 | Version | Page (commit) | Server (version id) | `PROTOCOL` |
 |---|---|---|---|
-| Longer respawns from 1:00 and 2:00 | `8e17d86` or later | `24eb50ec-cc45-4e58-ac82-0d2a53426981` | 19 |
+| End camera, random starts, rays for a mate's special | `bd6fa6e` or later | `0d34b406-7452-4f90-8ddb-a20c547b1cf4` | 20 |
+| Longer respawns from 1:00 and 2:00 | `8e17d86` to `989f253` | `24eb50ec-cc45-4e58-ac82-0d2a53426981` | 19 |
 | Count at the start, lucky box, champions as a grid, star by KDA | `f4fad19` or `119f11b` | `fc429c52-686d-4508-90f8-c62ef7cba3f9` | 18 |
 | **The safe version**: cancelling in the middle, points for the star | `9457bde` | `edf2d9b9-605e-49af-ae3a-7756e6b55a0c` | 17 |
 | List of kills, trap explosions in team colours | `82e380f` or `0d3b6c9` | `edf2d9b9-605e-49af-ae3a-7756e6b55a0c` | 17 |

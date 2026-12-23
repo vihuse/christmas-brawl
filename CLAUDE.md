@@ -37,7 +37,7 @@ Before you work on one of these, read its file. Change it too when you change ho
 - **Review done** ([docs/review.md](docs/review.md)): findings 1, 2, 3, 7, 8 and 10 are built, **the user tests them on the phone**. 4, 5 and 6 are built
   with M9.2.
 - **Release steps 1 to 6 done**: MissingNo online, scores, the new end screen, the Trapper with invisible traps that explode, aimed traps, who is out stays in the match, checks, cancelling in the middle of the stick. Only bugs are fixed now. It waits for the user to say "release". The way back is in the plan. **The user tests them on the phone, tunes the Trapper.**
-- **Built for the evening of 2026-12-23**: the count at the start, champions as a grid with "Choose" in a room, the lucky box, the star by KDA, longer respawns late in a match. **The user tests them on the phone.** The safe version before it is in the release plan.
+- **Built for the evening of 2026-12-23**: the count at the start, champions as a grid with "Choose" in a room, the lucky box, the star by KDA, longer respawns late in a match, new menus in a match, the camera to the winners, random starts, rays for a mate's special. **The user tests them on the phone.** The safe version before it is in the release plan.
 - **Next, after the release:** finding 9 in its own session, once the user has tested locking the phone and coming back. Then M9.2 step 6, and the order in
   [docs/roadmap.md](docs/roadmap.md). Target: about 2 minutes per match with real players, tuned by the
   user from real matches. Bot matches only find crashes and endless matches.
@@ -82,7 +82,7 @@ Vite + TypeScript + three.js.
 - `src/render` and `src/ui` only read the world and its events. No game logic there. Draw from `play.world`, a `WorldView`, never from a
   `World`, and use `UnitView.pose`, not `unit.x`.
 - Same seed and Intents, same match. No `Math.random` in the sim; use `random.ts`.
-- `src/sim/match.ts` sets up one match: people in their teams, bots in the rest. The server and the game against bots share it.
+- `src/sim/match.ts` sets up one match: people in their teams, bots in the rest, and by chance which team gets which start. The server and the game against bots share it.
 - `FixedClock` turns frames into steps. Frame time is capped at 0.1 s, so below 10 fps the game slows down instead of skipping.
 - What stands on the map changes only through an `ArenaEvent` (`World.change`). Never change the parsed map: all matches share
   it. `solids` is always the same array.
@@ -100,6 +100,7 @@ Vite + TypeScript + three.js.
   anything. A room lasts until 10 minutes after the last sign of life of a person.
 - Only the server decides hits, damage, charge and death. What a team cannot see never leaves it. `messages.ts` checks everything a client
   sends.
+- `ready` in a snapshot says which team mates have their special ready. Never send the charge of an enemy.
 - In every new message: never send the key of a player to others, and keep the picks of other teams hidden until `start`.
 - Between matches a room runs no timer, so that it may hibernate: a timer or menu pings would use up the free time.
 - Clients send 2 inputs per message, 15 per second, because the free plan counts messages. Keep it that way.

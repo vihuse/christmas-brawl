@@ -3,6 +3,14 @@
 One entry per milestone, newest first. How things work now is in `CLAUDE.md`.
 Everything before M7 is in [progress-old.md](progress-old.md).
 
+## End camera, random starts, a mate's special (2026-12-23)
+- What the user asked for, see step 6 in [release-plan.md](release-plan.md). `PROTOCOL` 20: `starts` in the `start` message, `ready` in a snapshot.
+- Decided while building: of several winners the camera takes who did the last kill, or else the nearest to it. The table comes 3 s after the end instead of 2, so that the winner is on the screen for about 1 s. From the end on nobody hides
+  in a bush, or there would be no winner to see. The own special keeps its button and has no rays.
+- The test for how often bots change plans allows 8 in 10 s instead of 7. In 60 matches each, the same few went over 7 with fixed starts (3) and with random ones (2).
+- Checks: 3,200 bot matches in all setups, all ended, the longest after 313 s, a 3 v 3. 12 online matches with 6 clients: every page had the starts of the server, the rays of mates were right also for who came back, and no page ever knew
+  the charge of an enemy.
+
 ## Screens during a match (2026-12-23)
 - What the user asked for, see step 6 in [release-plan.md](release-plan.md). Only on the page.
 - Decided while building: Esc opens the settings menu in a match instead of leaving at once. Against bots the question is only "Leave the match?", as no bot plays on. Who watches still sees their K/D/A, so that the list of
