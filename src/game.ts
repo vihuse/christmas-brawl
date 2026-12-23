@@ -36,7 +36,6 @@ import { RespawnCount } from './ui/respawnCount';
 import { StartCount } from './ui/startCount';
 import { ScoreLine } from './ui/scoreLine';
 import { scoreRows } from './ui/scoreTable';
-import { TrapNote } from './ui/trapNote';
 import { WatchBar } from './ui/watchBar';
 import { canShare, placeName, Screens, type LobbyActions, type LobbyView, type ReadyButton } from './ui/screens';
 import { storage } from './ui/storage';
@@ -159,7 +158,6 @@ export class Game {
   private readonly respawnCount: RespawnCount;
   private readonly mateFaces: MateFaces;
   private readonly scoreLine: ScoreLine;
-  private readonly trapNote: TrapNote;
   private readonly luckyNote: LuckyNote;
   private readonly killFeed: KillFeed;
   private readonly cancelNote: CancelNote;
@@ -273,7 +271,6 @@ export class Game {
     this.respawnCount = new RespawnCount(topMiddle);
     this.mateFaces = new MateFaces(overlay);
     this.scoreLine = new ScoreLine(overlay, topMiddle);
-    this.trapNote = new TrapNote(topMiddle);
     this.watchBar = new WatchBar(overlay, topMiddle, { next: () => this.outFor >= PLACE_TIME && this.view.watchNext(), table: () => this.toTable(), leave: () => this.toLobby() });
     this.luckyNote = new LuckyNote(topMiddle);
     this.killFeed = new KillFeed(overlay);
@@ -774,7 +771,6 @@ export class Game {
     this.scoreLine.update(isShown ? world.scores[me.id] : null, Math.max(1, this.teams.length - world.places.size), this.teams[0] > 1);
     this.followScores(frameTime);
     this.followOthers(frameTime);
-    this.trapNote.update(inMatch ? this.events : null, me, play.names, frameTime);
     this.luckyNote.update(this.phase === 'playing' || this.watching ? this.events : null, play.names, this.teams[0] > 1, frameTime);
     this.killFeed.update(this.phase === 'playing' || this.watching ? this.events : null, world.all, me, play.names, frameTime);
     this.cancelNote.update(world.startsIn ? null : heldBy);
