@@ -3,6 +3,11 @@
 One entry per milestone, newest first. How things work now is in `CLAUDE.md`.
 Everything before M7 is in [progress-old.md](progress-old.md).
 
+## Longer respawns late in a match (2026-12-23)
+- What the user asked for, see step 6 in [release-plan.md](release-plan.md). `RESPAWN.later` in `rules.ts`. `PROTOCOL` 19, because an old page would count down the wrong time.
+- Checks: 3,200 bot matches in all setups, all ended, the longest after 315 s, a 3 v 3. 15 online matches with 6 clients, 12 of them in teams, with someone who left and came back, also while others waited late in
+  the match: every page had the wait of the server, and its countdown was at most about half a second off.
+
 ## Count at the start, grid of champions, lucky box, KDA (2026-12-23)
 - What the user asked for on the day of the evening with friends, see step 6 in [release-plan.md](release-plan.md). `PROTOCOL` 18.
 - Decided while building: the protection at the start still lasts its 3 s, and they begin after the count. Alone against bots the count is the same. If a meteor breaks the lucky box, or a barrel that nobody set off,

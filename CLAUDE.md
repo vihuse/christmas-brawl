@@ -37,7 +37,7 @@ Before you work on one of these, read its file. Change it too when you change ho
 - **Review done** ([docs/review.md](docs/review.md)): findings 1, 2, 3, 7, 8 and 10 are built, **the user tests them on the phone**. 4, 5 and 6 are built
   with M9.2.
 - **Release steps 1 to 6 done**: MissingNo online, scores, the new end screen, the Trapper with invisible traps that explode, aimed traps, who is out stays in the match, checks, cancelling in the middle of the stick. Only bugs are fixed now. It waits for the user to say "release". The way back is in the plan. **The user tests them on the phone, tunes the Trapper.**
-- **Built for the evening of 2026-12-23**: the count at the start, champions as a grid with "Choose" in a room, the lucky box, the star by KDA. **The user tests them on the phone.** The safe version before it is in the release plan.
+- **Built for the evening of 2026-12-23**: the count at the start, champions as a grid with "Choose" in a room, the lucky box, the star by KDA, longer respawns late in a match. **The user tests them on the phone.** The safe version before it is in the release plan.
 - **Next, after the release:** finding 9 in its own session, once the user has tested locking the phone and coming back. Then M9.2 step 6, and the order in
   [docs/roadmap.md](docs/roadmap.md). Target: about 2 minutes per match with real players, tuned by the
   user from real matches. Bot matches only find crashes and endless matches.
@@ -123,7 +123,7 @@ Vite + TypeScript + three.js.
   circle that heals her team, the Necromancer is ranged and raises up to 3 skeletons, the Trapper is melee and leaves traps. Circles of one team do not add up, or matches of Healers would never end. Specials charge by hits; there are no cooldowns.
 - Using a special empties its charge, and so does death. An uncharged one does nothing, also not to the controls.
 - Healing: after 4 s without attacking and without taking damage, 8% of max HP per second. Dealing damage does not reset it.
-- The last team standing wins. In teams the dead come back after 10 s, in teams of 3 after 15 s, beside a living mate. A team is out
+- The last team standing wins. In teams the dead come back after 10 s, in teams of 3 after 15 s, beside a living mate; 5 s later from 1:00 of the match, 10 s later from 2:00 (`RESPAWN.later`). A team is out
   when all are dead at once and no respawn circle is there yet. `spawnShield` protects for 3 s, until the unit attacks. Values are in `src/data/rules.ts`, kinds of
   match in `modes.ts`. Teams are numbers.
 - A unit is a player or a helper (skeleton, later clone and boss). `UnitKind` in `src/data/helpers.ts` says what counts: ask it, never "is this a skeleton?".

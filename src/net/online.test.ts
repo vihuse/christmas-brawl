@@ -334,6 +334,35 @@ describe('respawn online', () => {
     expect(rig.events.filter((e) => e.type === 'respawn')).toEqual([{ type: 'respawn', unit: me.id }]);
   });
 
+  it('counts down the longer wait of a long match, for my unit and for the others', () => {
+    const rig = playOnline({ plan: PAIRS, lag: { lag: 100, jitter: 40 } }, () => ({}));
+    rig.run(0.5);
+    const { world } = rig.real;
+    for (const u of world.units) if (u.id > 1) Object.defineProperty(u, 'hp', { get: () => 100, set: () => {} });
+    const wait = RESPAWN.delay[2] + RESPAWN.later[0].more;
+    for (const id of [0, 1]) {
+      // As if a minute had passed, just before it and after it.
+      Object.assign(world, { steps: (RESPAWN.later[0].from - (id ? 0.5 : -1)) / STEP });
+      world.players.forEach((u) => u.status.clear());
+      world.damage(world.players[id], 1e9);
+      const expected = id ? RESPAWN.delay[2] : wait;
+      const mine = rig.match.world.all[id];
+      let first = true;
+      for (let t = 0; t < expected + 1; t += 0.1) {
+        // The enemy bots must not end the match.
+        world.players[1 - id].hp = world.players[1 - id].def.hp;
+        rig.run(0.1);
+        if (mine.alive || world.players[id].alive) continue;
+        if (first) first = false;
+        // The number on the screen is right from the first moment.
+        expect(mine.respawnDelay).toBe(expected);
+        expect(Math.abs(mine.deadTime - world.players[id].deadTime)).toBeLessThan(0.5);
+      }
+      expect(first).toBe(false);
+      expect(mine.alive).toBe(true);
+    }
+  });
+
   it('shows everyone where the dead come back, enemies too, 2 s before and exactly there', () => {
     for (const victim of [1, 2]) {
       const { rig, world } = rigged([victim]);

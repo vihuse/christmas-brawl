@@ -180,7 +180,7 @@ export class OnlineMatch implements Play {
       },
     };
     // Someone who comes back into the match: without those who are out already.
-    for (const [id, deadTime] of start.gone) Object.assign(this.units[id], { hp: 0, deadTime });
+    for (const [id, deadTime, respawnDelay] of start.gone) Object.assign(this.units[id], { hp: 0, deadTime, respawnDelay });
     this.world.units = base.units.filter((u) => u.alive);
     // By now the server is a few steps in. Inputs for those would come too late.
     this.commands.begin(now, start.tick + ping / STEP + 2);
@@ -210,7 +210,11 @@ export class OnlineMatch implements Play {
     this.pending.push(...snapshot.events);
     this.shots.receive(snapshot);
     // At once, because my unit is ahead of the server: it must not bump into what is gone.
-    for (const [tick, e] of snapshot.events) if (isArenaEvent(e)) this.arrive(tick, e);
+    for (const [tick, e] of snapshot.events) {
+      if (isArenaEvent(e)) this.arrive(tick, e);
+      // Also at once: my unit is dead as soon as the snapshot says so, before the event is shown.
+      else if (e.type === 'death') this.units[e.unit].respawnDelay = e.wait ?? 0;
+    }
     this.fresh = true;
   }
 

@@ -12,7 +12,7 @@ import type { SimEvent } from '../sim/world';
 import type { LobbyPlan } from './lobby';
 
 /** Goes up when an old page could not play with a new server. The page then has to reload. */
-export const PROTOCOL = 18;
+export const PROTOCOL = 19;
 
 /** The server sends a snapshot after every this many sim steps: 15 per second. */
 export const SNAPSHOT_EVERY = 2;
@@ -118,8 +118,8 @@ export interface StartMessage {
   slots: { team: Team; champion: ChampionKey; name: string }[];
   /** Unit id of the one who gets this message. */
   you: number;
-  /** The players' units that are dead now, and for how many seconds. */
-  gone: [unit: number, seconds: number][];
+  /** The players' units that are dead now, for how many seconds, and how long they wait in all. */
+  gone: [unit: number, seconds: number, wait: number][];
   /** What has changed on the map so far. */
   arena: ArenaEvent[];
 }

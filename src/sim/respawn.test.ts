@@ -5,7 +5,7 @@ import { RESPAWN, SPAWN_SHIELD } from '../data/rules';
 import { parseMap } from './map';
 import { Match } from './match';
 import { IDLE, type Intent, type Unit } from './unit';
-import { STEP, World, type SimEvent } from './world';
+import { respawnWait, STEP, World, type SimEvent } from './world';
 
 const OPEN = ['XXXXXXXXX', 'X...22..X', 'X.......X', 'X.......X', 'X.......X', 'X...11..X', 'XXXXXXXXX'];
 const RIGHT = { x: 1, z: 0 };
@@ -34,6 +34,26 @@ describe('respawn', () => {
     expect(me).toMatchObject({ hp: me.def.hp, superCharge: 0, deadTime: 0 });
     expect(Math.hypot(me.x - mate.x, me.z - mate.z)).toBeLessThan(RESPAWN.distance + 0.1);
     expect(me.status.has('spawnShield')).toBe(true);
+  });
+
+  it('takes longer the later in the match someone dies', () => {
+    expect([0, 59.9, 60, 119.9, 120, 900].map((time) => respawnWait(2, time))).toEqual([10, 10, 15, 15, 20, 20]);
+    expect([0, 59.9, 60, 119.9, 120, 900].map((time) => respawnWait(3, time))).toEqual([15, 15, 20, 20, 25, 25]);
+  });
+
+  it('counts the time from the end of the count, and keeps the wait of who is dead already', () => {
+    const world = new World(parseMap(OPEN.join('\n')), [1, 1, 2, 2].map((team) => ({ team, def: CHAMPIONS.archer })), { countdown: 3 });
+    const [early, , late] = world.players;
+    const run = (seconds: number) => Array.from({ length: Math.round(seconds / STEP) }, () => world.step(new Map())).flat();
+    run(3 + 59);
+    world.damage(early, 1e9);
+    expect(run(2)).toContainEqual(expect.objectContaining({ type: 'death', unit: early.id, wait: 10 }));
+    world.damage(late, 1e9);
+    expect(run(7.9).some((e) => e.type === 'respawn')).toBe(false);
+    expect(run(0.2).filter((e) => e.type === 'respawn')).toEqual([{ type: 'respawn', unit: early.id }]);
+    expect(late.respawnDelay).toBe(15);
+    expect(run(6.8).some((e) => e.type === 'respawn')).toBe(false);
+    expect(run(0.2).filter((e) => e.type === 'respawn')).toEqual([{ type: 'respawn', unit: late.id }]);
   });
 
   it('marks the place 2 s before, for all to see, and the place does not move', () => {
@@ -159,7 +179,8 @@ describe('respawn', () => {
       const move = new Map([[mate.id, { ...IDLE, move: { x: Math.cos(a), z: Math.sin(a) } }]]);
       me.status.clear();
       world.damage(me, 1e9);
-      for (let s = 0; s < (RESPAWN.delay[2] + 0.1) / STEP; s++) world.step(move);
+      const steps = (me.respawnDelay + 0.1) / STEP;
+      for (let s = 0; s < steps; s++) world.step(move);
       expect(me.alive).toBe(true);
       const r = me.def.radius - 0.01;
       const inside = world.solids.some((b) => Math.abs(me.x - b.x) < b.hx + r * 0.7 && Math.abs(me.z - b.z) < b.hz + r * 0.7);

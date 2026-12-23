@@ -30,6 +30,14 @@ export const RESPAWN = {
   /** Seconds from the death, by the size of the team. Longer than a body stays (`CORPSE_TIME`). */
   delay: { 2: 10, 3: 15 } satisfies Record<Exclude<TeamSize, 1>, number>,
   /**
+   * It takes longer in a long match: whoever dies `from` this second of the match on waits `more` seconds on top of `delay`.
+   * The last line that fits counts, so keep them in order. The match begins after the count, and a wait never changes once it runs.
+   */
+  later: [
+    { from: 60, more: 5 },
+    { from: 120, more: 10 },
+  ],
+  /**
    * The place is chosen and marked on the ground for everyone this many seconds before. It does not move any more,
    * and from then on the unit comes back even if its last team mate dies.
    */

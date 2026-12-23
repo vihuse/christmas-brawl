@@ -61,7 +61,8 @@ export type UnitEvent =
    * `by` is the unit that did it, if one did. `killer` is the player who gets the kill in the scores, also if a meteor
    * finished it, and only for the death of a player. `cause` says which circle on the floor it was, if it was one.
    */
-  | { type: 'death'; unit: number; by?: number; killer?: number; cause?: 'meteor' | 'blast' }
+  /** `wait`: seconds until it comes back, only for players in a team. */
+  | { type: 'death'; unit: number; by?: number; killer?: number; cause?: 'meteor' | 'blast'; wait?: number }
   /** In `RESPAWN.telegraph` seconds a unit comes back here. Everyone may know, enemies too. */
   | { type: 'respawnSoon'; unit: number; team: Team; at: Vec2 }
   /** Back beside a team mate. */
@@ -99,6 +100,16 @@ const TOWARDS: readonly Place[] = [0, 0.5, 1.1]
 
 /** How many times a circle that lasts still works. The first is half a second after it came, so one can run out of it. */
 const ticksLeft = (left: number) => Math.ceil(left / TICK - 1e-6);
+
+/**
+ * Seconds that a player waits who dies now.
+ * @param time seconds since the count at the start
+ */
+export function respawnWait(teamSize: 2 | 3, time: number): number {
+  // Steps do not add up to whole seconds exactly.
+  const late = RESPAWN.later.filter(({ from }) => time >= from - 1e-6).at(-1);
+  return RESPAWN.delay[teamSize] + (late?.more ?? 0);
+}
 
 const isIn = (p: Vec2, { x, z, radius }: Area) => Math.hypot(p.x - x, p.z - z) <= radius;
 
@@ -144,6 +155,8 @@ export class World implements SkillApi {
   private nextArea = 1;
   /** Seconds until anything may happen, 0 once the match is on. */
   startsIn: number;
+  /** Steps since the count at the start. */
+  private steps = 0;
   /** Since the last step. */
   private events: SimEvent[] = [];
   /** Whom the unit that moves bumps into. Reused. */
@@ -173,7 +186,6 @@ export class World implements SkillApi {
     });
     this.players = [...this.units];
     this.tally = new Scores(this.players);
-    for (const unit of this.players) unit.respawnDelay = used.get(unit.team) === 2 ? RESPAWN.delay[2] : RESPAWN.delay[3];
     this.all = [
       ...this.players,
       ...helpers.map(({ team, def, kind, owner }, i) => {
@@ -227,6 +239,7 @@ export class World implements SkillApi {
       this.startsIn = this.startsIn - dt < 1e-6 ? 0 : this.startsIn - dt;
       return [];
     }
+    this.steps++;
     this.tally.step(dt);
     for (const unit of this.units) {
       this.lookAround(unit);
@@ -328,7 +341,10 @@ export class World implements SkillApi {
   private fall(unit: Unit, by?: Unit, charges = true, cause?: 'meteor' | 'blast'): void {
     unit.die();
     const killer = this.over ? undefined : this.tally.fell(unit);
-    this.events.push({ type: 'death', unit: unit.id, by: by?.id, killer, cause });
+    const size = unit.kind.player ? this.players.filter((u) => u.team === unit.team).length : 1;
+    const wait = size === 1 ? undefined : respawnWait(size === 2 ? 2 : 3, this.steps * STEP);
+    unit.respawnDelay = wait ?? 0;
+    this.events.push({ type: 'death', unit: unit.id, by: by?.id, killer, cause, wait });
     if (charges && by?.kind.player && by.team !== unit.team && unit.kind.killCharge > 0) by.charge(unit.kind.killCharge);
   }
 

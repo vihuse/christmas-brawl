@@ -98,7 +98,7 @@ export class Unit {
   /** Id of the last box it hit, not a barrel. Its helpers may help with that one. */
   box: number | null = null;
   deadTime = 0;
-  /** Seconds from its death until it comes back, if a mate lives. The World sets it by the size of the team. */
+  /** Seconds from its death until it comes back, if a mate lives. Set at its death, see `respawnWait` in world.ts. */
   respawnDelay = 0;
   /** Seconds it stays visible in a bush after attacking or getting hurt. */
   revealed = 0;
