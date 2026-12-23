@@ -21,6 +21,11 @@ export const CAMERA = {
   glideTime: 1,
   /** Seconds that it waits for a player who went into a bush, before it goes to another. */
   stayAtBush: 3,
+  /**
+   * The end of a match, in seconds: everyone sees the last kill, if need be the camera goes there. Then it glides to a winner, who
+   * is on the screen for a moment before the table comes.
+   */
+  finale: { lastKill: 1, glide: 0.9, winner: 1.1 },
   /** Mouse only: how far the view shifts towards the cursor at most, in world units. */
   lookAhead: { x: 2.2, z: 1.8 },
   /** The view centre stays this far from the near and far arena edges, so little outside shows. */

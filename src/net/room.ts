@@ -694,8 +694,8 @@ export class Room {
       match: this.matchId,
       tick: this.tick,
       got: player.inputs.takeArrivals(),
-      // The rule that matters most here: what a team cannot see never leaves the server.
-      units: units.filter((u) => u !== me && canSee(me.team, u, units)).map(packUnit),
+      // The rule that matters most here: what a team cannot see never leaves the server. After the end everyone sees the winners.
+      units: units.filter((u) => u !== me && (world.over || canSee(me.team, u, units))).map(packUnit),
       shots: projectiles.map(({ id, owner, shot, x, z, dir, left }): WireShot => {
         const special = this.defs[owner].basic !== shot;
         return [id, owner, special ? 1 : 0, round(x), round(z), round(dir.x, 5), round(dir.z, 5), round(left)];

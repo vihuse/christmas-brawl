@@ -49,7 +49,8 @@ The rules that always count are in `CLAUDE.md`. Change this file when you change
 - The camera of who is out (`src/render/watch.ts`) stays `CAMERA.stayWhenOut` at the body, then glides in `glideTime` to the killer, or to the nearest player if the killer is dead or in a bush. For a skeleton it is
   its player. A tap takes the next one, but not while the place is big: such taps were meant for the fight. It shows only players whom the own team sees. If one goes into a bush it stays where they were seen last, for
   `stayAtBush`, then takes another.
-- At the end of a match everyone sees the last kill for `RESULT_DELAY`, then the table comes by itself. If the last one fell off the screen, the camera goes there (`MatchView.showLastKill`).
+- At the end of a match (`MatchView.showEnd`, times in `CAMERA.finale`) everyone sees the last kill, and the camera goes there if it was off the screen. After 1 s it glides to a winner (`winnerToShow`): the player if they won and live,
+  else who did the last kill or the winner nearest to it. If none of them lives it stays. Then the table comes by itself. From the end on nobody hides in a bush, and the server sends everyone.
 - With debug numbers on, the result screen also shows the numbers of the whole match (`src/ui/matchReport.ts`) with one Copy
   button: what playtesters send. The last 10 are kept on the device (`src/ui/lastMatches.ts`),
   under "Last matches" in the menu.

@@ -4,7 +4,7 @@ import { arena01 } from '../data/maps/arena01';
 import { parseMap } from '../sim/map';
 import { World } from '../sim/world';
 import { SKELETON, SKELETON_DEF } from '../data/helpers';
-import { isWatchable, killerToWatch, nearestToWatch, nextToWatch } from './watch';
+import { isWatchable, killerToWatch, nearestToWatch, nextToWatch, winnerToShow } from './watch';
 
 it('goes round the living players in sight, never to one in a bush', () => {
   const map = parseMap(arena01);
@@ -41,4 +41,19 @@ it('goes to who did it, or else to the nearest player in sight', () => {
   expect([killer(1), nearest()]).toEqual([null, 2]);
   world.damage(players[2], 1e9);
   expect([killer(2), killer(4), nearest()]).toEqual([null, null, 3]);
+});
+
+it('ends on a winner: me if I live, else who did the last kill or the nearest to it, also in a bush', () => {
+  const map = parseMap(arena01);
+  const world = new World(map, [1, 1, 1, 2, 2].map((team) => ({ team, def: CHAMPIONS.archer })));
+  const { players, all } = world;
+  players.forEach((u, i) => Object.assign(u, { x: i * 3, z: 0 }));
+  const show = (me: number, team = 1, by?: number) => winnerToShow(players[me], (t) => t === team, players[3], by, all)?.id ?? null;
+  expect([show(0), show(3), show(3, 1, 0), show(3, 1, 4)]).toEqual([0, 2, 0, 2]);
+  world.damage(players[0], 1e9);
+  players[2].bush = map.bushes[0];
+  expect([show(0), show(1)]).toEqual([2, 1]);
+  world.damage(players[1], 1e9);
+  world.damage(players[2], 1e9);
+  expect([show(0), show(3)]).toEqual([null, null]);
 });

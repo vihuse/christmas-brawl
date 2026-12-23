@@ -22,7 +22,7 @@ import { SpawnMarks } from './spawnMarks';
 import { teamColor } from './teamColors';
 import { TrapViews } from './trapViews';
 import { UnitView } from './unitView';
-import { isWatchable, killerToWatch, nearestToWatch, nextToWatch } from './watch';
+import { isWatchable, killerToWatch, nearestToWatch, nextToWatch, winnerToShow } from './watch';
 import { Vfx } from './vfx';
 
 /** A unit as drawn this frame, for the HP bars. */
@@ -103,6 +103,9 @@ export class MatchView {
   private fallen: { view: UnitView; age: number } | null = null;
   /** After the end: the last one who fell, if the camera had to go there to show it. */
   private finale: UnitView | null = null;
+  /** Seconds since the end, and whether the camera has gone to the winners. */
+  private overFor = 0;
+  private atWinner = false;
   /** They want to see the next one. */
   private skip = false;
   /** Seconds since the followed unit went out of sight, while watching. */
@@ -159,6 +162,8 @@ export class MatchView {
     this.watching = this.still = false;
     this.killers.clear();
     this.fallen = this.finale = null;
+    this.overFor = 0;
+    this.atWinner = false;
     this.lostFor = 0;
     this.view.follow(this.followed.pose, { x: 0, y: 0 }, null, Infinity);
   }
@@ -181,7 +186,7 @@ export class MatchView {
 
   /** @param alpha how far the screen is between the last two sim steps */
   update(events: readonly SimEvent[], look: ScreenPoint, aiming: AimPreview | null, dt: number, alpha: number): void {
-    const { world, vfx, me } = this;
+    const { world, vfx, me, isOver } = this;
     vfx.begin(dt);
     this.hits.length = 0;
     this.hitStop = 0;
@@ -196,7 +201,8 @@ export class MatchView {
         view.hide();
         continue;
       }
-      const seen = canSee(this.team, unit, world.units);
+      // After the end nobody hides: the camera may go to a winner in a bush.
+      const seen = isOver || canSee(this.team, unit, world.units);
       view.update(dt, alpha, seen, world.arena.bigHeads > 0 ? LUCKY.bigHeads.size : 1);
       if (!seen) continue;
       const healed = unit.alive && unit.hp < unit.def.hp && world.arena.areas.some((a) => a.field?.team === unit.team && Math.hypot(a.x - unit.x, a.z - unit.z) <= a.radius);
@@ -229,7 +235,7 @@ export class MatchView {
     // A body stays in view for a moment before the camera moves on to a team mate.
     this.atBody = this.followed.unit.alive ? 0 : this.atBody + dt;
     if (this.fallen) this.fallen.age += dt;
-    if (this.isOver) this.showLastKill();
+    if (isOver) this.showEnd(dt);
     else if (this.watching) this.watchOthers(dt);
     else if (me.alive) this.watch(this.mine);
     else if (this.atBody >= CAMERA.stayAtBody) {
@@ -269,12 +275,24 @@ export class MatchView {
     return false;
   }
 
-  /** The end of the match: the camera stays, but everyone has to see the last kill. */
-  private showLastKill(): void {
-    const { fallen } = this;
-    if (this.finale || !fallen || fallen.age > LAST_KILL || this.view.shows(fallen.view.pose)) return;
-    this.finale = fallen.view;
-    this.view.change(CAMERA.changeTime);
+  /** The end of the match: everyone has to see the last kill, then the winners. */
+  private showEnd(dt: number): void {
+    const { fallen, world } = this;
+    if (!this.overFor && fallen && fallen.age <= LAST_KILL && !this.view.shows(fallen.view.pose)) {
+      this.finale = fallen.view;
+      this.view.change(CAMERA.changeTime);
+    }
+    this.overFor += Math.max(dt, 1e-6);
+    if (this.atWinner || this.overFor < CAMERA.finale.lastKill) return;
+    this.atWinner = true;
+    const at = (fallen?.view ?? this.followed).pose;
+    const winner = winnerToShow(this.me, (team) => world.places.get(team) === 1, at, fallen ? this.killers.get(fallen.view.unit.id) : undefined, world.all);
+    const view = this.units.find((v) => v.unit === winner);
+    if (!view || (view === this.followed && !this.finale)) return;
+    this.finale = null;
+    this.lostFor = 0;
+    this.followed = view;
+    this.view.change(CAMERA.finale.glide);
   }
 
   /** The next player, while watching. */

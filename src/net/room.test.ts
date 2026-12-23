@@ -980,5 +980,11 @@ describe('Room: who is out and watches', () => {
     play(1.5);
     const later = snapshots().flatMap((s) => s.events).filter(([, e]) => e.type === 'trapBlast');
     expect(later).toMatchObject([[expect.any(Number), { caught: [] }]]);
+    // Until the end: then the camera goes to the winner, wherever they are.
+    expect(a.snapshot!.units.map(([id]) => id)).not.toContain(hidden.id);
+    world.damage(open, 1e9);
+    play(0.3);
+    expect(world.over).toBe(true);
+    expect(a.snapshot!.units.map(([id]) => id)).toContain(hidden.id);
   });
 });
