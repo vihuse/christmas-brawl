@@ -37,6 +37,7 @@ Before you work on one of these, read its file. Change it too when you change ho
 - **Review done** ([docs/review.md](docs/review.md)): findings 1, 2, 3, 7, 8 and 10 are built, **the user tests them on the phone**. 4, 5 and 6 are built
   with M9.2.
 - **Release steps 1 to 6 done**: MissingNo online, scores, the new end screen, the Trapper with invisible traps that explode, aimed traps, who is out stays in the match, checks, cancelling in the middle of the stick. Only bugs are fixed now. It waits for the user to say "release". The way back is in the plan. **The user tests them on the phone, tunes the Trapper.**
+- **Built for the evening of 2026-12-23**: the count at the start, champions as a grid with "Choose" in a room, the lucky box, the star by KDA. **The user tests them on the phone.** The safe version before it is in the release plan.
 - **Next, after the release:** finding 9 in its own session, once the user has tested locking the phone and coming back. Then M9.2 step 6, and the order in
   [docs/roadmap.md](docs/roadmap.md). Target: about 2 minutes per match with real players, tuned by the
   user from real matches. Bot matches only find crashes and endless matches.
@@ -93,9 +94,9 @@ Vite + TypeScript + three.js.
 - `room.ts` runs a match on the server and sends 15 snapshots per second. `onlineMatch.ts` is the client: it predicts the own unit with the
   same `Unit.step`, and draws the others 100 ms late. `server/` is only a thin adapter around `src/net`, one Durable Object per room.
 - `lobby.ts` has the rules for who plays where. The server's room and the game against bots share it. All places are always
-  there: 8, 4 teams of 2 or 2 of 3. The host turns teams on (bots fill them) or off, and switches such as meteors (`EXTRAS` in `modes.ts`).
+  there: 8, 4 teams of 2 or 2 of 3. The host turns teams on (bots fill them) or off, and switches such as meteors and the lucky box (`EXTRAS` in `modes.ts`).
 - A player is the secret key of their device, and the same key gets the same place back. A bot plays for who leaves or is silent for 3 s.
-- A match starts 3 s after everyone who is there is ready. Nobody waits longer than 15 s for a hidden page; its player keeps the place, and the host role for 60 s. It ends when everyone there has a result, or after 60 s in which no person did
+- A match starts 1 s after everyone who is there is ready, then counts down 3 s in which nothing happens (`START` in `rules.ts`). Nobody waits longer than 15 s for a hidden page; its player keeps the place, and the host role for 60 s. It ends when everyone there has a result, or after 60 s in which no person did
   anything. A room lasts until 10 minutes after the last sign of life of a person.
 - Only the server decides hits, damage, charge and death. What a team cannot see never leaves it. `messages.ts` checks everything a client
   sends.
@@ -108,7 +109,7 @@ Vite + TypeScript + three.js.
 ### Map, boxes and bushes
 - Maps are ASCII grids in `src/data/maps/`: `X` wall, `#` rock, `B` bush, `o` place for a box, `.` floor, `1` to `9` spawn of that team. The
   border must be all `X`. A tile is 2 x 2 units.
-- Walls never break. Only meteors and barrels break rocks and bushes. Meteors always do 60 damage.
+- Walls never break. Only meteors, barrels and who has it from the lucky box break rocks and bushes. Meteors always do 60 damage.
 - What a player picks up also works for mates within 8 units (`shareWithin`).
 - What a box holds is decided when it breaks. Nothing shows it before, and bots cannot know it.
 - Boxes and barrels have no HP: `hits` in `src/data/arena.ts` break them, the same for every champion. Players read "box", the code says `Crate`.

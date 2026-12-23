@@ -47,7 +47,8 @@ The rules that always count are in `CLAUDE.md`. Change this file when you change
   - A match that the server loses ends without a result: after a restart, such as a deploy, or when an error stops it. `lost` in the room
     message says which match and why, and the page tells its player. `Room.step` catches errors only where someone takes them (`failed`,
     as the Worker does, which logs them): in tests they are thrown.
-  - Ready check: `COUNTDOWN` (3 s) after everyone who is there is ready, and nobody still plays, the match starts.
+  - Ready check: `COUNTDOWN` (1 s, `START.room` in `rules.ts`) after everyone who is there is ready, and nobody still plays, the match starts. The match itself then counts down
+    `START.count` seconds: `World.startsIn`, and online `begins` in the `start` message, the last step of the count. Who comes back later gets a `tick` past it, so no count.
     `tell()` in `room.ts` starts and stops the countdown, `upkeep()` ends it. Lost lines do not count.
   - A room exists after someone made it, and until 10 minutes after the last sign of life of a person. Open lines of
     sleeping phones and fake players do not keep it. Who comes back to their own expired room gets a new one. `PROTOCOL` in

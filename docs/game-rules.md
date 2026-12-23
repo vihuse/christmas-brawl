@@ -47,6 +47,9 @@ The rules that always count are in `CLAUDE.md`. Change this file when you change
 - Drops: `heal`, `speed`, `damage`, `ammo` (refills all shots, then they reload twice as fast) and `special` (a full charge, half as likely as
   the others). What lasts, lasts 15 s. Their pictures and colours are in `src/render/dropIcons.ts`.
   Living mates within `BOXES.shareWithin` (8) of who takes it get the same, also behind a rock. A `got` event tells of each unit for which it did something.
+- A match begins with a count (`START` in `rules.ts`): `World.step` does nothing until `startsIn` is 0, so nobody acts or is hurt and no timer runs. A `World` or `Match` has none unless it gets `countdown`.
+- The lucky box (`LUCKY` in `arena.ts`, `Crates.stepLucky`) is a `Crate` with `lucky`. One at a time, near the middle, a switch like the meteors. Who breaks it is told to everyone with the `lucky` event, without the place.
+  What it does: slow enemies, big heads (`Arena.bigHeads`, only drawn), the status `breaker` (basic attacks break rocks and bushes, never walls), or a full special for all. Bots know nothing of what is in it, and do not look for a heal there.
 - Meteors always do 60 damage; only the time between them gets shorter. They are a switch in the plan (`EXTRAS` in `modes.ts`), for the host, on by default. Boxes are always there.
 - `canSee` in `src/sim/targeting.ts` is the only visibility rule: a bush hides a unit from
   other teams unless one of them is within 2.5 units or it attacked or took damage in the last second (`Unit.reveal`).

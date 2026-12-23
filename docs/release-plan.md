@@ -52,7 +52,12 @@ If something here gets risky, the Trapper is left out.
 - [x] The last changes, 2026-12-23, only on the page: the server is not deployed again and `PROTOCOL` stays 17.
   - Phone: letting go in the middle of the stick cancels every special, the X is gone. For Judini and Jatems, by share of the radius: up to 0.25 cancels, to 0.4 on themselves, then the distance grows to the full range.
   - Computer: a right click cancels while E is held, a left click while the right button is held. A small line says so.
-  - Star and order in a team: kill 200, assist 100, death -150 (not in a free-for-all), 0.5 for each HP of damage and healing.
+  - Star and order in a team by points. Replaced by the KDA the same day.
+- [x] Asked for on 2026-12-23, for the evening. `PROTOCOL` 18, page and server are on `main`, the public site is not touched:
+  - A match starts with 3, 2, 1, "Go Olys go!" and the camera from the middle of the map to the player. The count in the room is 1 s now.
+  - Champions in both menus as a grid of two rows. In a room a tap looks at one, "Choose" takes it.
+  - The lucky box, with a switch in the lobby.
+  - Lines of the kill list stay 5 s. The star and the order in a team go by KDA, no more points.
 - From here on only bugs are fixed. It waits for "release".
 
 ## The safe version for tonight
@@ -68,7 +73,8 @@ Page and server have to be from the same row, or players read "There is a new ve
 
 | Version | Page (commit) | Server (version id) | `PROTOCOL` |
 |---|---|---|---|
-| Cancelling in the middle, new points for the star | `a2a885e` or later | `edf2d9b9-605e-49af-ae3a-7756e6b55a0c` | 17 |
+| Count at the start, lucky box, champions as a grid, star by KDA | `f4fad19` or later | `fc429c52-686d-4508-90f8-c62ef7cba3f9` | 18 |
+| **The safe version**: cancelling in the middle, points for the star | `9457bde` | `edf2d9b9-605e-49af-ae3a-7756e6b55a0c` | 17 |
 | List of kills, trap explosions in team colours | `82e380f` or `0d3b6c9` | `edf2d9b9-605e-49af-ae3a-7756e6b55a0c` | 17 |
 | Gregor 270 HP, traps charge with 3 hits | `a6a7c16` or `89522f0` | `343edd61-74d9-4e89-9e6e-77cb1a813c52` | 17 |
 | Gregor 22 damage, traps 60 s | `f8776a2` or `a0beb91` | `d0f99c2d-321f-40ef-b3f1-cfa7aa903baa` | 17 |

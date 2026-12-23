@@ -40,7 +40,7 @@ The rules that always count are in `CLAUDE.md`. Change this file when you change
 - `src/ui/killFeed.ts` below it, also for who watches: the last 3 kills of players, the newest first, each for about 3 s. It shows who gets the kill in the scores, so the owner of a skeleton, and with a meteor or an
   explosion as the symbol if that finished it. Without a killer only the symbol and the victim. Lines about the own team are lighter. It never says where. With the respawn countdown it is narrower, so that "Trap hit!" fits beside it.
 - The result screen is a menu, so the arena is not drawn: my champion and my mates as live models, and a table of everyone (`src/ui/scoreTable.ts`) that goes on while others still
-  fight. Eight rows fit on a phone 330 px high, also with debug numbers. The star is for the most `points` (`BEST` in `rules.ts`), also below zero; the order inside a team uses the same. Deaths do not count in a free-for-all.
+  fight. Eight rows fit on a phone 330 px high, also with debug numbers. The star: of those whose KDA is within `STAR.close` (`rules.ts`) of the best, who has the most damage and healing; nobody if nobody did anything. A team is ordered by KDA, then damage and healing. Deaths do not count in a free-for-all.
 - Who is out while others still fight (`Game.goesOn`) stays in the arena: the table does not open by itself. Their place is big for `PLACE_TIME`, then small in `src/ui/watchBar.ts`, which stands there instead of the
   controls. Its "Results" opens the table, where "Watch" goes back and "Leave" leaves. The phase is `result` all that time. In teams nothing of this happens while the player can still come back.
 - The camera of who is out (`src/render/watch.ts`) stays `CAMERA.stayWhenOut` at the body, then glides in `glideTime` to the killer, or to the nearest player if the killer is dead or in a bush. For a skeleton it is
@@ -53,6 +53,9 @@ The rules that always count are in `CLAUDE.md`. Change this file when you change
 - The match waits while the turn-your-phone or the fullscreen prompt shows.
 
 ## Menus and phones
+- At the start the camera shows the middle of the map from `CAMERA.start.distance` and glides to the player (`TopDownCamera.open`). The numbers are in `src/ui/startCount.ts`, the words in `START.text`.
+- Both menus show the champions with `championGrid`: two rows, so 8 and Random fit a phone of 800 x 360. In a room a tap only looks, "Choose" takes it.
+- What a lucky box did is told by `src/ui/luckyNote.ts`, with the words from `LUCKY.texts`.
 - The champions in the menus are live models (`src/render/championStage.ts`). The game's renderer draws them into the
   empty `data-champion` elements of the screen, on the canvas behind it. So menus have no background of their
   own, and nothing around such a window may have one. The arena is not drawn meanwhile.

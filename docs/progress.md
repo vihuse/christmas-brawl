@@ -3,6 +3,13 @@
 One entry per milestone, newest first. How things work now is in `CLAUDE.md`.
 Everything before M7 is in [progress-old.md](progress-old.md).
 
+## Count at the start, grid of champions, lucky box, KDA (2026-12-23)
+- What the user asked for on the day of the evening with friends, see step 6 in [release-plan.md](release-plan.md). `PROTOCOL` 18.
+- Decided while building: the protection at the start still lasts its 3 s, and they begin after the count. Alone against bots the count is the same. If a meteor breaks the lucky box, or a barrel that nobody set off,
+  nobody gets anything. A skeleton breaks it for its player. Big heads are for skeletons too. Shots of who breaks rocks end at the rock they break and fly on through bushes. The special for everybody is for those who are alive.
+- Checks: 3,200 bot matches in all setups with everything switched on, all ended, the longest after 451 s, a 3 v 3. About 30 online matches with 6 clients with pings of 20 to 200 ms: all began within 120 ms of each other,
+  showed the same places, rocks and lucky boxes as the server, and who left and came back saw no count. Also one with 6 players on the real server program.
+
 ## Cancelling, and points for the star (2026-12-23)
 - What the user asked for, see step 6 in [release-plan.md](release-plan.md). Only on the page. The points are worked out there, so the server need not know them.
 - Decided while building: the grey stick is there for every champion's special. One against one counts as a free-for-all, so deaths cost nothing there, as they are not in that table either. Nobody has the star while everyone has 0 points.
