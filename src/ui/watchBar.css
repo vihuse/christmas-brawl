@@ -12,7 +12,7 @@
 .watch-bar {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 8px;
   padding: 0 0 0 16px;
   border-radius: 22px;
   background: #241f38c0;
@@ -22,9 +22,7 @@
   pointer-events: auto;
 }
 .watch-bar[hidden] { display: none; }
-.watch-bar b { color: #ffd23f; }
-/* Always as wide, so that the button stays where it is. */
-.watch-bar span { width: 11.5em; overflow: hidden; text-align: left; text-overflow: ellipsis; }
+.watch-bar b { margin-right: 6px; color: #ffd23f; }
 .watch-bar button {
   min-width: 92px;
   min-height: 44px;
@@ -37,6 +35,8 @@
   cursor: pointer;
   touch-action: manipulation;
 }
+.watch-bar button + button { background: #5a5185; color: #fff; }
+.watch-bar button:focus-visible { outline: 3px solid #fff; }
 .watch p {
   position: absolute;
   bottom: calc(10px + env(safe-area-inset-bottom));
@@ -47,21 +47,17 @@
   text-shadow: 0 1px 3px #241f38, 0 0 6px #241f38;
 }
 /* The place of who is just out: big for a moment, above where they fell, then it goes up to where it stays. The time is that of `PLACE_TIME` in game.ts. */
-.watch h1 {
-  display: none;
-  position: absolute;
-  top: max(9vh, 10px + var(--teams-left) + env(safe-area-inset-top));
-  left: 0;
-  right: 0;
+.big-place {
   margin: 0;
   color: #ffd23f;
   font-size: clamp(44px, 19vh, 120px);
   line-height: 1;
+  animation: place 2s both;
   text-shadow: 0 3px 0 #241f38, 0 0 14px #241f38, 0 0 5px #241f38;
 }
 .watch.new { cursor: default; }
 .watch.new p { display: none; }
-.watch.new h1 { display: block; animation: place 2s both; }
+.big-place[hidden] { display: none; }
 @keyframes place {
   0% { scale: 0.4; opacity: 0; }
   10% { scale: 1.12; opacity: 1; }

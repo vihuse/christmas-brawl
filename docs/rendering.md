@@ -44,7 +44,7 @@ The rules that always count are in `CLAUDE.md`. Change this file when you change
 - The result screen is a menu, so the arena is not drawn: my champion and my mates as live models, and a table of everyone (`src/ui/scoreTable.ts`) that goes on while others still
   fight. Eight rows fit on a phone 330 px high, also with debug numbers. The star: of those whose KDA is within `STAR.close` (`rules.ts`) of the best, who has the most damage and healing; nobody if nobody did anything. A team is ordered by KDA, then damage and healing. Deaths do not count in a free-for-all.
 - Who is out while others still fight (`Game.goesOn`) stays in the arena: the table does not open by itself. Their place is big for `PLACE_TIME`, then small in `src/ui/watchBar.ts`, which stands there instead of the
-  controls. Its "Results" opens the table, where "Watch" goes back and "Leave" leaves. The phase is `result` all that time. In teams nothing of this happens while the player can still come back.
+  controls. Its "Results" opens the table, where "Watch" goes back. "Leave", here and there, goes to the room. Nothing says whom they watch. The phase is `result` all that time. In teams nothing of this happens while the player can still come back.
 - The camera of who is out (`src/render/watch.ts`) stays `CAMERA.stayWhenOut` at the body, then glides in `glideTime` to the killer, or to the nearest player if the killer is dead or in a bush. For a skeleton it is
   its player. A tap takes the next one, but not while the place is big: such taps were meant for the fight. It shows only players whom the own team sees. If one goes into a bush it stays where they were seen last, for
   `stayAtBush`, then takes another.

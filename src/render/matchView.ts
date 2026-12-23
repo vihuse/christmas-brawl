@@ -282,11 +282,6 @@ export class MatchView {
     this.skip = true;
   }
 
-  /** Whom the camera follows, and whether they are out of sight. */
-  get watched(): { unit: Unit; isHidden: boolean } {
-    return { unit: this.followed.unit, isHidden: this.lostFor > 0 && this.followed.unit.alive };
-  }
-
   /** Stays with a player while they live and can be seen, and a moment longer. From a body it goes to who did it. */
   private watchOthers(dt: number): void {
     if (this.still) return;

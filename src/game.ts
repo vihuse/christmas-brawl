@@ -272,7 +272,7 @@ export class Game {
     this.mateFaces = new MateFaces(overlay);
     this.scoreLine = new ScoreLine(overlay, topMiddle);
     this.trapNote = new TrapNote(topMiddle);
-    this.watchBar = new WatchBar(overlay, topMiddle, { next: () => this.outFor >= PLACE_TIME && this.view.watchNext(), table: () => this.toTable() });
+    this.watchBar = new WatchBar(overlay, topMiddle, { next: () => this.outFor >= PLACE_TIME && this.view.watchNext(), table: () => this.toTable(), leave: () => this.toLobby() });
     this.luckyNote = new LuckyNote(topMiddle);
     this.killFeed = new KillFeed(overlay);
     this.cancelNote = new CancelNote(overlay);
@@ -828,15 +828,14 @@ export class Game {
     this.redrawResult?.(true);
   }
 
-  /** Says whom the player watches. After the end, or when the line is lost, the table comes by itself. */
+  /** Shows the bar of who watches. After the end, or when the line is lost, the table comes by itself. */
   private followOthers(dt: number): void {
     if (!this.watching) return;
     this.outFor += dt;
     this.view.still = !this.goesOn;
     this.watchedEnd = this.goesOn ? 0 : this.watchedEnd + dt;
     if (this.watchedEnd >= RESULT_DELAY) return this.toTable();
-    const { unit, isHidden } = this.view.watched;
-    this.watchBar.update(this.title, unit === this.play.me ? '' : this.play.names[unit.id], isHidden, this.outFor < PLACE_TIME);
+    this.watchBar.update(this.title, this.outFor < PLACE_TIME);
   }
 
   /** Others may still fight behind the result: their numbers and places go on. */
