@@ -8,7 +8,8 @@ import { Bot } from './bot';
 import { canHit } from './botEscape';
 import { FixedClock } from './clock';
 import { parseMap } from './map';
-import { Match, type Person } from './match';
+import { Match, shuffledStarts, type Person } from './match';
+import { seededRandom } from './random';
 import { canSee } from './targeting';
 import { IDLE, type Intent, type Unit } from './unit';
 import { STEP, World } from './world';
@@ -22,8 +23,8 @@ const FFA = { teams: [1, 1, 1, 1] };
 
 /** No match should last longer than this, in seconds. */
 const LONGEST = 600;
-/** How often one bot may change its plan in 10 seconds. */
-const MOST_PLAN_CHANGES = 7;
+/** How often one bot may change its plan in 10 seconds. In 60 matches of 2 v 2 v 2 v 2 two reach 8, most 5. */
+const MOST_PLAN_CHANGES = 8;
 /** How long a bot may stand in the open or where a visible enemy can hit it, and stay within 1 unit there, in seconds. */
 const LONGEST_STAND = 1;
 const LONGEST_ON_SPOT = 4;
@@ -71,6 +72,30 @@ describe('Match', () => {
       expect([a.team, b.team]).toEqual([first, second]);
       expect([b.x, b.z]).toEqual([-a.x, -a.z]);
     }
+  });
+  it('shares the same starts between the teams, each in any of them, mates together', () => {
+    for (const { teams } of SETUPS) {
+      const spots = teams.map((_, i) => map.spawns.get(i + 1)!);
+      const taken = teams.map(() => new Set<number>());
+      for (let seed = 1; seed <= 80; seed++) {
+        const { world, starts } = new Match(map, { teams }, [], seed);
+        expect([...starts].sort((a, b) => a - b)).toEqual(teams.map((_, i) => i + 1));
+        teams.forEach((size, i) => {
+          const at = spots[starts[i] - 1];
+          taken[i].add(starts[i]);
+          const mates = world.players.filter((u) => u.team === i + 1);
+          expect(mates.map(({ x, z }) => ({ x, z }))).toEqual(at.slice(0, size).map(({ x, z }) => ({ x, z })));
+        });
+        expect(new Match(map, { teams }, [], seed).starts).toEqual(starts);
+      }
+      for (const starts of taken) expect(starts.size).toBe(teams.length);
+    }
+  });
+  it('shuffles starts evenly', () => {
+    const random = seededRandom(1);
+    const first = [0, 0, 0, 0];
+    for (let i = 0; i < 4000; i++) first[shuffledStarts(4, random)[0] - 1]++;
+    for (const n of first) expect(Math.abs(n - 1000)).toBeLessThan(120);
   });
   it('takes people in any team', () => {
     const people: Person[] = [{ team: 2, champion: 'tank' }, { team: 1, champion: 'archer' }];

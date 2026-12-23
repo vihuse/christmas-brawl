@@ -148,7 +148,7 @@ export class OnlineMatch implements Play {
     private readonly send: (message: ClientMessage) => void,
     private readonly hooks: PlayHooks,
   ) {
-    const base = new World(map, start.slots.map(({ team, champion }) => ({ team, def: CHAMPIONS[champion] })), { helpers: reserve(start.slots) });
+    const base = new World(map, start.slots.map(({ team, champion }) => ({ team, def: CHAMPIONS[champion] })), { helpers: reserve(start.slots), starts: start.starts });
     this.units = base.all;
     this.me = base.all[start.you];
     this.others = base.all.filter((u) => u !== this.me);

@@ -8,7 +8,7 @@ import { Bot } from './bot';
 import type { Plan } from './botPlan';
 import type { ArenaMap } from './map';
 import { matchNames } from './names';
-import { seededRandom } from './random';
+import { seededRandom, type Random } from './random';
 import { SkeletonBrain } from './skeletonBrain';
 import type { Intent, Team } from './unit';
 import { World, type HelperSlot, type SimEvent, type WorldExtras } from './world';
@@ -30,8 +30,23 @@ export function reserve(slots: readonly { team: Team; champion: ChampionKey }[])
   });
 }
 
+/**
+ * Which team starts where, by chance: the starts that so many teams use, in another order. They are chosen so that
+ * they are as far from each other as can be, so nobody gets one of the others.
+ */
+export function shuffledStarts(teams: number, random: Random): number[] {
+  const starts = Array.from({ length: teams }, (_, i) => i + 1);
+  for (let i = teams - 1; i > 0; i--) {
+    const other = Math.floor(random() * (i + 1));
+    [starts[i], starts[other]] = [starts[other], starts[i]];
+  }
+  return starts;
+}
+
 export class Match {
   readonly world: World;
+  /** The start that each team got, see `WorldExtras`. */
+  readonly starts: readonly number[];
   /** Unit id of each person, in the order they were given. */
   readonly people: number[];
   /** By unit id. They stay for the whole match, also when a bot plays on for someone. */
@@ -69,7 +84,8 @@ export class Match {
     });
     if (waiting.length) throw new Error(`No place for ${waiting.length} of the players`);
     const helpers = reserve(slots);
-    this.world = new World(map, slots.map(({ team, champion }) => ({ team, def: CHAMPIONS[champion] })), { boxes, helpers, ...extras }, seed);
+    this.starts = extras.starts ?? shuffledStarts(teams.filter((size) => size > 0).length, seededRandom(seed + 4));
+    this.world = new World(map, slots.map(({ team, champion }) => ({ team, def: CHAMPIONS[champion] })), { boxes, helpers, ...extras, starts: this.starts }, seed);
     this.brains = this.world.all.slice(slots.length).map((u) => new SkeletonBrain(u.id, seed));
     for (const unit of this.world.players) unit.protect();
     this.people = people.map((p) => slots.findIndex((s) => s.person === p));

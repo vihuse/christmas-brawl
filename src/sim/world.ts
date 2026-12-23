@@ -122,6 +122,8 @@ export interface WorldExtras extends Extras {
   /** Seconds in which nothing happens yet, for the count at the start. */
   countdown?: number;
   helpers?: readonly HelperSlot[];
+  /** Which start of the map each team takes, counted from 1, by the order of their numbers. Without it the first team has the first one. */
+  starts?: readonly number[];
 }
 
 export class World implements SkillApi {
@@ -166,19 +168,19 @@ export class World implements SkillApi {
    * Unit ids follow the order of the slots, from 0, and then that of the helpers.
    * @param seed for what happens by chance. It does not change the rest of the match
    */
-  constructor(map: ArenaMap, slots: readonly Slot[], { boxes, meteors, lucky, countdown = 0, helpers = [] }: WorldExtras = {}, seed = 1) {
+  constructor(map: ArenaMap, slots: readonly Slot[], { boxes, meteors, lucky, countdown = 0, helpers = [], starts }: WorldExtras = {}, seed = 1) {
     this.startsIn = countdown;
     this.arena = new Arena(map);
     this.map = this.arena.map;
     this.solids = this.arena.solids;
     this.paths = this.arena.paths;
     const used = new Map<Team, number>();
-    // The teams that are there take the first corners, whatever their numbers: two start opposite each other.
+    // The teams that are there share the first corners, whatever their numbers: two start opposite each other.
     const teams = [...new Set(slots.map((s) => s.team))].sort((a, b) => a - b);
     this.units = slots.map(({ team, def }, id) => {
       const nth = used.get(team) ?? 0;
       used.set(team, nth + 1);
-      const spawn = map.spawns.get(teams.indexOf(team) + 1)?.[nth];
+      const spawn = map.spawns.get(starts?.[teams.indexOf(team)] ?? teams.indexOf(team) + 1)?.[nth];
       if (!spawn) throw new Error(`The map has no spawn tile for member ${nth + 1} of team ${team}`);
       const away = Math.hypot(spawn.x, spawn.z);
       const facing = away > 0 ? { x: -spawn.x / away, z: -spawn.z / away } : { x: 0, z: 1 };

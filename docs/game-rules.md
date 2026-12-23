@@ -34,8 +34,8 @@ The rules that always count are in `CLAUDE.md`. Change this file when you change
   `X` wall, `#` rock, `B` bush, `o` place for a box, `.` floor, `1` to `9` spawn of that team, one tile per member.
   `src/sim/map.ts` parses them and reports the row of any mistake. The border must be all `X`.
 - A tile is 2 x 2 units. `arena01` is 23 x 20 tiles, 6 bush patches, mirror symmetry on both axes, with
-  3 spawns for each of teams 1 to 4 in the corners and one for teams 5 to 8 at the sides. Teams that are off leave no gap: the first team that
-  plays starts at spawn 1, the second at spawn 2, opposite of it (`World`).
+  3 spawns for each of teams 1 to 4 in the corners and one for teams 5 to 8 at the sides. Teams that are off leave no gap: 3 teams that
+  play share spawns 1 to 3, and two always 1 and 2, opposite each other. Which team gets which is by chance in every match (`shuffledStarts` in `match.ts`). A `World` made without `starts` gives them out in order, for tests.
 - WALL: regular dark purple blocks, indestructible. ROCK: grey boulders. Only meteors and barrels break
   rocks and bushes (`World.breakCover`). Both block movement, projectiles and swings.
 - Boxes and barrels have no HP: they break after a number of hits (`hits` of each kind in `BOXES`, both 3), the same for every champion, special and

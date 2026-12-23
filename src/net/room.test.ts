@@ -22,7 +22,7 @@ const SECOND = 1000;
 class Rig {
   now = 1_000_000;
   /** @param luck what the server's random always says, from 0 to 1 */
-  constructor(private readonly luck = 0.5) {}
+  constructor(public luck = 0.5) {}
   readonly log: string[] = [];
   room: Room = this.make();
   /** Turns off all bots, as the host who made the room with EMPTY. */
@@ -269,6 +269,30 @@ describe('Room: what everyone picks', () => {
     a.say({ t: 'return' });
     expect(a.start!.slots).toHaveLength(2);
     expect(a.start!.gone).toEqual([]);
+  });
+});
+
+describe('Room: where the teams start', () => {
+  it('is by chance in every match, the same for everyone there and for who comes back', () => {
+    const rig = new Rig();
+    const [a, b] = [rig.connect('Ana', EMPTY), rig.connect('Bo')];
+    const seen = new Set<string>();
+    for (let i = 0; i < 12; i++) {
+      rig.luck = i / 12;
+      rig.go(a, b);
+      const { starts, world } = rig.room.current!;
+      seen.add(starts.join());
+      expect(a.start!.starts).toEqual(starts);
+      expect(b.start!.starts).toEqual(starts);
+      a.say({ t: 'leave' });
+      a.say({ t: 'return' });
+      expect(a.start!.starts).toEqual(starts);
+      world.players[0].status.clear();
+      world.damage(world.players[0], 1e9);
+      rig.play(3, a, b);
+      expect(rig.room.playing).toBe(false);
+    }
+    expect(seen.size).toBe(2);
   });
 });
 

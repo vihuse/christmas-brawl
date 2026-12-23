@@ -28,11 +28,13 @@ function stage(lag = {}, plays: (step: number) => Partial<Intent> = () => ({})) 
 describe('traps online', () => {
   it('of enemies never leave the server once they work', () => {
     const { rig, world, me, trap } = stage();
-    trap(me.x + 6, me.z);
-    trap(me.x + 2, me.z);
-    trap(me.x + 6, me.z + 1, me);
+    // Towards the middle: the team may start in any corner.
+    const side = -Math.sign(me.x);
+    trap(me.x + 6 * side, me.z);
+    trap(me.x + 2 * side, me.z);
+    trap(me.x + 6 * side, me.z + 1, me);
     world.traps[1].inBush = true;
-    trap(me.x + 9, me.z);
+    trap(me.x + 9 * side, me.z);
     world.traps[3].inBush = true;
     const ids = () => rig.match.world.traps.map((t) => t.id);
     rig.run(0.8);

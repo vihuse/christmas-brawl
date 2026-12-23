@@ -604,6 +604,7 @@ export class Room {
       tick: this.tick,
       begins: Math.round(this.count / STEP),
       slots: this.defs.map((def, id) => ({ team: teams[id], champion: keyOf(def), name: this.match!.names[id] })),
+      starts: this.match!.starts,
       you: player.unit!.id,
       // Nothing about helpers: the page makes the same reserve, and snapshots show those that this team sees.
       gone: this.match!.world.players.filter((u) => !u.alive).map((u) => [u.id, round(u.deadTime), u.respawnDelay]),
