@@ -250,6 +250,8 @@ export class Game {
     scene: THREE.Scene,
     surface: HTMLElement,
     overlay: HTMLElement,
+    /** Where notes during a match stand below each other, see topMiddle.css. */
+    topMiddle: HTMLElement,
     forceTouch: boolean,
     private readonly setStatus: (html: string) => void,
     /** Plays every match over this line, for ?net=local. Without it they run here. */
@@ -266,12 +268,12 @@ export class Game {
     this.hud = new Hud(overlay);
     this.numbers = new DamageNumbers(overlay);
     this.skillIcon = new SkillIcon(overlay);
-    this.respawnCount = new RespawnCount(overlay);
+    this.respawnCount = new RespawnCount(topMiddle);
     this.mateFaces = new MateFaces(overlay);
-    this.scoreLine = new ScoreLine(overlay);
-    this.trapNote = new TrapNote(overlay);
-    this.watchBar = new WatchBar(overlay, { next: () => this.outFor >= PLACE_TIME && this.view.watchNext(), table: () => this.toTable() });
-    this.luckyNote = new LuckyNote(overlay);
+    this.scoreLine = new ScoreLine(overlay, topMiddle);
+    this.trapNote = new TrapNote(topMiddle);
+    this.watchBar = new WatchBar(overlay, topMiddle, { next: () => this.outFor >= PLACE_TIME && this.view.watchNext(), table: () => this.toTable() });
+    this.luckyNote = new LuckyNote(topMiddle);
     this.killFeed = new KillFeed(overlay);
     this.cancelNote = new CancelNote(overlay);
     this.startCount = new StartCount(overlay);
@@ -759,7 +761,7 @@ export class Game {
     const hope = fighting && world.hasPlayer(me.team);
     this.respawnCount.update('Respawn in', hope && !me.alive ? me.respawnDelay - me.deadTime : null);
     this.mateFaces.update(hope ? this.view.mates : NO_MATES, this.camera, frameTime);
-    this.scoreLine.update(inMatch ? world.scores[me.id] : null, Math.max(1, this.teams.length - world.places.size), this.teams[0] > 1);
+    this.scoreLine.update(isShown ? world.scores[me.id] : null, Math.max(1, this.teams.length - world.places.size), this.teams[0] > 1);
     this.followScores(frameTime);
     this.followOthers(frameTime);
     this.trapNote.update(inMatch ? this.events : null, me, play.names, frameTime);

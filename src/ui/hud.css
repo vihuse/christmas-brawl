@@ -1,12 +1,6 @@
 .status {
-  position: absolute;
-  /* In the middle: the fps line is on the left, phone buttons are on the right. */
-  left: 50%;
-  translate: -50%;
-  width: max-content;
   box-sizing: border-box;
   max-width: 60%;
-  top: calc(8px + env(safe-area-inset-top));
   padding: 8px 12px;
   background: #0009;
   color: #fff;
@@ -14,6 +8,7 @@
   font-size: 14px;
   line-height: 1.5;
 }
+.status[hidden] { display: none; }
 .unit-bar {
   position: absolute;
   left: 0;

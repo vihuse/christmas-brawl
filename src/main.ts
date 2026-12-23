@@ -25,6 +25,7 @@ import { parseMap } from './sim/map';
 import { MobileShell } from './ui/mobileShell';
 import { PerfOverlay } from './ui/perf';
 import { Settings } from './ui/settings';
+import './ui/topMiddle.css';
 import { keepUpdated } from './ui/updater';
 import { storage } from './ui/storage';
 
@@ -66,9 +67,12 @@ function applyQuality(): void {
   sun.shadow.map = null; // three.js makes a new one of the right size
 }
 
+const topMiddle = document.createElement('div');
+topMiddle.className = 'top-middle';
+overlay.append(topMiddle);
 const status = document.createElement('div');
 status.className = 'status';
-overlay.append(status);
+topMiddle.append(status);
 const setStatus = (html: string) => {
   status.innerHTML = html;
   status.hidden = html === '';
@@ -107,7 +111,7 @@ async function start() {
     view = startAssetCheck(lib, scene, setStatus);
   } else {
     stage = new ChampionStage(renderer, lib);
-    const playing = (game = new Game(lib, scene, renderer.domElement, overlay, params.has('touch'), setStatus, localServer(), SERVER));
+    const playing = (game = new Game(lib, scene, renderer.domElement, overlay, topMiddle, params.has('touch'), setStatus, localServer(), SERVER));
     const mode = choice('mode', PRESETS);
     const champion = choice<ChampionKey>('champion', CHAMPIONS);
     const room = (params.get('room') ?? '').toUpperCase();

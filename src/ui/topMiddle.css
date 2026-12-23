@@ -1,0 +1,34 @@
+/*
+ * The top middle of a match, one below the other: how many are left, then what shows just now, such as the respawn countdown.
+ * Put things there instead of giving them a place of their own, and nothing covers anything else.
+ */
+.top-middle {
+  position: absolute;
+  /* Above names and damage numbers. */
+  z-index: 2;
+  top: calc(6px + env(safe-area-inset-top));
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  pointer-events: none;
+}
+.teams-left {
+  order: -1;
+  box-sizing: border-box;
+  height: var(--teams-left);
+  padding: 0 14px;
+  border-radius: 12px;
+  background: #241f38b8;
+  color: #fff;
+  font-size: calc(var(--teams-left) * 0.62);
+  line-height: var(--teams-left);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.teams-left[hidden] { display: none; }
+.teams-left b { color: #ffd23f; }
+/* How high it is. */
+:root { --teams-left: clamp(26px, 7.8vh, 40px); }

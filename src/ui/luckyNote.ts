@@ -15,7 +15,7 @@ export class LuckyNote {
   constructor(parent: HTMLElement) {
     this.el.className = 'lucky-note';
     this.el.hidden = true;
-    this.el.append(this.name, ' ', this.text);
+    this.el.append(this.name, this.text);
     parent.append(this.el);
   }
 

@@ -1,29 +1,21 @@
-/* Below the respawn countdown and "Trap hit!", which can be there at the same time. */
 .lucky-note {
-  position: absolute;
-  left: 50%;
-  top: calc(20px + clamp(30px, 10.5vh, 62px) + clamp(15px, 4.6vh, 24px) * 1.35 + 6px + env(safe-area-inset-top));
-  translate: -50%;
-  z-index: 1;
+  display: flex;
+  gap: 0.35em;
   box-sizing: border-box;
-  max-width: 56%;
+  /* Beside it is the list of kills. */
+  max-width: 41vw;
   padding: 3px 14px;
-  overflow: hidden;
   border-radius: 12px;
   background: #b01c70e8;
   color: #fff;
-  font-size: clamp(14px, 4.4vh, 24px);
+  font-size: clamp(14px, 4.1vh, 24px);
   font-weight: 700;
   line-height: 1.35;
-  text-overflow: ellipsis;
   white-space: nowrap;
-  pointer-events: none;
   animation: lucky-note 0.25s ease-out;
 }
 .lucky-note[hidden] { display: none; }
-.lucky-note b { color: #ffe27a; }
+/* A long name is cut, never what happened. */
+.lucky-note b { overflow: hidden; color: #ffe27a; text-overflow: ellipsis; }
+.lucky-note span { flex: none; }
 @keyframes lucky-note { 0% { scale: 0.5; opacity: 0; } 70% { scale: 1.08; } }
-/* With touch the line at the top is free while neither of them is there. On a computer the keys are there. */
-body.touch .respawn-count[hidden] ~ .trap-note[hidden] ~ .lucky-note { top: calc(8px + env(safe-area-inset-top)); }
-/* Who watches has a bar there. */
-body .watch:not([hidden]) ~ .lucky-note.lucky-note { top: calc(58px + env(safe-area-inset-top)); }
