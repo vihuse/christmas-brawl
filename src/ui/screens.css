@@ -31,17 +31,19 @@
 .screen button:active { transform: scale(0.97); }
 .screen button:focus-visible { outline: 4px solid #ffd23f; }
 
-/* Who to play: a row of live champions. The windows stay empty here, because ChampionStage draws
+/* Who to play: live champions in two rows, and beside them the numbers of the one that is marked and what to do.
+   It fits a phone of 800 x 360 with 5 in a row, so with 8 champions and Random too. The windows stay empty here, because ChampionStage draws
    into the canvas behind them. So nothing around a window may have a background. */
-.screen .champions { display: flex; justify-content: center; gap: clamp(5px, 1.2vw, 10px); width: 100%; }
+.screen .choosing { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); align-items: stretch; gap: clamp(12px, 2.4vw, 40px); width: 100%; max-width: 1240px; }
+.screen .champions { display: grid; grid-template-columns: repeat(var(--columns), minmax(0, 1fr)); gap: clamp(5px, 1.8vh, 12px); }
+.screen .side { display: flex; flex-direction: column; justify-content: space-between; gap: clamp(4px, 1.6vh, 14px); min-width: 0; }
+.screen .side .main, .screen .side .back { min-height: clamp(44px, 13vh, 64px); }
 .screen .champion {
   display: flex;
   flex-direction: column;
   align-items: center;
-  /* They share the width, however many champions there are. */
-  flex: 0 1 clamp(104px, 34vh, 240px);
   min-width: 0;
-  padding: 4px 2px 6px;
+  padding: 1px 2px 3px;
   border: 3px solid #5a5185;
   border-radius: 16px;
   box-sizing: border-box;
@@ -49,9 +51,9 @@
   transition: border-color 0.15s;
 }
 .screen .champion.on { border-color: #ffd23f; color: #ffd23f; }
-.screen .champion i { display: block; width: 100%; height: clamp(130px, 48vh, 330px); }
-.screen .champion b { font-size: clamp(12px, min(5vh, 2.2vw), 22px); line-height: 1.1; white-space: nowrap; }
-.screen .surprise { display: flex !important; align-items: center; justify-content: center; font-size: clamp(60px, 22vh, 120px); font-style: normal; font-weight: 800; color: #ffd23f; }
+.screen .champion i { display: block; width: 100%; height: clamp(96px, 30.5vh, 270px); }
+.screen .champion b { font-size: clamp(12px, min(4.4vh, 1.8vw), 20px); line-height: 1.1; white-space: nowrap; }
+.screen .surprise { display: flex !important; align-items: center; justify-content: center; font-size: clamp(50px, 18vh, 120px); font-style: normal; font-weight: 800; color: #ffd23f; }
 /* A face in a circle: in the lobby, where a live model does not fit. */
 .screen .face {
   flex: none;
@@ -69,29 +71,24 @@
 .screen .face.random { color: #ffd23f; }
 .screen .face.hidden-pick { background: #241f38; color: #a9a1cc; }
 
-/* Home: the champions over the whole width, their numbers and the ways into a game below. */
-.screen .home { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); align-items: center; gap: clamp(6px, 2.4vh, 28px) clamp(14px, 4vw, 60px); width: 100%; max-width: 1240px; }
-.screen .home > :is(.home-top, .champions) { grid-column: 1 / -1; }
+/* Home: the name above the champions. */
+.screen .home { display: flex; flex-direction: column; gap: clamp(6px, 2.4vh, 28px); width: 100%; max-width: 1240px; }
 /* The button for the settings is in the corner beside it. */
 .screen .home-top { display: flex; align-items: center; gap: clamp(10px, 2vw, 24px); padding-right: 52px; }
 .screen .home-top h1 { margin-right: auto; font-size: clamp(22px, min(8.5vh, 3.6vw), 44px); white-space: nowrap; }
-.screen .home .champion { padding: 2px 2px 3px; }
-.screen .home .champion i { height: clamp(108px, 35.5vh, 345px); }
 .screen .numbers { width: 100%; border-collapse: collapse; font-size: clamp(12.5px, 3.7vh, 17px); line-height: 1.2; text-align: left; }
 .screen .numbers :is(th, td) { padding: clamp(1px, 0.5vh, 5px) 8px; border-bottom: 1px solid #ffffff26; vertical-align: top; }
 .screen .numbers tr:last-child > * { border-bottom: 0; }
 .screen .numbers th { width: 1%; white-space: nowrap; font-weight: 400; opacity: 0.75; }
 .screen .numbers td { font-weight: 700; font-variant-numeric: tabular-nums; }
-/* Two lines for the special, so that nothing jumps between champions. */
-.screen .numbers tr:last-child td { height: 2.4em; }
+/* Three lines for the special, so that nothing jumps between champions. */
+.screen .numbers tr:last-child td { height: 3.6em; }
 .screen .numbers tr:last-child th { color: #ffd23f; opacity: 1; }
-.screen .home-side { display: flex; flex-direction: column; align-items: stretch; gap: clamp(6px, 2.2vh, 14px); }
-.screen .home-side .main, .screen .home-side .back { min-height: clamp(44px, 14vh, 64px); }
-.screen .ways { display: flex; flex-direction: column; gap: inherit; }
+.screen .ways { display: flex; flex-direction: column; gap: clamp(4px, 1.6vh, 14px); }
 .screen .ways.beside { flex-direction: row; }
 .screen .ways.beside button { flex: 1; padding: 0 8px; background: #5a5185; color: #fff; }
-.screen .home-side .problem { font-size: 14px; min-height: 0; }
-.screen .home-side .problem:empty { display: none; }
+.screen .side .problem { font-size: 13px; min-height: 0; }
+.screen .side .problem:empty { display: none; }
 .screen .rename { position: relative; display: block; width: clamp(180px, 26vw, 300px); }
 .screen .rename .name { width: 100%; box-sizing: border-box; min-height: 44px; padding: 0 40px; border-radius: 22px; text-align: center; font-weight: 700; }
 .screen .rename span { position: absolute; right: 16px; top: 50%; translate: 0 -50%; opacity: 0.6; pointer-events: none; }

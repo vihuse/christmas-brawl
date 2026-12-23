@@ -96,7 +96,7 @@ const face = (pick: ChampionPick | null) =>
   pick && pick !== 'random' ? `<i class="face" style="background-image:var(--face-${pick})"></i>` : `<i class="face ${pick ?? 'hidden-pick'}">?</i>`;
 
 /** Keeps a number and its unit on the same line. */
-const keepUnits = (text: string) => text.replace(/(\d) (?=s\b|dmg|hits)/g, '$1&nbsp;');
+const keepUnits = (text: string) => text.replace(/(\d) (?=s\b|dmg|hits|HP)/g, '$1&nbsp;');
 
 /**
  * Everything around a match: the home screen, the lobby, the result.
@@ -132,13 +132,12 @@ export class Screens {
   menu({ name, champion, problem, rename, pick, play, join, matches, back }: MenuActions): void {
     this.show(`<div class="home">
         <div class="home-top"><h1>Christmas Brawl</h1><label class="rename">${nameInput(name)}<span>✎</span></label><button class="pill matches">Last matches</button></div>
-        ${championRow(champion)}
-        <table class="numbers">${numbers(champion)}</table>
-        <div class="home-side">
+        <div class="choosing">${championGrid(champion)}<div class="side">
+          <table class="numbers">${numbers(champion)}</table>
           <p class="problem">${escape(problem)}</p>
           ${back ? `<button class="main again">Back to your game</button>` : ''}
           <div class="ways${back ? ' beside' : ''}"><button class="main play">${back ? 'New game' : 'Play'}</button><button class="back join">${back ? 'Join code' : 'Join with code'}</button></div>
-        </div>
+        </div></div>
       </div>
       <p class="build">${__BUILD__}</p>`);
     const input = this.el.querySelector<HTMLInputElement>('.name')!;
@@ -274,7 +273,7 @@ export class Screens {
 
   /** All champions to choose from, over the lobby, until one is tapped. */
   private pickChampion(title: string, now: ChampionPick, act: (champion: ChampionPick) => void): void {
-    this.show(`<header class="top"><button class="back">‹ Back</button><h2>${title}</h2></header>${championRow(now)}`);
+    this.show(`<header class="top"><button class="back">‹ Back</button><h2>${title}</h2></header>${championGrid(now)}`);
     this.picking = true;
     this.onTap('.back', () => this.closePicker());
     this.onPick((champion) => {
@@ -389,13 +388,13 @@ export class Screens {
   }
 }
 
-/** All champions to pick from. Their models are drawn into the empty windows, see ChampionStage. */
-function championRow(picked: ChampionPick): string {
+/** All champions to pick from, in two rows. Their models are drawn into the empty windows, see ChampionStage. */
+function championGrid(picked: ChampionPick): string {
   const all = PICKS.map((pick) => {
     const picture = pick === 'random' ? '<i class="surprise">?</i>' : `<i data-champion="${pick}"></i>`;
     return `<button class="champion${pick === picked ? ' on' : ''}">${picture}<b>${pickName(pick)}</b></button>`;
   });
-  return `<div class="champions">${all.join('')}</div>`;
+  return `<div class="champions" style="--columns:${Math.ceil(all.length / 2)}">${all.join('')}</div>`;
 }
 
 /** The rows of the table with the numbers of one champion. A surprise has none, but as many rows, so nothing jumps. */
