@@ -22,7 +22,7 @@ import { SpawnMarks } from './spawnMarks';
 import { teamColor } from './teamColors';
 import { TrapViews } from './trapViews';
 import { UnitView } from './unitView';
-import { isWatchable, killerToWatch, nearestToWatch, nextToWatch, winnerToShow } from './watch';
+import { isWatchable, killerToWatch, nearestToWatch, nextToWatch } from './watch';
 import { Vfx } from './vfx';
 
 /** A unit as drawn this frame, for the HP bars. */
@@ -43,9 +43,6 @@ export interface ShownMate {
 
 /** Seconds that the picture of what a unit got from a box stays over it. */
 const GIFT_TIME = 1.4;
-
-/** At the end the camera goes to the last one who fell, if that was not longer ago than this, in seconds. */
-const LAST_KILL = 0.5;
 
 /** Damage that the player can see. */
 export interface ShownHit {
@@ -95,17 +92,10 @@ export class MatchView {
   private mine!: UnitView;
   /** The player is out and watches the others. */
   private watching = false;
-  /** Nothing goes on any more, so the camera goes to nobody else. */
+  /** Nothing goes on any more: the camera stays, or goes to who killed the one it was on. */
   still = false;
   /** Who got the credit for the last death of each unit, by id. */
   private readonly killers = new Map<number, number | undefined>();
-  /** Who fell last, and how many seconds ago. */
-  private fallen: { view: UnitView; age: number } | null = null;
-  /** After the end: the last one who fell, if the camera had to go there to show it. */
-  private finale: UnitView | null = null;
-  /** Seconds since the end, and whether the camera has gone to the winners. */
-  private overFor = 0;
-  private atWinner = false;
   /** They want to see the next one. */
   private skip = false;
   /** Seconds since the followed unit went out of sight, while watching. */
@@ -161,9 +151,6 @@ export class MatchView {
     this.followed = this.mine;
     this.watching = this.still = false;
     this.killers.clear();
-    this.fallen = this.finale = null;
-    this.overFor = 0;
-    this.atWinner = false;
     this.lostFor = 0;
     this.view.follow(this.followed.pose, { x: 0, y: 0 }, null, Infinity);
   }
@@ -201,7 +188,7 @@ export class MatchView {
         view.hide();
         continue;
       }
-      // After the end nobody hides: the camera may go to a winner in a bush.
+      // After the end nobody hides: the server sends everyone then, too.
       const seen = isOver || canSee(this.team, unit, world.units);
       view.update(dt, alpha, seen, world.arena.bigHeads > 0 ? LUCKY.bigHeads.size : 1);
       if (!seen) continue;
@@ -234,10 +221,9 @@ export class MatchView {
 
     // A body stays in view for a moment before the camera moves on to a team mate.
     this.atBody = this.followed.unit.alive ? 0 : this.atBody + dt;
-    if (this.fallen) this.fallen.age += dt;
-    if (isOver) this.showEnd(dt);
-    else if (this.watching) this.watchOthers(dt);
-    else if (me.alive) this.watch(this.mine);
+    if (this.watching) this.watchOthers(dt);
+    // The end moves nothing, not even if someone comes back just then.
+    else if (me.alive && !isOver) this.watch(this.mine);
     else if (this.atBody >= CAMERA.stayAtBody) {
       const mate = this.units.find((v) => v.unit.team === this.team && v.unit.alive && v.unit.kind.player);
       if (mate) this.watch(mate);
@@ -259,7 +245,7 @@ export class MatchView {
     const wanted = aim && !still ? { slot: aim.slot, from: { x: pose.x, z: pose.z }, dir: aim.dir, range: aimReach(aim.shape) } : null;
     // As smooth as the frames, not as the steps.
     this.view.open(world.startsIn && world.startsIn + (1 - alpha) * STEP);
-    this.view.follow(this.finale?.pose ?? pose, this.look, this.hold.update(wanted, this.skillShot(), pose, dt), dt);
+    this.view.follow(pose, this.look, this.hold.update(wanted, this.skillShot(), pose, dt), dt);
     vfx.draw(this.camera);
   }
 
@@ -275,26 +261,6 @@ export class MatchView {
     return false;
   }
 
-  /** The end of the match: everyone has to see the last kill, then the winners. */
-  private showEnd(dt: number): void {
-    const { fallen, world } = this;
-    if (!this.overFor && fallen && fallen.age <= LAST_KILL && !this.view.shows(fallen.view.pose)) {
-      this.finale = fallen.view;
-      this.view.change(CAMERA.changeTime);
-    }
-    this.overFor += Math.max(dt, 1e-6);
-    if (this.atWinner || this.overFor < CAMERA.finale.lastKill) return;
-    this.atWinner = true;
-    const at = (fallen?.view ?? this.followed).pose;
-    const winner = winnerToShow(this.me, (team) => world.places.get(team) === 1, at, fallen ? this.killers.get(fallen.view.unit.id) : undefined, world.all);
-    const view = this.units.find((v) => v.unit === winner);
-    if (!view || (view === this.followed && !this.finale)) return;
-    this.finale = null;
-    this.lostFor = 0;
-    this.followed = view;
-    this.view.change(CAMERA.finale.glide);
-  }
-
   /** The next player, while watching. */
   watchNext(): void {
     this.skip = true;
@@ -302,17 +268,18 @@ export class MatchView {
 
   /** Stays with a player while they live and can be seen, and a moment longer. From a body it goes to who did it. */
   private watchOthers(dt: number): void {
-    if (this.still) return;
     const { units, all } = this.world;
     const { unit } = this.followed;
     if (!unit.alive) {
       this.lostFor = 0;
-      if (!this.skip && this.atBody < CAMERA.stayWhenOut) return;
+      // Sooner after the end, to be there before the table comes.
+      if (!this.skip && this.atBody < (this.still ? CAMERA.stayAtBody : CAMERA.stayWhenOut)) return;
       const next = killerToWatch(this.team, unit, this.killers.get(unit.id), all, units) ?? nearestToWatch(this.team, this.followed.pose, units);
       this.skip = false;
       if (next) this.watch(this.units.find((v) => v.unit === next)!, CAMERA.glideTime);
       return;
     }
+    if (this.still) return;
     const isThere = isWatchable(this.team, unit, units);
     // Seen again, maybe somewhere else.
     if (isThere && this.lostFor > 0) this.view.change();
@@ -406,10 +373,7 @@ export class MatchView {
     else if (e.type === 'respawn') this.marks.hide(e.unit);
     const view = this.units.find((v) => v.unit.id === e.unit);
     if (!view) return;
-    if (e.type === 'death') {
-      this.killers.set(e.unit, e.by);
-      this.fallen = { view, age: 0 };
-    }
+    if (e.type === 'death') this.killers.set(e.unit, e.by);
     view.onEvent(e);
     const { unit, pose } = view;
     const { scale } = unit.def;

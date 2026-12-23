@@ -7,7 +7,6 @@ import { isPick, type ChampionPick } from './data/picks';
 import { Controls } from './input/controls';
 import { onGameKey } from './input/gameKeys';
 import type { ScreenPoint } from './render/camera';
-import { CAMERA } from './render/config';
 import { rangeProblems } from './render/framing';
 import { MatchView, type ShownMate, type ShownUnit } from './render/matchView';
 import { OnlineClient } from './net/client';
@@ -63,8 +62,8 @@ const LOST: Record<LostMatch['why'], string> = {
   restart: 'The server restarted. The match is lost.',
   error: 'Something broke on the server. The match is lost.',
 };
-/** Seconds that everyone sees the last kill and then the winners before the table covers them. */
-const RESULT_DELAY = CAMERA.finale.lastKill + CAMERA.finale.glide + CAMERA.finale.winner;
+/** Seconds from the end of the match until the table covers it. */
+const RESULT_DELAY = 2;
 /** Seconds that the place of a player who is out stays big. Taps do nothing meanwhile: they were meant for the fight. */
 const PLACE_TIME = 2;
 const NO_UNITS: readonly ShownUnit[] = [];

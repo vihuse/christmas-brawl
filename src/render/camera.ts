@@ -105,12 +105,6 @@ export class TopDownCamera {
     this.shakeLeft = SHAKE.time;
   }
 
-  /** Whether a place on the floor is well inside the screen. */
-  shows({ x, z }: Vec2): boolean {
-    const point = new THREE.Vector3(x, 0, z).project(this.camera);
-    return Math.abs(point.x) < 0.85 && Math.abs(point.y) < 0.8;
-  }
-
   /** The world point under a screen point, on a horizontal plane at the given height. */
   pointUnder(point: ScreenPoint, height: number): Vec2 | null {
     this.raycaster.setFromCamera(new THREE.Vector2(point.x, point.y), this.camera);
