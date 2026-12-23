@@ -81,9 +81,6 @@ export interface ResultView {
 const SIZE_NAMES: Record<TeamSize, string> = { 1: 'Free-for-all', 2: 'Teams of 2', 3: 'Teams of 3' };
 const css = (color: number) => `#${color.toString(16).padStart(6, '0')}`;
 
-/** Milliseconds that the champions stay over the lobby after a tap. */
-const PICKED_TIME = 900;
-
 const BAD_NAME = 'Names use letters, digits, spaces, _ and -.';
 const nameInput = (name: string) =>
   `<input class="name" maxlength="12" placeholder="Your name" aria-label="Your name" autocomplete="nickname" autocorrect="off" spellcheck="false" enterkeyhint="done" value="${escape(name)}">`;
@@ -109,8 +106,6 @@ export class Screens {
   models: readonly HTMLElement[] = [];
   /** The champion grid is open over the lobby. News from the room must not take it away. */
   private picking = false;
-  /** Closes it a moment after a tap. */
-  private closing = 0;
   /** Draws the lobby with the last news. */
   private redraw = () => {};
 
@@ -122,7 +117,6 @@ export class Screens {
 
   hide(): void {
     this.picking = false;
-    clearTimeout(this.closing);
     this.el.hidden = true;
     this.el.replaceChildren();
     this.models = [];
@@ -151,10 +145,7 @@ export class Screens {
     input.addEventListener('change', save);
     input.addEventListener('keydown', (e) => e.key === 'Enter' && input.blur());
     const named = (then: () => void) => () => (save() ? then() : input.focus());
-    this.onPick((key) => {
-      pick(key);
-      this.el.querySelector('.numbers')!.innerHTML = numbers(key);
-    });
+    this.onPick(pick);
     this.onTap('.play', named(play));
     this.onTap('.join', named(join));
     this.onTap('.matches', matches);
@@ -271,17 +262,17 @@ export class Screens {
     this.onTap('.share', act.share);
   }
 
-  /** All champions to choose from, over the lobby, until one is tapped. */
+  /** All champions, over the lobby: a tap looks at one and its numbers, the button takes it. */
   private pickChampion(title: string, now: ChampionPick, act: (champion: ChampionPick) => void): void {
-    this.show(`<header class="top"><button class="back">‹ Back</button><h2>${title}</h2></header>${championGrid(now)}`);
+    this.show(`<header class="top"><button class="back">‹ Back</button><h2>${title}</h2></header>
+      <div class="choosing">${championGrid(now)}<div class="side"><table class="numbers">${numbers(now)}</table><button class="main choose">Choose</button></div></div>`);
     this.picking = true;
     this.onTap('.back', () => this.closePicker());
-    this.onPick((champion) => {
-      act(champion);
-      clearTimeout(this.closing);
-      // Its attack is seen before the lobby comes back.
-      if (champion === 'random') this.closePicker();
-      else this.closing = window.setTimeout(() => this.closePicker(), PICKED_TIME);
+    let looksAt = now;
+    this.onPick((champion) => (looksAt = champion));
+    this.onTap('.choose', () => {
+      act(looksAt);
+      this.closePicker();
     });
   }
 
@@ -289,7 +280,6 @@ export class Screens {
   closePicker(): boolean {
     if (!this.picking) return false;
     this.picking = false;
-    clearTimeout(this.closing);
     this.redraw();
     return true;
   }
@@ -311,12 +301,13 @@ export class Screens {
     if (p) p.textContent = text;
   }
 
-  /** Marks the champion at once, which attacks; the room may take a moment to say the same. */
+  /** Marks the champion, which attacks, and shows its numbers. */
   private onPick(act: (champion: ChampionPick) => void): void {
     const all = [...this.el.querySelectorAll('.champion')];
     this.onTap('.champion', (picked) => {
       all.forEach((el, i) => el.classList.toggle('on', i === picked));
       all[picked].querySelector('[data-champion]')?.setAttribute('data-attack', '');
+      this.el.querySelector('.numbers')!.innerHTML = numbers(PICKS[picked]);
       act(PICKS[picked]);
     });
   }
@@ -376,7 +367,6 @@ export class Screens {
 
   private show(html: string): void {
     this.picking = false;
-    clearTimeout(this.closing);
     this.el.className = 'screen';
     this.el.hidden = false;
     this.el.innerHTML = html;
