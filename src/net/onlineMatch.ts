@@ -399,6 +399,8 @@ export class OnlineMatch implements Play {
       if (!wire) continue;
       const [, , , , , hp, calm, statuses] = wire;
       unit.hp = hp;
+      // The server only says it of team mates, and only whether it is full.
+      unit.superCharge = latest.snapshot.ready?.includes(unit.id) ? 1 : 0;
       unit.calmFor = calm ? REGEN.delay : 0;
       unit.status.load(statuses.map(([kind, left, amount, low]) => [kind, left, amount, 0, low]));
     }

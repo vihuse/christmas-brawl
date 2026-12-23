@@ -19,6 +19,17 @@ export function starGeometry(): THREE.BufferGeometry {
   return new THREE.ShapeGeometry(shape);
 }
 
+/** A flat ring of teeth that point outwards, like the rays of a sun, on the floor. @param grow how much bigger each tooth is, for an outline */
+export function raysGeometry(teeth: number, inner: number, outer: number, grow = 0): THREE.BufferGeometry {
+  const half = (Math.PI / teeth) * 0.62 + grow / inner;
+  const at = (angle: number, r: number) => new THREE.Vector2(Math.cos(angle) * r, Math.sin(angle) * r);
+  const shapes = Array.from({ length: teeth }, (_, i) => {
+    const middle = (i / teeth) * Math.PI * 2;
+    return new THREE.Shape([at(middle - half, inner - grow), at(middle, outer + grow * 1.8), at(middle + half, inner - grow)]);
+  });
+  return new THREE.ShapeGeometry(shapes).rotateX(-Math.PI / 2);
+}
+
 /** A lightning bolt, 1 unit high. */
 export function boltGeometry(): THREE.BufferGeometry {
   const corners = [[0.12, 0.5], [-0.3, -0.06], [-0.04, -0.06], [-0.14, -0.5], [0.3, 0.1], [0.04, 0.1]];

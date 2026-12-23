@@ -14,6 +14,12 @@ const HEIGHT = 1;
 /** Where the dead are, in pixels: at the left edge, below the settings button, one under the other. */
 const DEAD = { left: 8, top: 62, gap: 6 };
 
+/** The same golden rays as at the feet: the special is ready. */
+const RAYS = `<svg class="rays" viewBox="-12 -12 24 24"><path d="M${Array.from({ length: 16 }, (_, i) => {
+  const r = i % 2 ? 6 : 10;
+  return `${(Math.sin((i * Math.PI) / 8) * r).toFixed(1)} ${(-Math.cos((i * Math.PI) / 8) * r).toFixed(1)}`;
+}).join('L')}Z"/></svg>`;
+
 interface Face {
   el: HTMLElement;
   hp: HTMLElement;
@@ -21,6 +27,7 @@ interface Face {
   /** What it shows now. The page is only touched when it changes. */
   health: number;
   left: number;
+  ready: boolean;
   /** Its place among the dead, or -1. It keeps it until it is back. */
   place: number;
   x: number;
@@ -105,6 +112,11 @@ export class MateFaces {
       face.hp.style.transform = `scaleX(${unit.hp / unit.def.hp})`;
       face.el.classList.toggle('dead', !unit.alive);
     }
+    const ready = unit.alive && unit.skillReady;
+    if (ready !== face.ready) {
+      face.ready = ready;
+      face.el.classList.toggle('ready', ready);
+    }
     const left = unit.alive ? 0 : Math.max(1, Math.ceil(unit.respawnDelay - unit.deadTime));
     if (left !== face.left) {
       face.left = left;
@@ -115,7 +127,7 @@ export class MateFaces {
   private create(unit: Unit): Face {
     const el = document.createElement('div');
     el.className = 'mate';
-    el.innerHTML = `<i style="background-image:var(--face-${keyOf(unit)})"></i><b></b><div class="hp"><div></div></div>`;
+    el.innerHTML = `<i style="background-image:var(--face-${keyOf(unit)})"></i><b></b><div class="hp"><div></div></div>${RAYS}`;
     this.root.append(el);
     const face: Face = {
       el,
@@ -123,6 +135,7 @@ export class MateFaces {
       count: el.querySelector('b')!,
       health: NaN,
       left: NaN,
+      ready: false,
       place: -1,
       x: NaN,
       y: NaN,

@@ -29,6 +29,7 @@ The rules that always count are in `CLAUDE.md`. Change this file when you change
     teams are null until `start`. Keep it so in every new message: nobody may pick against them.
   - `scores` is in a snapshot only when it changed: the own ones during the match, those of everyone once the receiver has a result. Before that they would tell what enemies do in secret.
   - Everyone learns of every `death`: who, by whom, who gets the kill (`killer`) and whether a meteor or an explosion did it (`cause`), for the list of kills. Never where.
+  - `ready` in a snapshot has the team mates whose special is ready, and is not there without one. It is in every snapshot, so who comes back needs nothing more. Nothing ever tells the charge of an enemy: `ready.test.ts`.
   - `starts` in the `start` message says which start of the map each team got, so that a page puts everyone where the server has them.
   - Who is out can watch (`Game.watch`) as long as another person plays: the snapshots go on as before. Their team sees nobody in a bush, because none of it lives. They get no traps at all, and
     not whom one caught unless they see them. While watching, 4 s without a snapshot mean a dead line. Whoever loses the line or leaves then gets the table and the room, not the match. A test in `room.test.ts` checks what they get.

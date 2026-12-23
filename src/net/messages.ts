@@ -142,6 +142,8 @@ export interface Snapshot {
   units: WireUnit[];
   shots: WireShot[];
   events: [tick: number, event: SimEvent][];
+  /** Team mates whose special is ready, if any. Never those of an enemy. */
+  ready?: number[];
   places: [Team, number][];
   /** Only if it changed. The receiver's own; those of everyone once the receiver has a result. */
   scores?: WireScore[];

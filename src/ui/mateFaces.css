@@ -43,3 +43,16 @@
 .mate .hp > div { height: 100%; transform-origin: left; background: #2f7dff; }
 .mate.dead i { border-color: #8a8a8a; filter: grayscale(1) brightness(0.7); }
 .mate.dead .hp { display: none; }
+/* The special is ready: a golden edge, and the rays that the mate also has at the feet. */
+.mate .rays {
+  position: absolute;
+  top: -0.2em;
+  right: -0.2em;
+  width: 0.6em;
+  height: 0.6em;
+  overflow: visible;
+  display: none;
+}
+.mate .rays path { fill: #ffc400; stroke: #2b2540; stroke-width: 2.5; stroke-linejoin: round; paint-order: stroke; }
+.mate.ready i { border-color: #ffc400; box-shadow: 0 0 0 2px #2b2540, 0 0 8px 3px #ffc400; }
+.mate.ready .rays { display: block; }

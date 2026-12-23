@@ -171,7 +171,7 @@ export class MatchView {
   private add(unit: Unit): UnitView {
     const color = teamColor(unit.team, this.team);
     const own = unit === this.me;
-    const view = new UnitView(this.lib, unit, color, own);
+    const view = new UnitView(this.lib, unit, color, own, !own && unit.kind.player && unit.team === this.team);
     this.units.push(view);
     this.bars.push({ unit, at: view.pose, color, own });
     this.scene.add(view.root);

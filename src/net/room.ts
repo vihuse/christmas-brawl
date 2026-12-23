@@ -690,6 +690,7 @@ export class Room {
     const trapped = traps.map(([id, , , , arming]) => (arming > 0 ? id : -id)).join();
     const otherTraps = trapped !== player.trapped;
     player.trapped = trapped;
+    const ready = world.players.filter((u) => u !== me && u.team === me.team && u.alive && u.skillReady).map((u) => u.id);
     this.send(player, {
       t: 'snap',
       match: this.matchId,
@@ -703,6 +704,7 @@ export class Room {
       }),
       events: player.events,
       places: [...places],
+      ...(ready.length && { ready }),
       ...(isNew && { scores }),
       ...(otherTraps && { traps }),
       me: units.includes(me) ? me.save() : null,

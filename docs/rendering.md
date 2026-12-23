@@ -28,6 +28,7 @@ The rules that always count are in `CLAUDE.md`. Change this file when you change
 ## Screen during a match
 - Team mates off the screen show as faces at its edge (`src/ui/mateFaces.ts`). The dead show with their countdown below the settings button, always there. New things on the
   screen during a match belong in its `BLOCKS`, so that faces keep clear of them.
+- A team mate whose special is ready has golden rays that turn around the ring at the feet (`UnitView.buildRays`), and their face at the edge a golden border and the same rays. Enemies' never show, not even against bots.
 - `src/ui/settings.ts` is the one button in the corner, on every device: top left in a match, top right in the menus. Its menu has Continue,
   Fullscreen, Debug numbers, and on a computer the controls. In a match also Restart (only against bots), "Leave to room", "Main menu", which leaves the room too, and "Results" for who watches.
   Leaving asks once while the own team still fights (`Game.leaveQuestion`). Esc opens this menu in a match. Against bots the match waits while it is open, online it goes on.
@@ -39,7 +40,7 @@ The rules that always count are in `CLAUDE.md`. Change this file when you change
   Poison makes a unit green (`uPoison` in `unitMaterial.ts`), slow puts a blue glow at its feet, and both have an icon beside the HP bar with the time left. The owner gets "Trap hit!" with the names (`src/ui/trapNote.ts`), also when it is off the screen.
 - `src/ui/scoreLine.ts`: own kills, deaths (not in a free-for-all, here nor in the end table) and assists in a box at the top right, and how many players or teams are left in one in the top middle.
 - The top middle is one column (`src/ui/topMiddle.css`): teams left, then whatever shows just now, one below the other: a status such as "Ana joined your room", the respawn countdown, "Trap hit!", the lucky box, the place and the bar of who watches.
-  A new note goes in there and needs no place of its own. Only the start count stands below it by itself.
+  A new note goes in there and needs no place of its own. Only the start count stands by itself, numbers and words in the exact middle of the screen.
 - `src/ui/killFeed.ts` below it, also for who watches: the last 3 kills of players, the newest first, each for about 3 s. It shows who gets the kill in the scores, so the owner of a skeleton, and with a meteor or an
   explosion as the symbol if that finished it. Without a killer only the symbol and the victim. Lines about the own team are lighter. It never says where. It is never wider than 29% of the screen and the notes in the middle than 41%, so they fit beside each other.
 - The result screen is a menu, so the arena is not drawn: my champion and my mates as live models, and a table of everyone (`src/ui/scoreTable.ts`) that goes on while others still
