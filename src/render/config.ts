@@ -9,6 +9,11 @@ export const CAMERA = {
   followRate: 7,
   /** Seconds to get to another unit: to a team mate after a death, and back. */
   changeTime: 0.3,
+  /**
+   * While a match counts down (`START` in src/data/rules.ts): it shows the middle of the map from `distance`, for `stays` seconds,
+   * then glides to the player and is there `early` seconds before the fight.
+   */
+  start: { distance: 40, stays: 0.9, early: 0.4 },
   /** Seconds that the player sees their own body before that. */
   stayAtBody: 0.8,
   /** Who is out watches the others. Seconds that the view stays where they died, or where whom they watch did, and that it takes to whoever did it. */

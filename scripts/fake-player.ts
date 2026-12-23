@@ -112,7 +112,7 @@ class FakePlayer {
       setTimeout(() => this.connect(), wait * 1000);
     };
     const client = new OnlineClient(map, socket, {
-      intent: () => (this.bot && this.view ? this.bot.think(this.view) : IDLE),
+      intent: () => (this.bot && this.view && !this.match?.world.startsIn ? this.bot.think(this.view) : IDLE),
       stepped: () => {},
     });
     client.onRoom = (room) => {

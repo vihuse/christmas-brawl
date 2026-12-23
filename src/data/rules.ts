@@ -1,5 +1,16 @@
 import type { TeamSize } from './modes';
 
+/** How a match begins. Nobody can do anything or be hurt before the end of `count`, and all other times start after it. */
+export const START = {
+  /** Seconds, counted down in big numbers. The camera meanwhile: `CAMERA.start` in src/render/config.ts. */
+  count: 3,
+  /** What everyone reads when it begins, and for how many seconds. */
+  text: 'Go Olys go!',
+  textTime: 1.2,
+  /** Seconds from the moment that everyone in a room is ready until the match opens with that count. */
+  room: 1,
+};
+
 /** Healing outside combat. Kept low, so that a healer stays worth having. */
 export const REGEN = {
   /**

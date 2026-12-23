@@ -1,0 +1,24 @@
+/* The numbers stand above the middle, the words below the player. */
+.start-count {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 11vh;
+  z-index: 1;
+  color: #ffd23f;
+  font-size: clamp(90px, 34vh, 260px);
+  font-weight: 800;
+  line-height: 1;
+  text-align: center;
+  white-space: nowrap;
+  pointer-events: none;
+  text-shadow: 0 4px 0 #241f38, 0 0 18px #241f38, 0 0 6px #241f38;
+  animation: start-count 0.35s ease-out;
+}
+.start-count[hidden] { display: none; }
+.start-count.words { top: 46vh; font-size: clamp(40px, min(18vh, 8.5vw), 130px); }
+@keyframes start-count {
+  0% { scale: 1.7; opacity: 0; }
+  60% { scale: 0.94; opacity: 1; }
+  100% { scale: 1; }
+}

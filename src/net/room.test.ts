@@ -27,7 +27,7 @@ class Rig {
   private noBots = () => {};
 
   private make(): Room {
-    return new Room(map, { random: () => this.luck, now: () => this.now, log: (line) => this.log.push(line) });
+    return new Room(map, { count: 0, random: () => this.luck, now: () => this.now, log: (line) => this.log.push(line) });
   }
 
   /** One line of a device. The first device makes the room. */
@@ -405,6 +405,19 @@ describe('Room: leaving and coming back', () => {
     expect(b.room.players.every((p) => !p.away)).toBe(true);
   });
 
+  it('begins for everyone at the same step, and not again for who comes back', () => {
+    const rig = new Rig();
+    const a = rig.connect('Ana', PAIRS);
+    const b = rig.connect('Bo');
+    (rig.room as unknown as { count: number }).count = 3;
+    rig.go(a, b);
+    expect([a.start, b.start].map((s) => [s!.tick, s!.begins])).toEqual([[0, 90], [0, 90]]);
+    rig.play(4, a, b);
+    a.say({ t: 'leave' });
+    a.say({ t: 'return' });
+    expect(a.start!.tick).toBeGreaterThan(a.start!.begins);
+  });
+
   it('gives everyone the same names, also who comes back into the match', () => {
     const { rig, all } = started(2, botsPlan(1, 4, {}));
     const [a, b] = all;
@@ -670,7 +683,7 @@ describe('Room: the ready check', () => {
   };
   const ready = { t: 'ready', on: true };
 
-  it('starts 3 s after the last one is ready, not before', () => {
+  it('starts a moment after the last one is ready, not before', () => {
     const { rig, a, b } = two();
     a.say(ready);
     rig.wait(10 * SECOND);
@@ -691,13 +704,13 @@ describe('Room: the ready check', () => {
     const { rig, a, b } = two();
     a.say(ready);
     b.say(ready);
-    rig.wait(2 * SECOND);
+    rig.wait(COUNTDOWN * 0.7);
     a.say({ t: 'ready', on: false });
     expect(b.room.startsIn).toBeNull();
     rig.wait(5 * SECOND);
     expect(rig.room.playing).toBe(false);
     a.say(ready);
-    rig.wait(2 * SECOND);
+    rig.wait(COUNTDOWN * 0.7);
     const c = rig.connect('Cy');
     expect(a.room.startsIn).toBeNull();
     rig.wait(5 * SECOND);
@@ -711,12 +724,12 @@ describe('Room: the ready check', () => {
     const { rig, a, b } = two();
     a.say(ready);
     b.say(ready);
-    rig.wait(2 * SECOND);
+    rig.wait(COUNTDOWN * 0.7);
     a.say({ t: 'turn', team: 3, on: true });
     expect(b.room.startsIn).toBe(COUNTDOWN);
-    rig.wait(2 * SECOND);
+    rig.wait(COUNTDOWN * 0.7);
     expect(rig.room.playing).toBe(false);
-    rig.wait(SECOND);
+    rig.wait(COUNTDOWN * 0.3);
     expect(b.start!.slots).toHaveLength(3);
   });
 
@@ -778,7 +791,7 @@ describe('Room: a page that nobody looks at', () => {
     const { rig, a, b } = two();
     a.say(hide);
     b.say(ready);
-    rig.wait(16 * SECOND);
+    rig.wait(15.5 * SECOND);
     a.say(show);
     expect(b.room.players[0].away).toBe(false);
     expect(b.room.startsIn).toBeNull();

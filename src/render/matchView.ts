@@ -7,7 +7,7 @@ import { crateState } from '../sim/crates';
 import { canSee, seesTrap } from '../sim/targeting';
 import { trapSpot, type Trap } from '../sim/traps';
 import type { Team, Unit } from '../sim/unit';
-import { isArenaEvent, type SimEvent, type WorldView } from '../sim/world';
+import { isArenaEvent, STEP, type SimEvent, type WorldView } from '../sim/world';
 import type { ArenaEvent } from '../sim/arena';
 import { AimHold, type SkillShot } from './aimHold';
 import { AimIndicator, type AimPreview } from './aimIndicator';
@@ -241,7 +241,7 @@ export class MatchView {
     if (isSeen) Object.assign(this.lastSeen, { x: pose.x, z: pose.z });
     this.arena.update(world.arena, isSeen && unit.bush && unit.alive ? pose : null, dt);
 
-    const aim = me.alive ? aiming : null;
+    const aim = me.alive && !world.startsIn ? aiming : null;
     this.indicator.update(pose, aim, world.solids, aim && this.trapPlace(pose, aim));
     // Aiming a circle moves nothing: the camera sees all of its places anyway, see camera.test.ts.
     const still = aim?.shape.kind === 'circle';
@@ -250,6 +250,8 @@ export class MatchView {
       this.look.y = look.y;
     }
     const wanted = aim && !still ? { slot: aim.slot, from: { x: pose.x, z: pose.z }, dir: aim.dir, range: aimReach(aim.shape) } : null;
+    // As smooth as the frames, not as the steps.
+    this.view.open(world.startsIn && world.startsIn + (1 - alpha) * STEP);
     this.view.follow(this.finale?.pose ?? pose, this.look, this.hold.update(wanted, this.skillShot(), pose, dt), dt);
     vfx.draw(this.camera);
   }

@@ -237,6 +237,24 @@ describe('online match', () => {
     }
   });
 
+  it('counts down first, and nobody moves, without a correction when it begins', () => {
+    for (const lag of [{}, { lag: 200, jitter: 40 }]) {
+      const rig = playOnline({ lag, count: 3 }, busy);
+      const before = rig.real.world.all.map((u) => [u.x, u.z, u.hp]);
+      const { me, world } = rig.match;
+      const place = [me.x, me.z];
+      expect(world.startsIn).toBeGreaterThan(2);
+      rig.run(2.4);
+      expect([me.x, me.z]).toEqual(place);
+      expect(rig.real.world.all.map((u) => [u.x, u.z, u.hp])).toEqual(before);
+      expect(rig.events).toEqual([]);
+      rig.run(2);
+      expect(world.startsIn).toBe(0);
+      expect([me.x, me.z]).not.toEqual(place);
+      expect((rig.match as unknown as { fixes: unknown[] }).fixes, JSON.stringify(lag)).toEqual([]);
+    }
+  });
+
   it('draws the others as late as before after the page stopped for a while', () => {
     const rig = playOnline({ lag: { lag: 100 } }, busy);
     rig.run(2);

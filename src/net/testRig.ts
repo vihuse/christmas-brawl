@@ -21,11 +21,11 @@ export const KEY = 'test0000000000000000';
 
 /** @param script what the player does, by number of the step */
 export function playOnline(
-  options: { plan?: LobbyPlan; champion?: ChampionPick; lag?: Partial<LagOptions>; seed?: number },
+  options: { plan?: LobbyPlan; champion?: ChampionPick; lag?: Partial<LagOptions>; seed?: number; count?: number },
   script: (step: number, match: OnlineMatch) => Partial<Intent>,
 ) {
-  const { plan = DUEL, champion = 'archer', lag, seed = 1 } = options;
-  const server = new LocalServer(testMap, { ...NO_LAG, ...lag }, 0, seededRandom(seed));
+  const { plan = DUEL, champion = 'archer', lag, seed = 1, count = 0 } = options;
+  const server = new LocalServer(testMap, { ...NO_LAG, ...lag }, 0, seededRandom(seed), count);
   const received: string[] = [];
   let match: OnlineMatch | undefined;
   let steps = 0;

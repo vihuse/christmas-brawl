@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { CHAMPIONS, type ChampionKey } from '../data/champions';
 import { REGEN } from '../data/rules';
+import { arena01 } from '../data/maps/arena01';
 import { parseMap } from './map';
+import { Match } from './match';
 import { autoAim, canSee } from './targeting';
 import { IDLE, type Intent } from './unit';
 import { STEP, World, type SimEvent } from './world';
@@ -469,5 +471,30 @@ describe('simulation boundary', () => {
         expect(path, `${file} imports ${path}`).toMatch(/^(\.\/|\.\.\/data\/)/);
       }
     }
+  });
+});
+
+describe('the count at the start of a match', () => {
+  const run = (match: Match, seconds: number) => {
+    const events: SimEvent[] = [];
+    for (let i = 0; i < Math.round(seconds / STEP); i++) events.push(...match.step(new Map([[match.people[0], { ...IDLE, move: { x: 1, z: 0 }, attack: true }]])));
+    return events;
+  };
+  const make = (countdown: number) => new Match(parseMap(arena01), { teams: [1, 1, 1], meteors: true, countdown }, [{ team: 1, champion: 'archer' }], 5);
+
+  it('lets nobody do anything, bots neither, and hurts nobody', () => {
+    const match = make(3);
+    const before = JSON.stringify(match.world.all.map((u) => u.save()));
+    expect(run(match, 3 - STEP)).toEqual([]);
+    expect(match.world.startsIn).toBeCloseTo(STEP);
+    run(match, STEP);
+    expect(match.world.startsIn).toBe(0);
+    expect(JSON.stringify(match.world.all.map((u) => u.save()))).toBe(before);
+    expect(run(match, 1).length).toBeGreaterThan(0);
+  });
+  it('moves everything else back by as long, boxes and meteors too', () => {
+    const [late, plain] = [make(3), make(0)];
+    run(late, 3);
+    expect(run(late, 70)).toEqual(run(plain, 70));
   });
 });

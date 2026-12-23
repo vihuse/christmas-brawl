@@ -77,7 +77,7 @@ export type UnitEvent =
   | { type: 'got'; unit: number; kind: DropKind };
 
 /** What is needed to draw a match and to aim in it. Offline the World itself, online a copy of the server's. */
-export type WorldView = Pick<World, 'map' | 'arena' | 'solids' | 'units' | 'all' | 'projectiles' | 'traps' | 'places' | 'resultFor' | 'hasPlayer' | 'scores'> & {
+export type WorldView = Pick<World, 'map' | 'arena' | 'solids' | 'units' | 'all' | 'projectiles' | 'traps' | 'places' | 'resultFor' | 'hasPlayer' | 'scores' | 'startsIn'> & {
   locate?: Locate;
 };
 
@@ -108,6 +108,8 @@ export const isArenaEvent = (e: SimEvent): e is ArenaEvent => !('unit' in e);
 /** What a World is made with. Everything is off where nothing is said, for tests of one thing. */
 export interface WorldExtras extends Extras {
   boxes?: boolean;
+  /** Seconds in which nothing happens yet, for the count at the start. */
+  countdown?: number;
   helpers?: readonly HelperSlot[];
 }
 
@@ -140,6 +142,8 @@ export class World implements SkillApi {
   private readonly crates: Crates | null = null;
   private readonly meteors: Meteors | null = null;
   private nextArea = 1;
+  /** Seconds until anything may happen, 0 once the match is on. */
+  startsIn: number;
   /** Since the last step. */
   private events: SimEvent[] = [];
   /** Whom the unit that moves bumps into. Reused. */
@@ -149,7 +153,8 @@ export class World implements SkillApi {
    * Unit ids follow the order of the slots, from 0, and then that of the helpers.
    * @param seed for what happens by chance. It does not change the rest of the match
    */
-  constructor(map: ArenaMap, slots: readonly Slot[], { boxes, meteors, helpers = [] }: WorldExtras = {}, seed = 1) {
+  constructor(map: ArenaMap, slots: readonly Slot[], { boxes, meteors, countdown = 0, helpers = [] }: WorldExtras = {}, seed = 1) {
+    this.startsIn = countdown;
     this.arena = new Arena(map);
     this.map = this.arena.map;
     this.solids = this.arena.solids;
@@ -218,6 +223,10 @@ export class World implements SkillApi {
   /** @param intents by unit id; units without one do nothing */
   step(intents: ReadonlyMap<number, Intent>): SimEvent[] {
     const dt = STEP;
+    if (this.startsIn > 0) {
+      this.startsIn = this.startsIn - dt < 1e-6 ? 0 : this.startsIn - dt;
+      return [];
+    }
     this.tally.step(dt);
     for (const unit of this.units) {
       this.lookAround(unit);

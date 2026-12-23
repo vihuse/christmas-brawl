@@ -15,6 +15,7 @@ import { ActivityWatch, IDLE_LIMIT } from './net/idle';
 import { botsPlan, FIRST_PLAN, Lobby, type LobbyPlan } from './net/lobby';
 import { isPlan, type Goodbye, type LostMatch, type RoomPlayer } from './net/messages';
 import type { OnlineMatch } from './net/onlineMatch';
+import { START } from './data/rules';
 import { SocketConnection } from './net/socket';
 import { OfflinePlay, type Play, type PlayHooks } from './play';
 import { parseMap } from './sim/map';
@@ -31,6 +32,7 @@ import { MateFaces } from './ui/mateFaces';
 import { MatchReport, type FrameWindow } from './ui/matchReport';
 import { copyText } from './ui/perf';
 import { RespawnCount } from './ui/respawnCount';
+import { StartCount } from './ui/startCount';
 import { ScoreLine } from './ui/scoreLine';
 import { scoreRows } from './ui/scoreTable';
 import { TrapNote } from './ui/trapNote';
@@ -161,6 +163,7 @@ export class Game {
   private readonly trapNote: TrapNote;
   private readonly killFeed: KillFeed;
   private readonly cancelNote: CancelNote;
+  private readonly startCount: StartCount;
   private readonly watchBar: WatchBar;
   private readonly screens: Screens;
   private phase: Phase = 'menu';
@@ -270,6 +273,7 @@ export class Game {
     this.watchBar = new WatchBar(overlay, { next: () => this.outFor >= PLACE_TIME && this.view.watchNext(), table: () => this.toTable() });
     this.killFeed = new KillFeed(overlay);
     this.cancelNote = new CancelNote(overlay);
+    this.startCount = new StartCount(overlay);
     this.screens = new Screens(overlay);
     onGameKey((e) => {
       if (e.repeat || this.phase === 'menu') return;
@@ -759,7 +763,8 @@ export class Game {
     this.followOthers(frameTime);
     this.trapNote.update(inMatch ? this.events : null, me, play.names, frameTime);
     this.killFeed.update(this.phase === 'playing' || this.watching ? this.events : null, world.all, me, play.names, frameTime);
-    this.cancelNote.update(heldBy);
+    this.cancelNote.update(world.startsIn ? null : heldBy);
+    this.startCount.update(inMatch ? world.startsIn : null, dt);
     this.updateStatus();
   }
 
@@ -918,7 +923,7 @@ export class Game {
 
   private newPlay(): Play {
     const { plan, team, champion } = this;
-    const match = new Match(this.map, new Lobby(plan, [{ team }]).game, [{ team, champion, name: this.name }], Math.floor(Math.random() * 2 ** 31));
+    const match = new Match(this.map, { ...new Lobby(plan, [{ team }]).game, countdown: START.count }, [{ team, champion, name: this.name }], Math.floor(Math.random() * 2 ** 31));
     return new OfflinePlay(match, this.hooks);
   }
 

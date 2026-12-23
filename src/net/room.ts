@@ -7,13 +7,14 @@
 //    and their unit if it still fights; a bot plays it meanwhile
 //  - there is always a host who is really there, as long as anyone is
 //  - a match that no person plays for 60 s ends, and a room that nobody is in for 10 min expires
-//  - a match starts 3 s after everyone who is there is ready, once none of them still plays
+//  - a match starts a moment after everyone who is there is ready, once none of them still plays
 //  - who looks at something else for 15 s, such as to send the link, does not count as there. They
 //    keep their place, and a bot plays for them if a match starts
 //  - a match that a bug stops, or a restart of the server, ends without a result. The room goes on
 import { CHAMPIONS, type ChampionKey } from '../data/champions';
 import { matchName } from '../data/modes';
 import type { ChampionPick } from '../data/picks';
+import { START } from '../data/rules';
 import type { UnitDef } from '../data/types';
 import { canSee, seesTrap } from '../sim/targeting';
 import type { ArenaMap } from '../sim/map';
@@ -63,8 +64,8 @@ const KEEP_HOST = 10_000;
 export const HIDDEN = 15_000;
 /** Such a host stays host for this long, also if their phone closes the line. */
 const KEEP_HIDDEN_HOST = 60_000;
-/** From the moment that everyone is ready. */
-export const COUNTDOWN = 3000;
+/** From the moment that everyone is ready. The match itself counts down again, see `START`. */
+export const COUNTDOWN = START.room * 1000;
 /** A room keeps its code for this long after the last sign of life from a person. */
 const KEEP_ROOM = 10 * 60_000;
 /** How often to look for lines that died without a word, while people wait in the room. */
@@ -150,6 +151,8 @@ export interface RoomOptions {
   random?: () => number;
   /** In ms. */
   now?: () => number;
+  /** Seconds that a match counts down before the fight, if not as in the data. For tests. */
+  count?: number;
   /** Gets one line about every match, without names. */
   log?: (line: string) => void;
   /** Gets an error that stopped a match; the room goes on. Without it the error is thrown, so that tests see it. */
@@ -182,12 +185,14 @@ export class Room {
   private lostMatch: LostMatch | null = null;
   private readonly random: () => number;
   private readonly now: () => number;
+  private readonly count: number;
   private readonly log: (line: string) => void;
   private readonly failed?: (error: unknown) => void;
 
-  constructor(private readonly map: ArenaMap, { random = Math.random, now = Date.now, log = () => {}, failed }: RoomOptions = {}) {
+  constructor(private readonly map: ArenaMap, { random = Math.random, now = Date.now, count = START.count, log = () => {}, failed }: RoomOptions = {}) {
     this.random = random;
     this.now = now;
+    this.count = count;
     this.log = log;
     this.failed = failed;
   }
@@ -573,7 +578,7 @@ export class Room {
     if (this.match) this.end();
     const people = this.players.map(({ team, champion, name }) => ({ team, champion, name }));
     this.lostMatch = null;
-    const match = new Match(this.map, this.lobby.game, people, Math.floor(this.random() * 2 ** 31));
+    const match = new Match(this.map, { ...this.lobby.game, countdown: this.count }, people, Math.floor(this.random() * 2 ** 31));
     this.match = match;
     this.matchId++;
     this.tick = 0;
@@ -597,6 +602,7 @@ export class Room {
       t: 'start',
       match: this.matchId,
       tick: this.tick,
+      begins: Math.round(this.count / STEP),
       slots: this.defs.map((def, id) => ({ team: teams[id], champion: keyOf(def), name: this.match!.names[id] })),
       you: player.unit!.id,
       // Nothing about helpers: the page makes the same reserve, and snapshots show those that this team sees.

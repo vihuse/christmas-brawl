@@ -12,7 +12,7 @@ import type { SimEvent } from '../sim/world';
 import type { LobbyPlan } from './lobby';
 
 /** Goes up when an old page could not play with a new server. The page then has to reload. */
-export const PROTOCOL = 17;
+export const PROTOCOL = 18;
 
 /** The server sends a snapshot after every this many sim steps: 15 per second. */
 export const SNAPSHOT_EVERY = 2;
@@ -112,6 +112,8 @@ export interface StartMessage {
   match: number;
   /** Steps that the match is old: not 0 for someone who comes back into it. */
   tick: number;
+  /** The last step of the count at the start: nobody does anything until then. */
+  begins: number;
   /** The players' units, by id. The reserve of helpers follows from it, see `reserve` in match.ts. */
   slots: { team: Team; champion: ChampionKey; name: string }[];
   /** Unit id of the one who gets this message. */

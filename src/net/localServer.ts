@@ -15,9 +15,9 @@ export class LocalServer implements Connection {
   private readonly back: SlowPipe;
   private now: number;
 
-  constructor(map: ArenaMap, options: LagOptions, now: number, random: () => number = Math.random) {
+  constructor(map: ArenaMap, options: LagOptions, now: number, random: () => number = Math.random, count?: number) {
     this.now = now;
-    this.room = new Room(map, { random, now: () => this.now * 1000 });
+    this.room = new Room(map, { random, count, now: () => this.now * 1000 });
     this.there = new SlowPipe(options, random);
     this.back = new SlowPipe(options, random);
     this.seat = this.room.connect({ send: (text) => this.back.push(this.now, text), close: () => {} });

@@ -74,6 +74,8 @@ interface Known {
 }
 
 type OwnEvent = 'attack' | 'skill' | 'skillLanded';
+/** While the match counts down. */
+const NOTHING_DONE: UnitActions = { attackStarted: false, attackLanded: false, skillStarted: false, skillLanded: false };
 const OWN_EVENTS: readonly string[] = ['attack', 'skill', 'skillLanded'] satisfies OwnEvent[];
 
 export class OnlineMatch implements Play {
@@ -156,6 +158,7 @@ export class OnlineMatch implements Play {
     this.placed = start.tick === 0;
     // Nobody knows about helpers until a snapshot shows them.
     for (const unit of base.all) if (!unit.kind.player) unit.unseen = true;
+    const startsIn = () => Math.max(0, start.begins - this.tick) * STEP;
     const shots = (this.shots = new OnlineShots(this.me, base.players, base.solids));
     this.world = {
       map: base.map,
@@ -169,6 +172,9 @@ export class OnlineMatch implements Play {
       traps: this.traps,
       hasPlayer: (team) => base.players.some((u) => u.team === team && (u.alive || this.coming.has(u.id))),
       locate: (unit) => this.locate(unit),
+      get startsIn() {
+        return startsIn();
+      },
       get projectiles() {
         return shots.live;
       },
@@ -283,7 +289,7 @@ export class OnlineMatch implements Play {
 
     me.x -= fix.x;
     me.z -= fix.z;
-    const did = this.predict(intent);
+    const did = this.predict(tick, intent);
     const left = 1 - damp(FIX_RATE, STEP);
     fix.x *= left;
     fix.z *= left;
@@ -303,8 +309,9 @@ export class OnlineMatch implements Play {
   }
 
   /** One step of my unit: what the World does with it, except everything others do to it. */
-  private predict(intent: Intent): UnitActions {
+  private predict(tick: number, intent: Intent): UnitActions {
     const { me, world } = this;
+    if (tick <= this.start.begins) return NOTHING_DONE;
     const did = me.step(intent, world.solids, this.bodies, STEP);
     me.bush = bushAt(world.map, me);
     if (me.alive) me.hp = Math.min(me.def.hp, me.hp + me.status.step(STEP).healing);
@@ -335,7 +342,7 @@ export class OnlineMatch implements Play {
       const known = inputs.get(at);
       missing = known ? 0 : missing + 1;
       last = known ?? last;
-      if (last) this.predict(known ?? guessIntent(last, missing));
+      if (last) this.predict(at, known ?? guessIntent(last, missing));
     }
     const off = { x: x - me.x, z: z - me.z };
     const size = Math.hypot(off.x - fix.x, off.z - fix.z);

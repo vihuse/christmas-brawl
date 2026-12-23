@@ -98,7 +98,7 @@ export class Match {
   step(intents: ReadonlyMap<number, Intent>, onBot?: (unitId: number, intent: Intent) => void): SimEvent[] {
     const all = new Map(intents);
     // All bots look at the same moment, before anyone moves.
-    if (!this.world.over) {
+    if (!this.world.over && !this.world.startsIn) {
       for (const mind of [...this.bots.values(), ...this.brains]) {
         const intent = mind.think(this.world);
         onBot?.(mind.unitId, intent);

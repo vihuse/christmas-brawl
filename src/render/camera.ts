@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { START } from '../data/rules';
 import type { Vec2 } from '../sim/collision';
 import { damp } from '../sim/movement';
 import type { CameraAim } from './aimHold';
@@ -29,6 +30,8 @@ export class TopDownCamera {
   /** Added on top while aiming. */
   private readonly shift: Vec2 = { x: 0, z: 0 };
   private readonly focus = new THREE.Vector3();
+  /** From 0 to 1: how far it is from the player to its place at the start of a match, high over the middle of the map. */
+  overview = 0;
   /** On its way to another unit: where it comes from, and the seconds left. */
   private readonly from: Vec2 = { x: 0, z: 0 };
   private changeLeft = 0;
@@ -75,11 +78,20 @@ export class TopDownCamera {
     shift.x += (wanted.x - shift.x) * s;
     shift.z += (wanted.z - shift.z) * s;
 
-    const focus = this.focus.set(base.x + shift.x, 0, base.z + shift.z);
-    this.camera.position.copy(focus).add(OFFSET);
+    const near = 1 - this.overview;
+    const focus = this.focus.set((base.x + shift.x) * near, 0, (base.z + shift.z) * near);
+    const further = THREE.MathUtils.lerp(CAMERA.start.distance / CAMERA.distance, 1, near);
+    this.camera.position.copy(OFFSET).multiplyScalar(further).add(focus);
     this.camera.lookAt(focus);
     this.applyShake(dt);
     this.camera.updateMatrixWorld();
+  }
+
+  /** @param startsIn seconds until the fight, 0 once it is on */
+  open(startsIn: number): void {
+    const { stays, early } = CAMERA.start;
+    const glide = START.count - stays - early;
+    this.overview = startsIn > 0 ? THREE.MathUtils.smootherstep((startsIn - early) / glide, 0, 1) : 0;
   }
 
   /** From now on it follows another unit, and gets there in this many seconds. */
