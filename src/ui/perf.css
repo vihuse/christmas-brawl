@@ -14,6 +14,8 @@
   color: #fff;
   font: 11px/1.25 ui-monospace, Consolas, monospace;
 }
+/* Below how many are left, and beside the area of the settings button and the faces of the dead. */
+body:is(.playing, .watching) .perf { top: calc(12px + var(--score-line) + env(safe-area-inset-top)); }
 .perf[hidden] { display: none; }
 :is(body.in-menu, body.in-room) .perf {
   left: auto;

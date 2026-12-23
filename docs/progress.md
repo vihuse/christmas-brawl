@@ -3,6 +3,10 @@
 One entry per milestone, newest first. How things work now is in `CLAUDE.md`.
 Everything before M7 is in [progress-old.md](progress-old.md).
 
+## Less at the top of the screen (2026-12-23)
+- What the user asked for, see step 6 in [release-plan.md](release-plan.md). Only on the page.
+- Checked at 800 x 360 and 740 x 333, in teams and in a free-for-all: playing, dead, watching, with a dead mate and the debug numbers. Nothing covers anything.
+
 ## Calm end, calmer rays, shorter table (2026-12-23)
 - What the user asked for, see step 6 in [release-plan.md](release-plan.md). Only on the page. The end camera of the entry below is gone again.
 - Decided while building: who watches someone who dies at the very end is taken to the killer after 0.8 s instead of 1.5 s, or the table would cover the way there. A name of 12 very wide letters takes two lines in the table.

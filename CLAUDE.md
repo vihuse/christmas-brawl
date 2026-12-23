@@ -153,7 +153,7 @@ Vite + TypeScript + three.js.
 - Thumbs cover the lower corners: the player stays at or above the centre of the screen. Keep the fps line and everything new clear of the sticks.
 - The lobby has the same size in every mode, and nothing in it may move when something changes.
 - Who is out watches the others, and "Results" opens the table. It comes by itself 2 s after the end of the match, which does not move the camera. Until the end nobody in a bush and no trap may show there, or leave the server: they could tell friends.
-- Notes at the top during a match go into the column `.top-middle` (`src/ui/topMiddle.css`), below "teams left", so nothing covers anything.
+- Notes at the top during a match go into the column `.top-middle` (`src/ui/topMiddle.css`), so nothing covers anything. It is empty while nothing happens: only short things go there.
 - New things on the screen during a match belong in `BLOCKS` of `src/ui/mateFaces.ts`, so that faces keep clear of them.
 - The champions in the menus are drawn on the canvas behind the page: nothing around such a window may have a background.
 - Text fields need `user-select: text`, because the page turns selection off.

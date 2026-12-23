@@ -22,6 +22,16 @@
 /* Small to look at, big enough for a thumb. */
 .settings .gear::after { content: ''; position: absolute; inset: -8px; }
 .settings .gear svg { display: block; width: 100%; fill: #fff; opacity: 0.9; }
+/* During a match it looks as high as the boxes at the top, see scoreLine.css. The area for the thumb stays the same. */
+body:is(.playing, .watching) .settings .gear {
+  top: calc(6px + env(safe-area-inset-top));
+  width: var(--score-line);
+  height: var(--score-line);
+  padding: calc(var(--score-line) * 0.17);
+  border-radius: 10px;
+  opacity: 0.7;
+}
+body:is(.playing, .watching) .settings .gear::after { inset: -6px auto auto -8px; width: 62px; height: 62px; }
 :is(body.in-menu, body.in-room) .settings .gear { left: auto; right: calc(8px + env(safe-area-inset-right)); }
 
 .settings .menu {

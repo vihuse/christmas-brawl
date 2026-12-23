@@ -32,14 +32,15 @@ The rules that always count are in `CLAUDE.md`. Change this file when you change
 - `src/ui/settings.ts` is the one button in the corner, on every device: top left in a match, top right in the menus. Its menu has Continue,
   Fullscreen, Debug numbers, and on a computer the controls. In a match also Restart (only against bots), "Leave to room", "Main menu", which leaves the room too, and "Results" for who watches.
   Leaving asks once while the own team still fights (`Game.leaveQuestion`). Esc opens this menu in a match. Against bots the match waits while it is open, online it goes on.
-- `src/ui/perf.ts` is the fps line of every build, beside that button. Hidden unless debug numbers are on; it measures anyway. A tap opens all numbers, the quality button and "Copy stats". They close in menus
+- `src/ui/perf.ts` is the fps line of every build, beside that button, in a match a bit below. Hidden unless debug numbers are on; it measures anyway. A tap opens all numbers, the quality button and "Copy stats". They close in menus
   and at the start of each match. Keep it clear of the sticks.
 - `src/render/trapViews.ts`: traps, instanced. While one is put its jaws open and a ring fills up, blue for the own team, red for an enemy's. Then it snaps with a white flash. That of the own team
   stays open with a full ring; that of an enemy is gone. Online the server says only once how long it still takes, and the page counts on.
 - A trap that goes off (`trapBlast`): a circle as big as the explosion, blue for a trap of the own team and red for that of an enemy (`TrapViews.explode`), clouds that stop at its edge (`Vfx.venom`), and big jaws that shut in its middle (`BITE`), so that everyone sees what it was.
   Poison makes a unit green (`uPoison` in `unitMaterial.ts`), slow puts a blue glow at its feet, and both have an icon beside the HP bar with the time left.
-- `src/ui/scoreLine.ts`: own kills, deaths (not in a free-for-all, here nor in the end table) and assists in a box at the top right, and how many players or teams are left in one in the top middle.
-- The top middle is one column (`src/ui/topMiddle.css`): teams left, then whatever shows just now, one below the other: a status such as "Ana joined your room", the respawn countdown, the lucky box, the place and the bar of who watches.
+- `src/ui/scoreLine.ts`: own kills, deaths (not in a free-for-all, here nor in the end table) and assists in a box at the top right, and in one at the top left, beside the settings button, how many teams or players are left of how many started, such as 3/4.
+  That button is as high as the boxes during a match (`--score-line`) and a bit transparent, but takes taps on 62 x 62 px as ever. In the menus and on the result it is bigger. The fps line is below the box then.
+- The top middle is one column (`src/ui/topMiddle.css`), empty while nothing happens. It has whatever shows just now, one below the other: a status such as "Ana joined your room", the respawn countdown, the lucky box, the place and the bar of who watches.
   A new note goes in there and needs no place of its own. Only the start count stands by itself, numbers and words in the exact middle of the screen.
 - `src/ui/killFeed.ts` below it, also for who watches: the last 3 kills of players, the newest first, each for about 3 s. It shows who gets the kill in the scores, so the owner of a skeleton, and with a meteor or an
   explosion as the symbol if that finished it. Without a killer only the symbol and the victim. Lines about the own team are lighter. It never says where. It is never wider than 29% of the screen and the notes in the middle than 41%, so they fit beside each other.

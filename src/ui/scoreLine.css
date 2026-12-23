@@ -1,8 +1,9 @@
-/* In the corner at the top right, clear of the thumbs. The list of kills is below it, see killFeed.css. */
+/* At the top right, with the list of kills below it, see killFeed.css, and at the top left beside the settings button, which is as high. */
 :root { --score-line: clamp(24px, 7.2vh, 34px); }
-.score-line {
+:is(.score-line, .teams-left) {
   position: absolute;
-  right: calc(12px + env(safe-area-inset-right));
+  /* Above names and damage numbers. */
+  z-index: 1;
   top: calc(6px + env(safe-area-inset-top));
   box-sizing: border-box;
   height: var(--score-line);
@@ -15,6 +16,9 @@
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
-.score-line[hidden] { display: none; }
+:is(.score-line, .teams-left)[hidden] { display: none; }
+.score-line { right: calc(12px + env(safe-area-inset-right)); }
+.teams-left { left: calc(14px + var(--score-line) + env(safe-area-inset-left)); }
+.teams-left svg { height: 0.85em; margin-right: 0.35em; vertical-align: -0.08em; fill: #fff; opacity: 0.85; }
 .score-line small { font-size: 0.8em; opacity: 0.85; }
-.score-line b { color: #ffd23f; }
+:is(.score-line, .teams-left) b { color: #ffd23f; }

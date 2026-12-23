@@ -270,7 +270,7 @@ export class Game {
     this.skillIcon = new SkillIcon(overlay);
     this.respawnCount = new RespawnCount(topMiddle);
     this.mateFaces = new MateFaces(overlay);
-    this.scoreLine = new ScoreLine(overlay, topMiddle);
+    this.scoreLine = new ScoreLine(overlay);
     this.watchBar = new WatchBar(overlay, topMiddle, { next: () => this.outFor >= PLACE_TIME && this.view.watchNext(), table: () => this.toTable(), leave: () => this.toLobby() });
     this.luckyNote = new LuckyNote(topMiddle);
     this.killFeed = new KillFeed(overlay);
@@ -768,7 +768,7 @@ export class Game {
     const hope = fighting && world.hasPlayer(me.team);
     this.respawnCount.update('Respawn in', hope && !me.alive ? me.respawnDelay - me.deadTime : null);
     this.mateFaces.update(hope ? this.view.mates : NO_MATES, this.camera, frameTime);
-    this.scoreLine.update(isShown ? world.scores[me.id] : null, Math.max(1, this.teams.length - world.places.size), this.teams[0] > 1);
+    this.scoreLine.update(isShown ? world.scores[me.id] : null, Math.max(1, this.teams.length - world.places.size), this.teams.length, this.teams[0] > 1);
     this.followScores(frameTime);
     this.followOthers(frameTime);
     this.luckyNote.update(this.phase === 'playing' || this.watching ? this.events : null, play.names, this.teams[0] > 1, frameTime);

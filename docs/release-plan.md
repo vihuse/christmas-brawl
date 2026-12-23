@@ -71,6 +71,8 @@ If something here gets risky, the Trapper is left out.
   - The golden rays are smaller, calmer and partly transparent, and the own champion has them too.
   - The table has no KDA and no healing any more, bigger text and whole names. The star and the order are worked out as before.
   - No more "Trap hit!".
+- [x] Asked for on 2026-12-23, only on the page, `PROTOCOL` stays 20: how many are left stands as "3/4" at the top left, beside a smaller settings button, and the top middle is empty unless something happens.
+  To undo it, the page `1d51e93` goes with the same server.
 - From here on only bugs are fixed. It waits for "release".
 
 ## The safe version for tonight
