@@ -28,7 +28,7 @@ The rules that always count are in `CLAUDE.md`. Change this file when you change
 ## Screen during a match
 - Team mates off the screen show as faces at its edge (`src/ui/mateFaces.ts`). The dead show with their countdown below the settings button, always there. New things on the
   screen during a match belong in its `BLOCKS`, so that faces keep clear of them.
-- A team mate whose special is ready has golden rays that turn around the ring at the feet (`UnitView.buildRays`), and their face at the edge a golden border and the same rays. Enemies' never show, not even against bots.
+- The player and every team mate whose special is ready have golden rays that turn slowly around the ring at the feet (`UnitView.buildRays`), partly transparent with a dark edge, and a mate's face at the edge a golden border and the same rays. Enemies' never show, not even against bots.
 - `src/ui/settings.ts` is the one button in the corner, on every device: top left in a match, top right in the menus. Its menu has Continue,
   Fullscreen, Debug numbers, and on a computer the controls. In a match also Restart (only against bots), "Leave to room", "Main menu", which leaves the room too, and "Results" for who watches.
   Leaving asks once while the own team still fights (`Game.leaveQuestion`). Esc opens this menu in a match. Against bots the match waits while it is open, online it goes on.

@@ -54,5 +54,5 @@
   display: none;
 }
 .mate .rays path { fill: #ffc400; stroke: #2b2540; stroke-width: 2.5; stroke-linejoin: round; paint-order: stroke; }
-.mate.ready i { border-color: #ffc400; box-shadow: 0 0 0 2px #2b2540, 0 0 8px 3px #ffc400; }
+.mate.ready i { border-color: #ffc400; box-shadow: 0 0 0 2px #2b2540, 0 0 7px 2px #ffc40090; }
 .mate.ready .rays { display: block; }

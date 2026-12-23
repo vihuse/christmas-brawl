@@ -37,7 +37,7 @@ Before you work on one of these, read its file. Change it too when you change ho
 - **Review done** ([docs/review.md](docs/review.md)): findings 1, 2, 3, 7, 8 and 10 are built, **the user tests them on the phone**. 4, 5 and 6 are built
   with M9.2.
 - **Release steps 1 to 6 done**: MissingNo online, scores, the new end screen, the Trapper with invisible traps that explode, aimed traps, who is out stays in the match, checks, cancelling in the middle of the stick. Only bugs are fixed now. It waits for the user to say "release". The way back is in the plan. **The user tests them on the phone, tunes the Trapper.**
-- **Built for the evening of 2026-12-23**: the count at the start, champions as a grid with "Choose" in a room, the lucky box, the star by KDA, longer respawns late in a match, new menus in a match, random starts, rays for a mate's special. **The user tests them on the phone.** The safe version before it is in the release plan.
+- **Built for the evening of 2026-12-23**: the count at the start, champions as a grid with "Choose" in a room, the lucky box, the star by KDA, longer respawns late in a match, new menus in a match, random starts, rays for a special that is ready. **The user tests them on the phone.** The safe version before it is in the release plan.
 - **Next, after the release:** finding 9 in its own session, once the user has tested locking the phone and coming back. Then M9.2 step 6, and the order in
   [docs/roadmap.md](docs/roadmap.md). Target: about 2 minutes per match with real players, tuned by the
   user from real matches. Bot matches only find crashes and endless matches.

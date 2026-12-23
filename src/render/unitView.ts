@@ -32,10 +32,10 @@ const POP_TIME = 0.35;
 const RING = new THREE.RingGeometry(0.8, 0.98, 36).rotateX(-Math.PI / 2);
 const DISC = new THREE.CircleGeometry(0.8, 36).rotateX(-Math.PI / 2);
 const RING_HEIGHT = 0.04;
-/** Golden rays around the ring of a team mate whose special is ready. They turn and breathe. The dark edge makes them read on the sand. */
-const RAYS = raysGeometry(8, 1.1, 1.62);
-const RAYS_EDGE = raysGeometry(8, 1.1, 1.62, 0.07);
-const READY = { color: 0xffc400, edge: 0x4a2c00, turn: 1.1, beat: 5, grow: 0.07 };
+/** Golden rays around the ring of the player and of team mates whose special is ready. They turn slowly. The dark edge makes them read on any floor. */
+const RAYS = raysGeometry(8, 1.08, 1.48);
+const RAYS_EDGE = raysGeometry(8, 1.08, 1.48, 0.05);
+const READY = { color: 0xffc400, opacity: 0.7, edge: 0x4a2c00, edgeOpacity: 0.6, turn: 0.35 };
 
 /** Units of one colour share their ring's material. */
 const ringMaterials = new Map<string, THREE.Material>();
@@ -62,9 +62,8 @@ export class UnitView {
   private readonly smooth: SmoothPose;
   private readonly look = plainLook();
   private readonly ring = new THREE.Group();
-  /** Only of team mates. */
+  /** Only of players of the own team. */
   private rays: THREE.Group | null = null;
-  private raysTime = 0;
   /** Where the unit is on screen. The sim's position is up to one step ahead. Always the same object. */
   readonly pose: Pose;
   private seen = true;
@@ -75,9 +74,9 @@ export class UnitView {
 
   /**
    * @param own whether this is the player's unit
-   * @param mate whether it is a player of the same team: then it shows when its special is ready
+   * @param ours whether it is a player of the own team: then it shows when its special is ready
    */
-  constructor(lib: AssetLibrary, readonly unit: Unit, teamColor: number, own: boolean, mate = false) {
+  constructor(lib: AssetLibrary, readonly unit: Unit, teamColor: number, own: boolean, ours = false) {
     this.inst = instantiateCharacter(lib, unit.def.asset);
     this.animator = new Animator(lib, this.inst);
     this.head = findBone(this.root, BONES.head)!;
@@ -86,7 +85,7 @@ export class UnitView {
     this.root.scale.setScalar(unit.def.scale);
     dressUnit(this.root, this.look);
     this.buildRing(teamColor, own);
-    if (mate) this.buildRays();
+    if (ours) this.buildRays();
     this.root.add(this.bubble.mesh, this.ring);
     this.update(0, 1, true);
   }
@@ -163,9 +162,7 @@ export class UnitView {
     this.ring.visible = unit.alive;
     if (this.rays) {
       this.rays.visible = unit.skillReady;
-      this.raysTime += dt;
-      this.rays.rotation.y = this.raysTime * READY.turn;
-      this.rays.scale.setScalar(1 + READY.grow * Math.sin(this.raysTime * READY.beat));
+      this.rays.rotation.y += dt * READY.turn;
     }
     if (unit.alive) {
       // Nobody saw it rise: online, a skeleton that rose in a bush comes out of it.
@@ -213,10 +210,7 @@ export class UnitView {
 
   private buildRays(): void {
     this.rays = new THREE.Group();
-    const gold = new THREE.Mesh(RAYS, ringMaterial(READY.color, 1));
-    // Drawn over its edge, which lies a bit lower.
-    gold.position.y = 0.01;
-    this.rays.add(new THREE.Mesh(RAYS_EDGE, ringMaterial(READY.edge, 0.85)), gold);
+    this.rays.add(new THREE.Mesh(RAYS, ringMaterial(READY.color, READY.opacity)), new THREE.Mesh(RAYS_EDGE, ringMaterial(READY.edge, READY.edgeOpacity)));
     this.ring.add(this.rays);
   }
 }
