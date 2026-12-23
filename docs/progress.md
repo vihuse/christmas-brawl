@@ -3,6 +3,11 @@
 One entry per milestone, newest first. How things work now is in `CLAUDE.md`.
 Everything before M7 is in [progress-old.md](progress-old.md).
 
+## Cancelling, and points for the star (2026-12-23)
+- What the user asked for, see step 6 in [release-plan.md](release-plan.md). Only on the page. The points are worked out there, so the server need not know them.
+- Decided while building: the grey stick is there for every champion's special. One against one counts as a free-for-all, so deaths cost nothing there, as they are not in that table either. Nobody has the star while everyone has 0 points.
+- E and the right button no longer let go of each other's special.
+
 ## List of kills, trap explosions in team colours (2026-12-23)
 - Top right: who killed whom, the last 3 (`src/ui/killFeed.ts`). It follows the scores: if a meteor or barrel finishes someone whom a player hurt in the last 10 s, that player is shown, with the meteor or
   the explosion as the symbol. The `death` event has `killer` and `cause` for it. `PROTOCOL` stays 17.
