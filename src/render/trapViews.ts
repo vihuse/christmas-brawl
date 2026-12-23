@@ -26,12 +26,11 @@ const PIECES = 24;
 const SNAP = { time: 0.3, trap: 0.3, ring: 0.55 };
 /** One that an enemy's team loses sight of this far into being put works from now on. Before that something destroyed or hid it. */
 const ALMOST = 0.85;
-/** The green circle of an explosion: seconds in which it grows, and in which it fades. */
+/** The circle of an explosion, in the colour of the ring: seconds in which it grows, and in which it fades. */
 const BLAST = { grows: 0.12, time: 0.75, most: 6, disc: 0.45, edge: 0.95 };
 /** The jaws that shut in it: seconds until they are shut, how long they stay, how long they shrink, their size, and how far up they get, in degrees: around whoever stands there. */
 const BITE = { shuts: 0.1, stays: 0.8, shrinks: 0.2, size: 2.3, up: 62 };
 const BITE_TIME = BITE.shuts + BITE.stays + BITE.shrinks;
-const VENOM = 0x4fc41c;
 
 function part(geometry: THREE.BufferGeometry, color: number): THREE.BufferGeometry {
   const flat = geometry.index ? geometry.toNonIndexed() : geometry;
@@ -146,7 +145,7 @@ export class TrapViews {
     this.place.rotation.order = 'YXZ';
     const [flat, ring] = [new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2), new THREE.RingGeometry(0.92, 1, 40).rotateX(-Math.PI / 2)];
     for (let i = 0; i < BLAST.most; i++) {
-      const [disc, edge] = [new THREE.MeshBasicMaterial({ ...clear, color: VENOM }), new THREE.MeshBasicMaterial({ ...clear, color: VENOM })];
+      const [disc, edge] = [new THREE.MeshBasicMaterial({ ...clear }), new THREE.MeshBasicMaterial({ ...clear })];
       const group = new THREE.Group();
       group.add(new THREE.Mesh(flat, disc), new THREE.Mesh(ring, edge));
       group.visible = false;
@@ -160,12 +159,17 @@ export class TrapViews {
     for (const blast of this.blasts) blast.age = BITE_TIME;
   }
 
-  /** Shows how far an explosion reached, and the trap that shuts in its middle. */
-  explode({ x, z }: Vec2, radius: number): void {
+  /**
+   * Shows how far an explosion reached, and the trap that shuts in its middle.
+   * @param own whether it was a trap of the player's team
+   */
+  explode({ x, z }: Vec2, radius: number, own: boolean): void {
     for (const [id, trap] of this.shown) if (Math.hypot(trap.x - x, trap.z - z) < 0.05) this.shown.delete(id);
     const blast = this.blasts.shift()!;
     this.blasts.push(blast);
     blast.group.position.set(x, 0.05, z);
+    blast.disc.color.copy(own ? OWN : ENEMY);
+    blast.edge.color.copy(own ? OWN : ENEMY);
     Object.assign(blast, { radius, age: 0 });
   }
 

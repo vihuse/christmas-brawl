@@ -36,9 +36,9 @@ const FURY_SIZE = { normal: 3, low: 5.2 };
 const EDGE = color(EDGE_COLOR);
 const STAR = color(0xffc21a);
 const STAR_EDGE = color(0x6b3200);
-/** The explosion of a trap. */
-const VENOM = color(0x5fe02a);
-const VENOM_DARK = color(0x2c8a12);
+/** The explosion of a trap: of the own team, and of an enemy. */
+const BLAST_OWN = { light: color(0x2f7dff), dark: color(0x1746b8) };
+const BLAST_ENEMY = { light: color(0xff2b2b), dark: color(0xa80f1c) };
 const MIRE = color(0x2f8fe8);
 /** Size of a puff, for those that have to be seen in a fight. */
 const PUFF_SIZE: Partial<Record<StatusKind, number>> = { poison: 1.5, slow: 1.2 };
@@ -259,16 +259,17 @@ export class Vfx {
     this.glow.add({ x: at.x, y: 0.8, z: at.z, size: radius * 2.2, color: CORE, life: 0.2 });
   }
 
-  /** A trap goes off: green clouds that fly to the edge of its circle and stop there. The circle itself is in TrapViews. */
-  venom(at: Vec2, radius: number): void {
+  /** A trap goes off: clouds in blue or red that fly to the edge of its circle and stop there. The circle itself is in TrapViews. */
+  venom(at: Vec2, radius: number, own: boolean): void {
+    const { light, dark } = own ? BLAST_OWN : BLAST_ENEMY;
     for (let i = 0; i < 32; i++) {
       const a = (i / 32) * Math.PI * 2 + Math.random() * 0.2;
       const life = 0.35 + Math.random() * 0.2;
       // The outer half gets as far as the edge, no further.
       const s = ((i % 2 ? 0.95 : 0.3 + Math.random() * 0.5) * radius) / life;
-      this.glow.add({ x: at.x, y: 0.4, z: at.z, vx: Math.cos(a) * s, vy: i % 2 ? 0.6 : 2 + Math.random() * 3, vz: Math.sin(a) * s, size: i % 2 ? 1.6 : 2.2, color: i % 3 ? VENOM : VENOM_DARK, life });
+      this.glow.add({ x: at.x, y: 0.4, z: at.z, vx: Math.cos(a) * s, vy: i % 2 ? 0.6 : 2 + Math.random() * 3, vz: Math.sin(a) * s, size: i % 2 ? 1.6 : 2.2, color: i % 3 ? light : dark, life });
     }
-    this.glow.add({ x: at.x, y: 0.7, z: at.z, size: radius * 2.4, color: VENOM, life: 0.3 });
+    this.glow.add({ x: at.x, y: 0.7, z: at.z, size: radius * 2.4, color: light, life: 0.3 });
     this.glow.add({ x: at.x, y: 0.9, z: at.z, size: radius * 1.2, color: CORE, life: 0.15 });
   }
 

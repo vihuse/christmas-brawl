@@ -375,9 +375,10 @@ export class MatchView {
     if (Math.hypot(at.x - x, at.z - z) <= IMPACT_RANGE) this.view.shake();
   }
 
-  private onTrap({ at, radius }: Extract<SimEvent, { type: 'trapBlast' }>): void {
-    this.traps.explode(at, radius);
-    this.vfx.venom(at, radius);
+  private onTrap({ unit, at, radius }: Extract<SimEvent, { type: 'trapBlast' }>): void {
+    const own = this.world.all[unit].team === this.team;
+    this.traps.explode(at, radius, own);
+    this.vfx.venom(at, radius, own);
     this.shakeAt(at);
   }
 
