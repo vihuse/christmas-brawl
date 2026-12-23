@@ -27,7 +27,7 @@
   background: #241f38b8;
   white-space: nowrap;
   /* As long as `STAYS` in killFeed.ts. */
-  animation: kill 3.4s both;
+  animation: kill 5s both;
 }
 .kill.mine { border-color: #ffffff90; background: #4a4278e0; }
 .kill i {
@@ -43,7 +43,7 @@
 .kill b { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 @keyframes kill {
   0% { opacity: 0; translate: 20px; }
-  5%, 88% { opacity: 1; translate: 0; }
+  3.4%, 92% { opacity: 1; translate: 0; }
   100% { opacity: 0; }
 }
 /* Who watches has the bar with "Results" at the top, and no line above this. */

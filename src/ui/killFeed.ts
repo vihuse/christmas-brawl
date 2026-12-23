@@ -8,7 +8,7 @@ import { keyOf } from './scoreTable';
 /** How many lines there are at most. */
 const MOST = 3;
 /** Seconds until a line is gone. The fade at its end is in killFeed.css. */
-const STAYS = 3.4;
+const STAYS = 5;
 /** The lines are dark, and so are some team colours: names get this much white. */
 const LIGHTER = 0.28;
 const WHITE = new THREE.Color(0xffffff);
