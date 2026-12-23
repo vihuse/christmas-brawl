@@ -66,6 +66,11 @@ If something here gets risky, the Trapper is left out.
   - The count and "Go Olys go!" stand in the exact middle of the screen.
   - Which team starts in which corner is by chance in every match.
   - Golden rays at the feet and at the small face of a team mate whose special is ready. Enemies never see it.
+- [x] Asked for on 2026-12-23, only on the page, `PROTOCOL` stays 20. To undo it, the page `956d63a` goes with the same server:
+  - The end of a match no longer moves the camera, and the table comes after 2 s.
+  - The golden rays are smaller, calmer and partly transparent, and the own champion has them too.
+  - The table has no KDA and no healing any more, bigger text and whole names. The star and the order are worked out as before.
+  - No more "Trap hit!".
 - From here on only bugs are fixed. It waits for "release".
 
 ## The safe version for tonight

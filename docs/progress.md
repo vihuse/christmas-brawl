@@ -3,6 +3,12 @@
 One entry per milestone, newest first. How things work now is in `CLAUDE.md`.
 Everything before M7 is in [progress-old.md](progress-old.md).
 
+## Calm end, calmer rays, shorter table (2026-12-23)
+- What the user asked for, see step 6 in [release-plan.md](release-plan.md). Only on the page. The end camera of the entry below is gone again.
+- Decided while building: who watches someone who dies at the very end is taken to the killer after 0.8 s instead of 1.5 s, or the table would cover the way there. A name of 12 very wide letters takes two lines in the table.
+  The server still sends whom a trap caught, although no page shows it: taking that out would need a new server.
+- Checks: every way a match can end, played against bots with the place of the camera written down. The rays on sand and on a floor painted white, as there is no snow yet.
+
 ## End camera, random starts, a mate's special (2026-12-23)
 - What the user asked for, see step 6 in [release-plan.md](release-plan.md). `PROTOCOL` 20: `starts` in the `start` message, `ready` in a snapshot.
 - Decided while building: of several winners the camera takes who did the last kill, or else the nearest to it. The table comes 3 s after the end instead of 2, so that the winner is on the screen for about 1 s. From the end on nobody hides
